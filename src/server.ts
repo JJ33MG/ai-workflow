@@ -37,6 +37,8 @@ import { productFailureRoutes } from "./productFailureRoutes.js";
 import { startScheduler } from "./scheduler.js";
 import { startCopyFeed } from "./agents/copytrade.js";
 import { jsonBodies } from "./lib/rateLimit.js";
+import { errorAnswer, securityHeaders } from "./lib/httpSafety.js";
+import { routifyTokenOk as sameSecret } from "./lib/routifyEvents.js";
 import { companyRoutes } from "./companyRoutes.js";
 import { tradingRoutes } from "./tradingRoutes.js";
 import { investRoutes } from "./investRoutes.js";
@@ -46,6 +48,8 @@ import { clipsRoutes } from "./clipsRoutes.js";
 import { shopRoutes } from "./shopRoutes.js";
 
 export const app = express();
+app.disable("x-powered-by");
+app.use(securityHeaders());
 function isAdmin(req: Request): boolean {
   // ?token= only for the OAuth start pages opened in a browser; everywhere else it would end up in history and logs.
   const fromUrl = req.path.startsWith("/auth/") ? String(req.query.token ?? "") : "";
@@ -137,7 +141,7 @@ shopRoutes(app, requireAdmin);
 app.post("/hooks/railway/:secret", async (req, res) => {
   const secret = process.env.RAILWAY_HOOK_SECRET ?? "";
   const given = String(req.params.secret);
-  if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+  if (!sameSecret(given, secret)) {
     res.status(404).end();
     return;
   }
@@ -147,15 +151,7 @@ app.post("/hooks/railway/:secret", async (req, res) => {
   res.json({ ok: true });
 });
 
-app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
-  // A request the parser refused (too large, broken JSON) is the sender's mistake: 4xx, and no error in the log.
-  if (err.status && err.status >= 400 && err.status < 500) {
-    res.status(err.status).json({ error: err.message });
-    return;
-  }
-  console.error("[http]", err);
-  res.status(500).json({ error: err.message });
-});
+app.use(errorAnswer(isAdmin));
 
 async function main() {
   if (!config.adminToken) console.warn("ADMIN_TOKEN is not set: the /api routes will refuse every request.");

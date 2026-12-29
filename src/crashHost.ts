@@ -1,7 +1,7 @@
 // crashexplainer.com (Jarne, 15 Dec): the public domain of Crash Explainer is served by the Brain itself. On that host
 // only the Crash Explainer pages, their assets, the order/unsubscribe routes and the demo videos are reachable; the
 // dashboard and the admin API never are. www. redirects to the bare domain. Other hosts are untouched.
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 
 export const CRASH_HOSTS = (process.env.CRASH_SITE_HOSTS ?? "crashexplainer.com")
   .split(",")
@@ -38,17 +38,25 @@ export function crashSitemap(host: string, paths: string[] = SITEMAP_PATHS): str
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }
 
-const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+const bareHost = (h: string) => h.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+/**
+ * Which of our customer hosts (or its www.) this request is for, or null. Both the Host header and every forwarded host
+ * count (review, 29 Dec): a header a visitor adds can close the dashboard's host, never open it on a customer's.
+ */
+export function customerHostOf(req: Pick<Request, "headers">, set: ReadonlySet<string>): string | null {
+  const names = [req.headers["x-forwarded-host"], req.headers.host].flat().flatMap((h) => String(h ?? "").split(",")).map(bareHost);
+  return names.find((h) => set.has(h) || (h.startsWith("www.") && set.has(h.slice(4)))) ?? null;
+}
 
 export function crashHost(hosts: string[] = CRASH_HOSTS): RequestHandler {
   const set = new Set(hosts);
   return (req, res, next) => {
-    const host = hostOf((req.headers["x-forwarded-host"] as string | undefined) ?? req.headers.host);
-    if (host.startsWith("www.") && set.has(host.slice(4))) {
+    const host = customerHostOf(req, set);
+    if (!host) return next();
+    if (!set.has(host)) {
       res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`);
       return;
     }
-    if (!set.has(host)) return next();
     const [path, query = ""] = req.url.split("?");
     const mapped = SHORT[path.replace(/\/+$/, "") || "/"];
     if (mapped) {

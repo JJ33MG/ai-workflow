@@ -5,6 +5,7 @@
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { deliver, smtpTransport } from "./crashSending.js";
+import { echoText } from "./echoText.js";
 
 export interface CrashOrderInfo { id: string; firmName: string; email: string; credits: number; preview: boolean; addUrl: string | null }
 export interface DeliveredFile { label: string; url: string }
@@ -15,7 +16,7 @@ const SIGN = "Jarne · Crash Explainer · crashexplainer.com";
 export function crashOrderReceivedMail(o: CrashOrderInfo): Mail {
   const lines = [
     "Hello,",
-    `Thank you, we received the order from ${o.firmName} (order ${o.id}).`,
+    `Thank you, we received the order from ${echoText(o.firmName)} (order ${o.id}).`,
     o.preview
       ? "You asked for the free preview: we send one still from your case within 24 hours. You only pay if you want the full animation."
       : "Your 72 hours start once the payment is in; we then read the case facts and the files from your share link and deliver the animation by e-mail.",

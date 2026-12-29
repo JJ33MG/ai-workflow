@@ -9,14 +9,14 @@ import { getSetting, updateSetting } from "./db.js";
 import { agentLogger } from "./lib/logger.js";
 import { urgent } from "./lib/notify.js";
 import { config } from "./config.js";
+import { customerHostOf } from "./crashHost.js";
+import { clientIp, rateLimiter } from "./lib/rateLimit.js";
 import { VISITS_KEY, type VisitLog, addVisit, readVisit, visitSummary } from "./lib/plotflightVisits.js";
 import { type DeliveredFile, type MailParts, type PayLinks, PAY_LINK_KEYS, confirmEmail, deliveryEmail, isDutchForm, orderReceivedEmail, payLinkFor, priceOf, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
 
 export const PLOTFLIGHT_HOSTS = (process.env.PLOTFLIGHT_HOSTS ?? "plotflight.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 export const SITE_DIR = path.resolve("productions/plotflight_site/site");
 export const ORDERS_KEY = "plotflight.orders";
-
-const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
 
 /** Preview under /plotflight/: the site's root links get that prefix (never /api/ or /files/). */
 export const previewHtml = (html: string) => html
@@ -39,9 +39,9 @@ function sendSite(urlPath: string, res: express.Response, next: express.NextFunc
 export function plotflightHost(hosts: string[] = PLOTFLIGHT_HOSTS): RequestHandler {
   const set = new Set(hosts);
   return (req, res, next) => {
-    const host = hostOf((req.headers["x-forwarded-host"] as string | undefined) ?? req.headers.host);
-    if (host.startsWith("www.") && set.has(host.slice(4))) { res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`); return; }
-    if (!set.has(host)) return next();
+    const host = customerHostOf(req, set);
+    if (!host) return next();
+    if (!set.has(host)) { res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`); return; }
     const p = req.path;
     if (p === "/api/plotflight/orders" || (p === "/api/plotflight/visit" && req.method === "POST") || p.startsWith("/files/videos/")) return next();
     // 25 Dec: the opt-out link of our mails (GET shows a button, POST opts out; plotflightOutreachRoutes.ts).
@@ -57,17 +57,21 @@ export interface PlotSettings { payLinks: PayLinks }
 export const PREVIEWS_PER_DAY = 10;
 export async function plotSettings(): Promise<PlotSettings> { return (await getSetting<PlotSettings>(SETTINGS_KEY)) ?? { payLinks: {} }; }
 
-export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused" | "test"; deliveredAt?: string; files?: DeliveredFile[]; mails?: SentMail[] }
+export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused" | "test"; deliveredAt?: string; files?: DeliveredFile[]; mails?: SentMail[]; mailHeld?: true }
 /** A customer mail as Resend knows it; `event` is where it ended (delivered, bounced, ...), null = not known yet. */
 export interface SentMail { id: string; kind: "received" | "confirm" | "deliver"; at: string; event: string | null }
 
-const recent = new Map<string, number[]>();
-/** At most 5 orders per IP per hour (the form is public). */
-function allow(ip: string, now = Date.now()): boolean {
-  const list = (recent.get(ip) ?? []).filter((t) => now - t < 3_600_000);
-  if (list.length >= 5) { recent.set(ip, list); return false; }
-  list.push(now); recent.set(ip, list);
-  return true;
+/** At most this many automatic mails and messages for one address, and for all orders together, in 24 hours (29 Dec). */
+export const MAILS_PER_ADDRESS = 5, MAILS_PER_DAY = 40;
+/** Too many requests: the order is kept and shown, but no automatic mail goes to an address that may not be the sender's. */
+export function tooManyMails(orders: StoredOrder[], email: string, now = Date.now()): boolean {
+  const day = orders.filter((o) => !o.mailHeld && now - Date.parse(o.at) < 86_400_000 && !/@example\.com$/i.test(o.email));
+  return day.length >= MAILS_PER_DAY || day.filter((o) => o.email.toLowerCase() === email.toLowerCase()).length >= MAILS_PER_ADDRESS;
+}
+/** Keeps the list at `max`: the oldest requests go first, never one that was checked, paid or delivered, nor the one just added. */
+export function trimOrders(orders: StoredOrder[], max = 500): StoredOrder[] {
+  let over = orders.length - max;
+  return over <= 0 ? orders : orders.filter((o, i) => i === orders.length - 1 || ["checked", "paid", "delivered"].includes(o.status) || over-- <= 0);
 }
 
 /**
@@ -124,23 +128,16 @@ export async function deadLinks(files: DeliveredFile[], f: typeof fetch = fetch)
   return bad.filter((x): x is string => x != null);
 }
 
-const beacons = new Map<string, number[]>();
-/** At most 60 counted steps per IP per hour; the address stays in memory only, for that hour. */
-function allowBeacon(ip: string, now = Date.now()): boolean {
-  if (beacons.size > 5000) beacons.clear();
-  const list = (beacons.get(ip) ?? []).filter((t) => now - t < 3_600_000);
-  if (list.length < 60) list.push(now); else return false;
-  beacons.set(ip, list);
-  return true;
-}
-
 export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
+  // Per visitor (the address the hosting edge reports, not the proxy's own): 5 orders and 60 counted steps an hour.
+  // The addresses stay in memory only, for that hour.
+  const allow = rateLimiter(5, 3_600_000), allowBeacon = rateLimiter(60, 3_600_000);
   // 29 Dec: what visitors do between the click and an order (lib/plotflightVisits.ts). Always 204: the page never waits.
   app.post("/api/plotflight/visit", express.text({ type: "*/*", limit: "2kb" }), async (req, res) => {
     res.status(204).end();
     try {
       const v = readVisit(JSON.parse(String(req.body)), req.headers["user-agent"]);
-      if (v && allowBeacon(req.ip ?? "?")) await updateSetting<VisitLog>(VISITS_KEY, (cur) => addVisit(cur, v, new Date()));
+      if (v && allowBeacon(clientIp(req))) await updateSetting<VisitLog>(VISITS_KEY, (cur) => addVisit(cur, v, new Date()));
     } catch { /* a broken beacon is not worth a message */ }
   });
   app.get("/api/plotflight/visits", requireAdmin, async (_req, res) => { res.json(visitSummary(await getSetting<VisitLog>(VISITS_KEY))); });
@@ -193,17 +190,31 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
   app.post("/api/plotflight/orders", express.json({ limit: "20kb" }), async (req, res) => {
     const check = validateOrder(req.body), nl = isDutchForm(req.body);
     if (!check.ok) { if (check.spam) { res.json({ ok: true }); return; } res.status(400).json({ ok: false, error: check.error }); return; }
-    if (!allow(req.ip ?? "?")) { res.status(429).json({ ok: false, error: nl ? "Er komen te veel aanvragen vanaf dit adres. Mail ons op hello@plotflight.com." : "Too many orders from here; please email hello@plotflight.com." }); return; }
+    if (!allow(clientIp(req))) { res.status(429).json({ ok: false, error: nl ? "Er komen te veel aanvragen vanaf dit adres. Mail ons op hello@plotflight.com." : "Too many orders from here; please email hello@plotflight.com." }); return; }
     if (check.order.package === "preview") {
       const day = new Date().toISOString().slice(0, 10);
       const today = (await plotflightOrders()).filter((x) => x.package === "preview" && x.at.slice(0, 10) === day && !/@example\.com$/i.test(x.email)).length;
       if (today >= PREVIEWS_PER_DAY) { res.status(429).json({ ok: false, error: nl ? "De gratis beelden van vandaag zijn op. Probeer het morgen opnieuw, of bestel de video: u betaalt pas nadat we bevestigd hebben dat we hem kunnen maken." : "Today's free previews are taken. Please try again tomorrow, or order the video: you only pay once we confirm we can make it." }); return; }
     }
     const order: StoredOrder = { ...check.order, id: `pf_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), status: /@plotflight\.com$/i.test(check.order.email) ? "test" : "new" };
-    await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => [...(cur ?? []), order].slice(-500));
+    let firstHeld = false;
+    await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => {
+      const list = cur ?? [];
+      if (order.status !== "test" && tooManyMails(list, order.email)) {
+        order.mailHeld = true;
+        firstHeld = !list.some((o) => o.mailHeld && Date.now() - Date.parse(o.at) < 86_400_000);
+      }
+      return trimOrders([...list, order]);
+    });
     // Our own end-to-end checks use an example.com address (reserved, never a customer): stored, but no message to
     // Jarne and no mail.
     if (/@example\.com$/i.test(order.email)) { res.json({ ok: true, id: order.id, test: true }); return; }
+    if (order.mailHeld) {
+      await agentLogger("marketing").warn(`PlotFlight: ${order.id} bewaard zonder automatische mail (te veel aanvragen in 24 uur); Claude kijkt hem na`);
+      if (firstHeld) await urgent("PlotFlight: ongewoon veel aanvragen in 24 uur. Nieuwe worden bewaard, maar krijgen geen automatische mail en geen bericht meer; Claude kijkt ze na op de PlotFlight-pagina.", { kind: "plotflight-order" }).catch(() => undefined);
+      res.json({ ok: true, id: order.id });
+      return;
+    }
     // An order from our own mailbox is our test of the real mails: it really sends, but is no order and no message.
     if (order.status !== "test") {
       await agentLogger("marketing").info(`PlotFlight: nieuwe bestelling ${order.id} (${order.package}, ${order.country})`);

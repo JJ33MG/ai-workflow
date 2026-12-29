@@ -3,8 +3,9 @@
 import { config } from "./config.js";
 import { db, getSetting, setSetting, updateSetting } from "./db.js";
 import { type RoutifyConfig, isRoutifyConfigured } from "./integrations/routify.js";
-import { setOrderPaid } from "./lib/crashExplainer.js";
-import { type CrashRow, type Payment, type PlotRow, customerList, customerNews } from "./lib/customers.js";
+import { loadSettings, packageById, setOrderPaid } from "./lib/crashExplainer.js";
+import { priceCentsOf } from "./lib/plotflight.js";
+import { type CrashRow, type Payment, type PlotRow, covers, customerList, customerNews } from "./lib/customers.js";
 import { ORDERS_KEY, type StoredOrder } from "./plotflightHost.js";
 
 const PAY_KEY = "customers.payments", TOLD_KEY = "customers.told";
@@ -12,11 +13,11 @@ export const CRASH_MAILS_KEY = "crash.orderMails";
 interface Stored { at: string | null; payments: Payment[]; links: string[] | null; error: string | null }
 
 async function rows() {
-  const [stored, crash, plot, mails] = await Promise.all([
+  const [stored, crash, plot, mails, prices] = await Promise.all([
     getSetting<Stored>(PAY_KEY), db.crashOrder.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { cases: { select: { status: true, deliveredAt: true } } } }),
-    getSetting<StoredOrder[]>(ORDERS_KEY), getSetting<Record<string, { sent: boolean; reason?: string }>>(CRASH_MAILS_KEY),
+    getSetting<StoredOrder[]>(ORDERS_KEY), getSetting<Record<string, { sent: boolean; reason?: string }>>(CRASH_MAILS_KEY), loadSettings(),
   ]);
-  return { stored, input: { payments: stored?.payments ?? [], crash: crash.map((o): CrashRow => ({ ...o, mail: mails?.[o.id] })), plot: (plot ?? []) as PlotRow[] } };
+  return { stored, input: { payments: stored?.payments ?? [], crash: crash.map((o): CrashRow => ({ ...o, mail: mails?.[o.id], priceCents: packageById(prices, o.package)?.priceUsdCents })), plot: (plot ?? []).map((o): PlotRow => ({ ...o, priceCents: priceCentsOf(o) })) } };
 }
 
 export async function syncCustomers(o: { send: (text: string) => Promise<void>; now?: Date; c?: RoutifyConfig; fetchImpl?: typeof fetch }) {
@@ -36,8 +37,8 @@ export async function syncCustomers(o: { send: (text: string) => Promise<void>; 
   const { stored, input } = await rows();
   for (const p of (stored?.payments ?? []).filter((x) => !x.internal)) {
     const crash = p.ref ? input.crash.find((x) => x.id === p.ref) : undefined, plot = p.ref ? input.plot.find((x) => x.id === p.ref) : undefined;
-    if (crash && !crash.paidAt) await setOrderPaid(crash.id, true, new Date(p.at));
-    if (plot && ["new", "checked"].includes(plot.status)) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === plot.id && ["new", "checked"].includes(x.status) ? { ...x, status: "paid" } : x)));
+    if (crash && !crash.paidAt && covers(p, crash.priceCents)) await setOrderPaid(crash.id, true, new Date(p.at));
+    if (plot && ["new", "checked"].includes(plot.status) && covers(p, plot.priceCents)) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === plot.id && ["new", "checked"].includes(x.status) ? { ...x, status: "paid" } : x)));
     // A subscription's later months are not checkouts and are not booked here.
     const agentId = p.kind ? "routify" : crash ? "crash-explainer" : plot ? "plotflight" : null, amountCents = p.amountCents - (p.refundedCents ?? 0);
     if (agentId && p.amountCents > 0) await db.sale.upsert({ where: { source_externalId: { source: "stripe", externalId: p.id } }, create: { agentId, source: "stripe", externalId: p.id, amountCents, currency: p.currency, occurredAt: new Date(p.at) }, update: { amountCents } });

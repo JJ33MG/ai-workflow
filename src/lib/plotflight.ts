@@ -1,6 +1,8 @@
 // PlotFlight (Jarne, 24 Dec: "begin maar te bouwen aan de website"): pure rules for the order form and the site's
 // clean URLs. The site itself is static (productions/plotflight_site/site) and served by the Brain on plotflight.com.
 
+import { echoText } from "./echoText.js";
+
 // plan5 = the monthly agency plan (5 videos a month); preview = one free watermarked still, no payment (24 Dec).
 export const PACKAGES = ["home", "land", "bundle10", "bundle25", "plan5", "preview", "custom"] as const;
 /** The listing kit (5 stills, a 15 s teaser, a square version): an add-on for single orders only. */
@@ -99,6 +101,11 @@ const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video
 const KIT_TEXT = "the listing kit (5 stills, a 15-second teaser and a square version)";
 const labelOf = (o: PlotOrder) => PACKAGE_LABEL[o.package] + (o.kit ? " with " + KIT_TEXT : "");
 
+/** The least this order costs, in US cents; null when a person agreed the price (custom) or there is none (preview). */
+export function priceCentsOf(o: { package: string; kit?: boolean }): number | null {
+  const base = BASE_PRICE[o.package];
+  return base === undefined ? null : (base + (o.kit && KIT_PACKAGES.includes(o.package) ? KIT_PRICE : 0)) * 100;
+}
 /** What the customer pays for this order, as shown in mails. */
 export function priceOf(o: PlotOrder): string {
   const nl = o.lang === "nl";
@@ -111,7 +118,8 @@ const SIGN = "PlotFlight · drone-free property flyovers · hello@plotflight.com
 const html = (paras: string[]) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${paras.map((p) => `<p>${p}</p>`).join("")}<p style="color:#777;font-size:12px">${esc(SIGN)}</p></div>`;
 
 /** Right after the form: what we got and what happens next. Payment only after our check. */
-export function orderReceivedEmail(o: OrderLike): MailParts {
+export function orderReceivedEmail(order: OrderLike): MailParts {
+  const o = { ...order, name: echoText(order.name, 80), address: echoText(order.address), country: echoText(order.country, 60), ...(order.county ? { county: echoText(order.county, 120) } : {}) };
   if (o.lang === "nl") return nlReceived(o);
   const what = labelOf(o) + " for: " + o.address + (o.county ? ", " + o.county : "") + " (" + o.country + ")";
   const preview = o.package === "preview";

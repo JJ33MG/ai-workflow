@@ -9,7 +9,7 @@
 // The home page keeps speaking to plaintiff injury lawyers; nothing here changes it.
 import type { RequestHandler } from "express";
 import { z } from "zod";
-import { CRASH_HOSTS, SITEMAP_PATHS, crashSitemap } from "../crashHost.js";
+import { CRASH_HOSTS, SITEMAP_PATHS, crashSitemap, customerHostOf } from "../crashHost.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
@@ -106,8 +106,6 @@ export function renderPfPage(template: string, s: PfSettings, o: { assets?: stri
 }
 
 // ------------------------------------------------------------------ crashexplainer.com: the short path and the sitemap
-const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
-
 /**
  * Mounted just BEFORE crashHost: on crashexplainer.com it maps /product-failure-exhibits (and its quote form) to the
  * /crash-explainer path the routes serve (they answer 404 while the page is off), and, only while the page is on,
@@ -116,8 +114,8 @@ const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toL
 export function productFailureHost(hosts: string[] = CRASH_HOSTS, load: () => Promise<PfSettings> = loadPfSettings): RequestHandler {
   const set = new Set(hosts);
   return async (req, res, next) => {
-    const host = hostOf((req.headers["x-forwarded-host"] as string | undefined) ?? req.headers.host);
-    if (!set.has(host)) return next();
+    const host = customerHostOf(req, set);
+    if (!host || !set.has(host)) return next();
     const [raw, query = ""] = req.url.split("?");
     const p = raw.replace(/\/+$/, "") || "/";
     if (p === PF_PATH || p === `${PF_PATH}/quote`) {

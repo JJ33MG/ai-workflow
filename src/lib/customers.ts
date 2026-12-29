@@ -2,13 +2,17 @@
 // melding krijgen … zeker bij de eerste, zodat ik kan nakijken of alles correct verloopt"). Pure: payments (RoamGem reads
 // them from Stripe, without names or addresses) joined with our own orders. A step nobody checked is never shown as done.
 export interface Payment { id: string; at: string; amountCents: number; currency: string; refundedCents: number | null; kind: string | null; ref: string | null; internal: boolean; recorded: boolean; granted: boolean | null; mailedAt: string | null }
-export interface CrashRow { id: string; firmName: string; createdAt: Date | string; paidAt: Date | string | null; package: string; status: string; previewRequested: boolean; mail?: { sent: boolean; reason?: string }; cases: { status: string; deliveredAt: Date | string | null }[] }
-export interface PlotRow { id: string; at: string; email: string; package: string; kit?: boolean; country: string; status: string; deliveredAt?: string; mails?: { kind: string; event: string | null }[] }
+export interface CrashRow { id: string; firmName: string; createdAt: Date | string; paidAt: Date | string | null; package: string; status: string; previewRequested: boolean; priceCents?: number | null; mail?: { sent: boolean; reason?: string }; cases: { status: string; deliveredAt: Date | string | null }[] }
+export interface PlotRow { id: string; at: string; email: string; package: string; kit?: boolean; country: string; status: string; deliveredAt?: string; priceCents?: number | null; mailHeld?: boolean; mails?: { kind: string; event: string | null }[] }
 export type StepState = "goed" | "fout" | "wacht";
 export interface Step { label: string; state: StepState; note?: string }
 export interface Customer { key: string; businessId: string; business: string; what: string; at: string; amountCents: number | null; currency: string; paid: boolean; steps: Step[]; state: StepState }
 
 const H = 3_600_000;
+/** The reference in a payment link can be edited by whoever opens it: a payment only counts when it covers the order's price (US dollars). */
+export const covers = (p: Pick<Payment, "amountCents" | "currency">, priceCents: number | null | undefined): boolean =>
+  priceCents == null || (p.currency.toUpperCase() === "USD" && p.amountCents >= priceCents);
+const TOO_LOW = "Betaald bedrag is lager dan de prijs (of in een andere munt)";
 const KIND: Record<string, string> = { plus: "RoamGem Plus", trip_pass: "Trip pass", kids_book: "Kinderboekje", gift: "Cadeaubon" };
 const step = (label: string, state: StepState, note?: string): Step => ({ label, state, ...(note ? { note } : {}) });
 const done = (c: Omit<Customer, "state">): Customer => ({ ...c, state: c.steps.some((s) => s.state === "fout") ? "fout" : c.steps.some((s) => s.state === "wacht") ? "wacht" : "goed" });
@@ -29,33 +33,36 @@ function roamgem(p: Payment, now: Date): Customer {
   });
 }
 
-function crash(o: CrashRow, pay: Payment | undefined, now: Date): Customer {
+function crash(o: CrashRow, given: Payment | undefined, now: Date): Customer {
+  const low = given && !o.paidAt && !covers(given, o.priceCents), pay = low ? undefined : given; // marked paid by hand = agreed
   const paidAt = pay?.at ?? (o.paidAt ? iso(o.paidAt) : null), open = o.cases.filter((c) => c.status !== "delivered" && c.status !== "cancelled").length;
   const over = paidAt && now.getTime() - Date.parse(paidAt) > 72 * H;
   return done({
-    key: `crash:${o.id}`, businessId: "crash-explainer", business: "Crash Explainer", what: `${o.firmName}, ${o.previewRequested ? "gratis voorbeeld" : o.package}`, at: iso(o.createdAt), amountCents: pay?.amountCents ?? null, currency: pay?.currency ?? "USD", paid: Boolean(paidAt),
+    key: `crash:${o.id}`, businessId: "crash-explainer", business: "Crash Explainer", what: `${o.firmName}, ${o.previewRequested ? "gratis voorbeeld" : o.package}`, at: iso(o.createdAt), amountCents: given?.amountCents ?? null, currency: given?.currency ?? "USD", paid: Boolean(paidAt),
     steps: [
       step("Bestelling binnen", "goed"),
       o.mail ? step("Bevestigingsmail verstuurd", o.mail.sent ? "goed" : "fout", o.mail.sent ? undefined : o.mail.reason) : step("Bevestigingsmail verstuurd", "wacht", "niet bijgehouden voor deze bestelling"),
-      step("Betaald", paidAt ? "goed" : "wacht"),
+      low ? step(TOO_LOW, "fout") : step("Betaald", paidAt ? "goed" : "wacht"),
       step("Animatie geleverd (binnen 72 uur na betaling)", !open && o.cases.length ? "goed" : over ? "fout" : "wacht", open && over ? "te laat" : undefined),
     ],
   });
 }
 
-function plot(o: PlotRow, pay: Payment | undefined, now: Date): Customer {
+function plot(o: PlotRow, given: Payment | undefined, now: Date): Customer {
+  const low = given && !["paid", "delivered"].includes(o.status) && !covers(given, o.priceCents), pay = low ? undefined : given;
   const free = o.package === "preview", mail = (kind: string, label: string): Step => {
     const e = o.mails?.filter((m) => m.kind === kind).at(-1);
+    if (!e && o.mailHeld) return step(label, "wacht", "niet automatisch gemaild: te veel aanvragen in 24 uur");
     if (!e) return step(label, now.getTime() - Date.parse(o.at) > H && kind === "received" ? "fout" : "wacht");
     return /bounced|complained|failed|suppressed/.test(e.event ?? "") ? step(label, "fout", "niet aangekomen") : step(label, "goed", e.event === "delivered" ? "aangekomen" : "verstuurd, aankomst nog niet bevestigd");
   };
   const paid = Boolean(pay) || o.status === "paid" || (!free && o.status === "delivered");
   const over = now.getTime() - Date.parse(pay?.at ?? o.at) > 24 * H && (free || Boolean(pay));
   return done({
-    key: `plot:${o.id}`, businessId: "plotflight", business: "PlotFlight", what: `${free ? "gratis voorproefje" : `${o.package}${o.kit ? " met kit" : ""}`}, ${o.country}`, at: o.at, amountCents: pay?.amountCents ?? null, currency: pay?.currency ?? "USD", paid,
+    key: `plot:${o.id}`, businessId: "plotflight", business: "PlotFlight", what: `${free ? "gratis voorproefje" : `${o.package}${o.kit ? " met kit" : ""}`}, ${o.country}`, at: o.at, amountCents: given?.amountCents ?? null, currency: given?.currency ?? "USD", paid,
     steps: [
       step("Aanvraag binnen", "goed"), mail("received", "Bevestigingsmail"),
-      ...(free ? [] : [mail("confirm", "Mail met de betaallink"), step("Betaald", paid ? "goed" : "wacht")]),
+      ...(free ? [] : [mail("confirm", "Mail met de betaallink"), low ? step(TOO_LOW, "fout") : step("Betaald", paid ? "goed" : "wacht")]),
       step(free ? "Voorproefje geleverd (binnen 24 uur)" : "Video geleverd (binnen 24 uur na betaling)", o.status === "delivered" ? "goed" : o.status === "refused" ? "goed" : over ? "fout" : "wacht", o.status === "refused" ? "geweigerd, klant is verwittigd" : over && o.status !== "delivered" ? "te laat" : undefined),
     ],
   });
@@ -63,7 +70,7 @@ function plot(o: PlotRow, pay: Payment | undefined, now: Date): Customer {
 
 /** Newest first; our own tests and team payments are left out. */
 export function customerList(i: { payments: Payment[]; crash: CrashRow[]; plot: PlotRow[] }, now: Date): Customer[] {
-  const real = i.payments.filter((p) => !p.internal), byRef = new Map(real.filter((p) => p.ref).map((p) => [p.ref!, p]));
+  const real = i.payments.filter((p) => !p.internal), byRef = new Map([...real].filter((p) => p.ref).sort((a, b) => a.amountCents - b.amountCents).map((p) => [p.ref!, p]));
   const crashRows = i.crash.filter((o) => o.status !== "cancelled"), plotRows = i.plot.filter((o) => o.status !== "test" && !/@(example|plotflight)\.com$/i.test(o.email));
   const refs = new Set([...i.crash.map((o) => o.id), ...i.plot.map((o) => o.id)]);
   return [
