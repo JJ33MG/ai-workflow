@@ -60,6 +60,40 @@ describe.skipIf(!url)("the new mail in the pipeline (DB)", async () => {
     await add("nodemo");
     expect(await ce.draftEmails({ mx, ask })).toMatchObject({ drafted: 1, held: 1, autoApproved: 0 });
   });
+  it("29 Dec: reads the firm's own site again before the mail: a criminal defense firm drops out, and a claim needs the site", async () => {
+    await settings(true);
+    const page = (title: string, body: string) => `<html><head><title>${title}</title></head><body>${body}</body></html>`;
+    const sites: Record<string, string> = {
+      "https://crash.test": page("Injury Lawyers", "<a>Car Accidents</a><a>Truck Accidents</a><p>car accident lawyer</p>"),
+      "https://criminal.test": page("Criminal Defense Lawyers in Santa Barbara", "DUI. Theft. car accident car accident car accident"),
+      "https://once.test": page("A Law Firm", "Contracts and wills. We once wrote about a car accident."),
+      "https://injury.test": page("Injury firm", "personal injury ".repeat(6) + "one truck accident"),
+    };
+    const fetchText = async (u: string) => {
+      const o = new URL(u);
+      if (o.pathname === "/robots.txt") return { ok: false, status: 404, text: "" };
+      const t = o.pathname === "/" ? sites[o.origin] : undefined;
+      return t ? { ok: true, status: 200, text: t } : { ok: false, status: 404, text: "" };
+    };
+    const old = new Date("2026-12-20T00:00:00Z");
+    for (const n of ["crash", "criminal", "once", "injury", "down"]) await add(n, { evidenceCheckedAt: old });
+    // A new mail written before this check is written again too; one on its way out is left alone.
+    await ce.draftEmails({ mx, ask });
+    expect(await db.crashEmail.count()).toBe(5);
+    const r = await ce.draftEmails({ mx, ask, deps: { fetchText, sleep: async () => undefined } });
+    expect(r).toMatchObject({ drafted: 2, unfit: 2, unchecked: 1 });
+    const mails = await db.crashEmail.findMany({ include: { lead: true } });
+    const body = (n: string) => mails.find((m) => m.lead.firmName === `${n} Law`)?.body ?? "";
+    expect(mails.map((m) => m.lead.firmName).sort()).toEqual(["crash Law", "injury Law"]);
+    expect(body("crash")).toContain("Your website lists car accident cases.");
+    expect(body("injury")).not.toContain("Your website lists");
+    const lead = async (n: string) => db.crashLead.findFirstOrThrow({ where: { firmName: `${n} Law` } });
+    expect((await lead("criminal")).status).toBe(ce.STATUS_NO_CRASH_CASES);
+    expect((await lead("once")).status).toBe(ce.STATUS_NO_CRASH_CASES);
+    expect((await lead("down")).status).toBe("new");
+    expect(await ce.draftEmails({ mx, ask, deps: { fetchText, sleep: async () => undefined } })).toMatchObject({ drafted: 0 });
+    expect(await db.crashEmail.count()).toBe(2);
+  });
   it("sends only new mails while it is on: the old one stays, the new one carries its still", async () => {
     await settings(true); await cs.markInboxRead(new Date("2026-12-16T14:59:00Z"));
     const box = await cs.saveMailbox({ address: "jarne@send.test", displayName: "Jarne", smtpHostEnv: "CRASH_SMTP_HOST", smtpPortEnv: "CRASH_SMTP_PORT", smtpUserEnv: "CRASH_MB1_USER", smtpPassEnv: "CRASH_MB1_PASS", warmupStart: "2026-12-01" });

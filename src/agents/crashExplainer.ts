@@ -52,7 +52,7 @@ export const crashExplainerAgent: AgentDefinition = {
       // once and closes itself when its rule decides (lib/crashAb.ts); draftEmails reads it per lead.
       const ab = await tickSampleAb().catch((err: Error) => ({ concluded: false, why: `A/B: ${err.message.slice(0, 120)}` }));
       if (ab.concluded) await log.info(`Mailtest A/B beslist: ${ab.why}`, ab);
-      const r = await draftEmails({ max });
+      const r = await draftEmails({ max, deps: realLeadDeps });
       // 17 Dec (Verbeterlijst #1): one polite follow-up 4 business days after a first e-mail nobody answered (no model
       // cost: a fixed, honest text); same queue, same warm-up caps, same checks.
       const f = await draftFollowUps();

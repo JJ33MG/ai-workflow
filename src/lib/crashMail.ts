@@ -108,6 +108,24 @@ export function practiceFocus(html: string, firmName = ""): Focus | null {
   }
   return best;
 }
+/** Work in a firm's own name or page title that is not injury work. */
+const OTHER_WORK = /\b(criminal|dui|dwi|family law|divorce|immigration|bankruptcy|estate planning|probate)\b/i;
+const INJURY_WORK = /\b(injur(y|ies)|accidents?|crash(es)?|wreck|collision|trial)\b/i;
+/**
+ * 29 Dec, read before the first new mail left: "Aron Law Firm - Criminal Defense Lawyers" was a lead, because one mention
+ * of an accident was enough. A firm fits when its own pages name crashes at least 3 times (or personal injury 5 times) and
+ * its name or page titles does not present it as another kind of firm. `focus` only when the pages name that crash
+ * type at least twice, since the mail says "Your website lists ... cases".
+ */
+export function crashFit(pages: string[], firmName: string): { fit: boolean; focus: Focus | null } {
+  const text = pages.map(visibleText).join(" ");
+  const counts = FOCUS.map(([f, re]) => [f, text.match(re)?.length ?? 0] as const);
+  const label = [firmName, ...pages.map((p) => /<title[^>]*>([^<]*)/i.exec(p)?.[1] ?? "")].join(" ");
+  const other = OTHER_WORK.test(label) && !INJURY_WORK.test(label);
+  const crashes = counts.reduce((n, [, c]) => n + c, 0), injury = text.match(/\bpersonal injury\b|\binjury (?:lawyer|attorney)s?\b/gi)?.length ?? 0;
+  const top = counts.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return { fit: !other && (crashes >= 3 || injury >= 5), focus: top[1] >= 2 ? top[0] : null };
+}
 export const focusPhrase = (f: string | null | undefined) => FOCUS.find(([k]) => k === f)?.[2] ?? "crash cases";
 
 export const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;

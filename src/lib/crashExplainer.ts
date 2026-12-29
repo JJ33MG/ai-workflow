@@ -25,7 +25,7 @@ import { demoMissing, firstMail, isNewMail, newVariant, withoutOwnLinks } from "
 import { sampleAbRow, sampleAbView } from "./crashAbTest.js";
 import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
 import { armOf, mailVariantLine } from "./experiments.js";
-import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, practiceFocus } from "./crashMail.js";
+import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, crashFit, demoFor, draftPrompt, draftStyleIssues, practiceFocus } from "./crashMail.js";
 import { priorityOf, rankTodos } from "../dashboard/js/todoPriority.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
@@ -315,6 +315,10 @@ export const OUTCOME_NEITHER = "geen letselschade of pf-verdediging";
 /** 25 Dec: a medical practice (chiropractor, pain clinic, physiotherapist), never a lead of any kind. */
 /** CrashLead.status of a stored lead that turned out to be a medical practice: never drafted or mailed. */
 export const STATUS_NOT_LAW_FIRM = "not_law_firm";
+/** 29 Dec: the firm's own site hardly names crash or injury work (crashFit); never drafted or mailed. */
+export const STATUS_NO_CRASH_CASES = "no_crash_cases";
+/** Sites read before this moment are read again, with crashFit, before the new mail goes to that firm. */
+const CRASH_FIT_FROM = new Date("2026-12-29T19:00:00Z");
 export const OUTCOME_MEDICAL = "medische praktijk, geen advocatenkantoor";
 /** Looked at before PF outreach was on: the PF pass (gatherPfFromOsm) looks at these again. */
 const PF_REVISIT = new Set([OUTCOME_NOT_INJURY, OUTCOME_DEFENSE]);
@@ -735,16 +739,18 @@ export const firstReviewApproved = async () => (await db.approval.count({ where:
  * approved the first review, a draft that passes every check is approved at once (status approved, "auto"); one that
  * fails a check still goes to him.
  */
-export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLookup } = {}): Promise<{ drafted: number; failed: number; blocked: number; autoApproved: number; held: number; invalid: number; unchecked: number }> {
+export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLookup; deps?: LeadDeps } = {}): Promise<{ drafted: number; failed: number; blocked: number; autoApproved: number; held: number; invalid: number; unchecked: number; unfit: number }> {
   const ask = o.ask ?? realAskDraft;
   const s = await loadSettings();
   const auto = DRAFTS_APPROVE_THEMSELVES || (await firstReviewApproved());
-  if (s.newMail) await requeueOldDrafts();
+  // Firms that do not fit or cannot be read give their place to the next one.
+  const max = Math.max(1, Math.min(50, o.max ?? 10)), refit = s.newMail && !!o.deps;
+  if (s.newMail) await requeueOldDrafts(refit);
   // 29 Dec: no draft for a firm whose mail provider sent too many of ours back (holdForHost); it stays "new" for later.
   const buckets = await (await import("./crashSending.js")).bounceHistory();
   const leads = (await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" } }))
-    .filter((l) => !holdForHost(l.mailHost, buckets)).slice(0, Math.max(1, Math.min(50, o.max ?? 10)));
-  let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, held = 0, invalid = 0, unchecked = 0;
+    .filter((l) => !holdForHost(l.mailHost, buckets)).slice(0, max * (refit ? 3 : 1));
+  let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, held = 0, invalid = 0, unchecked = 0, unfit = 0;
   const bounced = await bouncedDomains();
   // Experiment without asking (Jarne, 22 Dec): a running subject/copy test of the learning agent splits the new leads
   // (armOf: stable per lead, about half); the test arm gets one extra line in the prompt, every check below stays.
@@ -755,6 +761,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   const mailTest = sample?.status === "running" ? null : await db.learnExperiment.findFirst({ where: { agentId: "crash-explainer", status: "running", lever: { in: ["mail_subject", "mail_copy"] }, OR: [{ lessonKey: null }, { lessonKey: { not: SAMPLE_AB.lessonKey } }] }, orderBy: { startedAt: "desc" } });
   const mailVariant = mailTest ? String((mailTest.variants as string[] | null)?.[0] ?? "").trim() : "";
   for (const lead of leads) {
+    if (drafted >= max) break;
     if (!leadGate(lead).ok) {
       await db.crashLead.update({ where: { id: lead.id }, data: { status: "country_blocked" } });
       blocked++;
@@ -771,6 +778,14 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
     if (!v.ok) { if (v.permanent) invalid++; else unchecked++; continue; }
     // 29 Dec: the new mail has fixed words (no model): only the firm's name and the crash type on its own site differ.
     if (s.newMail) {
+      if (o.deps && !(lead.evidenceCheckedAt && lead.evidenceCheckedAt >= CRASH_FIT_FROM)) {
+        const pages = await leadPages(o.deps)(lead).catch(() => []);
+        if (!pages.length) { unchecked++; continue; }
+        const { fit, focus } = crashFit(pages.map((x) => x.text), lead.firmName);
+        await db.crashLead.update({ where: { id: lead.id }, data: { evidenceCheckedAt: new Date(), focus, ...(fit ? {} : { status: STATUS_NO_CRASH_CASES }) } });
+        if (!fit) { unfit++; continue; }
+        lead.focus = focus;
+      }
       const variant = newVariant(lead.id), raw = firstMail(lead, s), e = finishEmail(raw, s, lead.country);
       const ok = auto && !demoMissing(s) && draftStyleIssues(raw, variant).length === 0 && complianceIssues(e, s, lead.country).length === 0;
       await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant } });
@@ -809,17 +824,18 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
       failed++;
     }
   }
-  return { drafted, failed, blocked, autoApproved, held, invalid, unchecked };
+  return { drafted, failed, blocked, autoApproved, held, invalid, unchecked, unfit };
 }
 
 /**
  * 29 Dec: with the new mail on, every draft with an older text that has not left is deleted and its lead goes back to its
  * own drafting round (a follow-up is simply drafted again). Sent or claimed mails, reviews and closed leads stay as they are.
  */
-async function requeueOldDrafts(): Promise<void> {
+async function requeueOldDrafts(refit: boolean): Promise<void> {
   const open = await db.crashEmail.findMany({ where: { status: { in: ["approved", "draft", "pf_draft"] }, sentAt: null, claimedAt: null }, include: { lead: true } });
   for (const e of open) {
-    if (isNewMail(e.body)) continue;
+    const unread = refit && e.kind === "first" && e.lead.source !== PF_SOURCE && !(e.lead.evidenceCheckedAt && e.lead.evidenceCheckedAt >= CRASH_FIT_FROM);
+    if (isNewMail(e.body) && !unread) continue;
     const gone = await db.crashEmail.deleteMany({ where: { id: e.id, status: e.status, sentAt: null, claimedAt: null } });
     if (gone.count && e.kind === "first" && ["approved", "drafted", "pf_drafted"].includes(e.lead.status)) {
       await db.crashLead.update({ where: { id: e.leadId }, data: { status: e.lead.source === PF_SOURCE ? "pf_new" : "new" } });
