@@ -29,6 +29,14 @@ describe("PlotFlight mails block", () => {
   });
   afterAll(() => { const g = globalThis as Record<string, unknown>; delete g.document; delete g.Node; delete g.window; });
 
+  it("a mail with a still of their own land has a button to look at it, any other mail has none", () => {
+    const label = "Bekijk het beeld van hun perceel", m = view().mails[0];
+    expect(mailsBlock(view()).textContent).not.toContain(label);
+    const b = mailsBlock(view({ ab: { still: { sent: 1, replies: 0 }, plain: { sent: 1, replies: 0 }, own: { sent: 3, replies: 1 } }, mails: [{ ...m, own: { place: "15 acres" }, variant: "own", caption: "Your 15 acres" }] }));
+    expect(b.textContent).toContain(label);
+    expect(b.textContent).toContain("met hun eigen perceel: 3 verstuurd, 1 antwoord");
+    expect(b.textContent).toContain("Your 15 acres");
+  });
   it("shows what it waits for, today's budget, the totals, the queue and the message as plain text", () => {
     const b = mailsBlock(view());
     expect(b.textContent).toMatch(/Wacht op:.*nog geen geldig postadres/s);

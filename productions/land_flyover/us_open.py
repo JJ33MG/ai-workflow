@@ -353,7 +353,24 @@ def _parcel(state, fs, what):
     return {'state': state, 'attrs': dict(a, parno=str(a[STATES[state]['id']]).strip()), 'poly_ll': nc._poly(f['geometry']['rings'])}
 
 
+def join_tract(state, parts):
+    """Several cadastral parcels sold as one tract: one outline and the official acres added up. Parcels that do not touch are refused."""
+    from shapely.ops import unary_union
+    slack = 5e-6                                            # about half a metre: a drawing difference between two outlines, not land
+    g = unary_union([p['poly_ll'].buffer(slack, join_style='mitre') for p in parts]).buffer(-slack, join_style='mitre')
+    if g.geom_type != 'Polygon':
+        raise SystemExit('these parcels do not touch each other')
+    a = dict(parts[0]['attrs'], parno='+'.join(p['attrs']['parno'] for p in parts))
+    # figures of land and value add up; everything else (class, year, county) stays the first parcel's
+    for k in [k for k in a if k.endswith('Acres') or k in ('TotalBuildingValue', 'TotalLandValue', 'TotalValue', 'JV', 'LND_VAL', 'LND_SQFOOT', 'NO_BULDNG')]:
+        a[k] = round(sum(float(p['attrs'].get(k) or 0) for p in parts), 3)
+    a[STATES[state]['id']] = a['parno']
+    return {'state': state, 'attrs': a, 'poly_ll': g}
+
+
 def parcel_by_id(state, pid):
+    if '+' in pid:
+        return join_tract(state, [parcel_by_id(state, i) for i in pid.split('+')])
     if not re.fullmatch(r'[0-9A-Za-z .\-]+', pid):
         raise SystemExit('a parcel number has digits, letters and dashes only')
     s = STATES[state]

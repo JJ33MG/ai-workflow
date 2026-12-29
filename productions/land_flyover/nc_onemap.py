@@ -449,7 +449,9 @@ def photo_tile(photo, bbox, w, h, epsg):
         try:
             a = np.array(Image.open(io.BytesIO(r.stdout)).convert('RGB')).transpose(2, 0, 1)
             if a.shape[1:] == (h, w):
-                return a
+                # under load the server now and then answers with an empty (black) tile, which left a soft square in the still
+                if i == 4 or (a.max(0) < 6).mean() < 0.02:
+                    return a
         except Exception:
             pass
         time.sleep(3 + 3 * i)

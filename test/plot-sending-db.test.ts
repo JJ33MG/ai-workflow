@@ -117,6 +117,51 @@ describe.skipIf(!url)("PlotFlight outreach (DB)", async () => {
     expect(ab[first.variant === "still" ? "plain" : "still"]).toEqual({ sent: 0, replies: 0 });
   });
 
+  it("a still of their own listing: words, picture and approval go together, and it is counted apart", async () => {
+    await open();
+    const sharp = (await import("sharp")).default, st = await import("../src/lib/plotStills.js");
+    const jpegBase64 = (await sharp({ create: { width: 960, height: 540, channels: 3, background: "#567" } }).jpeg().toBuffer()).toString("base64");
+    const still = { jpegBase64, place: "15.2 acres in Blanco County", listedAcres: 15.2, officialAcres: 15, parcelIds: ["22548"], proof: "tax_id" };
+    const first = "Hi there,\n\nI saw your 15.2-acre tract in Blanco County. A buyer from away may wonder where it ends.";
+    const id = await draft("own1", { body: `${first}\n\n${st.standardText("tract")}` });
+    expect(await ps.approveMail(id, true, { mx, page, now: TUE })).toMatchObject({ status: "approved" });
+
+    expect(await ps.setOwnStill(id, { ...still, officialAcres: 12 })).toMatchObject({ ok: false, status: 400 });
+    expect(await status(id)).toBe("approved");
+    const put = await ps.setOwnStill(id, still);
+    expect(put).toMatchObject({ ok: true, issues: [], caption: "Your 15.2 acres in Blanco County, drawn from the public parcel map. Preview, not a survey.", body: `${first}\n\n${st.ownText("tract")}` });
+    // unread again: nothing leaves before Claude looked at the picture
+    expect(await status(id)).toBe("draft");
+    expect((await tick()).sent).toBe(0);
+    const line = (await ps.outreachView(TUE)).mails[0];
+    expect(line).toMatchObject({ variant: "own", caption: (put as { caption: string }).caption, own: { place: still.place, parcelIds: ["22548"] } });
+    expect(JSON.stringify(line)).not.toContain("jpeg");
+
+    // taken off again: exactly the mail of before; then back on
+    expect(await ps.setOwnStill(id, null)).toMatchObject({ ok: true, issues: [], caption: null, body: `${first}\n\n${st.standardText("tract")}` });
+    expect(await ps.ownStillJpeg(id)).toBeNull();
+    await ps.setOwnStill(id, still);
+    // words that offer the still again are held
+    await ps.editMail(id, { body: `${first}\n\n${st.standardText("tract")}` });
+    expect(await ps.approveMail(id, true, { mx, page, now: TUE })).toMatchObject({ status: "held", issues: ["de tekst biedt nog een beeld aan dat er al bij zit"] });
+    await ps.editMail(id, { body: `${first}\n\n${st.ownText("tract")}` });
+    expect(await ps.approveMail(id, true, { mx, page, now: TUE })).toMatchObject({ status: "approved", issues: [] });
+
+    expect((await tick()).sent).toBe(1);
+    const m = sent[0] as unknown as { html: string; text: string; attachments: { filename: string; content: Buffer }[] };
+    expect(m.attachments).toHaveLength(1);
+    expect(m.attachments[0].filename).toBe("your-land-preview.jpg");
+    expect(Buffer.from(m.attachments[0].content).toString("base64")).toBe(jpegBase64);
+    expect(m.text).toContain("Your 15.2 acres in Blanco County, drawn from the public parcel map.");
+    expect(m.text).not.toMatch(/Example of another|send you the still/);
+    expect((await db.plotMail.findUniqueOrThrow({ where: { id } })).variant).toBe("own");
+    expect((await ps.outreachView(TUE)).ab).toEqual({ still: { sent: 0, replies: 0 }, plain: { sent: 0, replies: 0 }, own: { sent: 1, replies: 0 } });
+    // sent is sent
+    expect(await ps.setOwnStill(id, null)).toMatchObject({ ok: false, status: 409 });
+    expect(await ps.ownStillJpeg(id)).not.toBeNull();
+    expect(await ps.setOwnStill("nope", still)).toMatchObject({ ok: false, status: 404 });
+  });
+
   it("a login that fails or was made with another user does not count; missing DKIM blocks", async () => {
     Object.assign(process.env, ENV);
     await ps.testMailbox({ now: TUE, dns, verify: async () => { throw new Error("Invalid login: 535"); } });

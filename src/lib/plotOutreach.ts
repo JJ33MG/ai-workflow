@@ -11,7 +11,7 @@ import { classifyInbound } from "./crashIntake.js";
 import type { OutgoingMessage } from "./crashSending.js";
 import { wordCount } from "./crashMail.js";
 import { BASE_PRICE, KIT_PACKAGES, KIT_PRICE } from "./plotflight.js";
-import { plotHtml, stillFor, withCaption } from "./plotStills.js";
+import { type OwnCaption, type OwnStill, examplePicture, ownCaption, ownPicture, plotHtml, stillFor, stillWordIssues, withCaption } from "./plotStills.js";
 
 export const SITE_URL = "https://plotflight.com";
 export const UNSUB = "{{UNSUBSCRIBE_URL}}";
@@ -131,10 +131,11 @@ const OWN_NUMBERS = new Set(["10", "15", "24", "25"]);
 /** The words and numbers a quote must share with the detail it proves. */
 export const words = (s: string) => new Set((s.toLowerCase().match(/\d[\d,.]*\d|\d|[a-zà-ÿ]{4,}/g) ?? []).map((w) => w.replace(/,/g, "")));
 
-/** Everything wrong with a draft (Dutch); empty = its text may be approved. The source pages and the address are checked apart. */
-export function mailIssues(m: { subject: string; body: string; details: unknown }, p: { name: string; country: string; language: string }, s: OutreachSettings): string[] {
-  const out: string[] = [];
-  const body = m.body.trim(), subject = m.subject.trim(), details = cleanDetails(m.details);
+/** With `own` (a still of their own land goes along) its caption is checked as part of the text.
+ * Everything wrong with a draft (Dutch); empty = its text may be approved. The source pages and the address are checked apart. */
+export function mailIssues(m: { subject: string; body: string; details: unknown }, p: { name: string; country: string; language: string }, s: OutreachSettings, own?: OwnCaption | null): string[] {
+  const out: string[] = stillWordIssues(m.body, !!own);
+  const body = own ? withCaption(m.body.trim(), ownCaption(own.place, own.placed)) : m.body.trim(), subject = m.subject.trim(), details = cleanDetails(m.details);
   // the specific detail and its source
   if (!details.length) out.push("geen specifiek detail met bron (details: [{ inMail, quote, sourceUrl }])");
   for (const d of details) {
@@ -163,7 +164,7 @@ export function mailIssues(m: { subject: string; body: string; details: unknown 
   if (links.length > 1) out.push("hoogstens één link");
   if (/unsubscribe|\{\{/i.test(body)) out.push("de afmeldregel en het adres komen er vanzelf onder: laat ze uit de tekst");
   // length and subject
-  const n = wordCount(body);
+  const n = wordCount(m.body.trim());   // without a caption, as for the example stills
   if (n < 30) out.push(`te kort (${n} woorden, minstens 30)`);
   if (n > 130) out.push(`te lang (${n} woorden, hoogstens 130)`);
   if (subject.length < 6 || subject.length > 60 || /^\s*(re|fwd?|fw)\s*:/i.test(subject) || /urgent|act now|free|last chance|final notice|!/i.test(subject) || (subject.length > 8 && subject === subject.toUpperCase()))
@@ -193,18 +194,20 @@ export const unsubscribeUrl = (token: string) => `${SITE_URL}/u/${encodeURICompo
 /**
  * The complete message: text with footer, and the RFC 8058 one-click opt-out on plotflight.com's own address. With a
  * `variant` (lib/plotStills.ts) also an HTML part of the same words; "still" adds one picture of another property with
- * its caption, in both parts. The caption comes in here, after the checks on the draft, because its figures are ours.
+ * its caption, in both parts; "own" the still of their own listing (`own`) with its caption. The caption comes in here, after the checks on the draft, because its figures are ours.
  */
-export function buildPlotMessage(o: { to: string; from: string; subject: string; body: string; token: string; mailId: string; language: string; region?: string | null; variant?: string | null; s: OutreachSettings }): OutgoingMessage {
+export function buildPlotMessage(o: { to: string; from: string; subject: string; body: string; token: string; mailId: string; language: string; region?: string | null; variant?: string | null; own?: OwnStill | null; s: OutreachSettings }): OutgoingMessage {
   const f = FOOTER[o.language] ?? FOOTER.en, url = unsubscribeUrl(o.token);
-  const body = o.body.trim().replace(/\n{3,}/g, "\n\n"), slug = o.variant === "still" && o.language === "en" ? stillFor(o.region, `${o.subject}\n${body}`) : null;
-  const text = `${slug ? withCaption(body, slug) : body}\n\n--\n${o.s.senderName}\n${o.s.postalAddress}\n\n${f.ad}\n${f.out.replace(UNSUB, url)}\n`;
+  const body = o.body.trim().replace(/\n{3,}/g, "\n\n");
+  if (o.variant === "own" && !o.own) throw new Error("het eigen beeld van deze mail ontbreekt");   // its words speak of the picture
+  const picture = o.variant === "own" ? ownPicture(o.own!, o.mailId) : o.variant === "still" && o.language === "en" ? examplePicture(stillFor(o.region, `${o.subject}\n${body}`)) : null;
+  const text = `${picture ? withCaption(body, picture.caption) : body}\n\n--\n${o.s.senderName}\n${o.s.postalAddress}\n\n${f.ad}\n${f.out.replace(UNSUB, url)}\n`;
   return {
     from: `"${o.s.senderName.replace(/["\r\n]/g, "")}" <${o.from}>`,
     to: o.to,
     subject: o.subject.replace(/[\r\n]+/g, " ").trim(),
     text,
-    ...(o.variant ? plotHtml(text, slug) : {}),
+    ...(o.variant ? plotHtml(text, picture) : {}),
     headers: {
       "List-Unsubscribe": `<mailto:${o.from}?subject=${encodeURIComponent(`unsubscribe ${o.token}`)}>, <${url}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

@@ -6,7 +6,12 @@
 // Outlook blocks remote pictures, and a picture loaded from our server would tell us who opened the mail.
 // Test: half the prospects get the still, half the same mail without it (vendor numbers on pictures in cold mail
 // disagree). Both halves have the same words and the same layout, so the still with its caption is the only difference.
+//
+// Since the evening of 29 Dec a mail may carry a still of the recipient's OWN listing instead (`OwnStill`, stored per mail):
+// only for a parcel that is proven (`checkOwnStill`: the wrong parcel is worse than no picture), with its own caption and
+// with words that offer the full video and no longer the still that is already there.
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import { draftVariant } from "./crashMail.js";
 
 // ------------------------------------------------------------------ the wording
@@ -17,6 +22,59 @@ export const standardText = (noun: (typeof NOUNS)[number]) => [
   `I can make you a free preview still of ${noun === "land" ? "the land" : `this ${noun}`}, with our watermark. The full video with a one-page fact sheet is $99 and arrives within 24 hours of payment. Examples: https://plotflight.com`,
   "Shall I send you the still?",
 ].join("\n\n");
+
+/** The same place in the mail when the still of their own land is already in it. */
+export const ownText = (noun: (typeof NOUNS)[number]) => [
+  `We turn a listing like this into a short 3D flyover, made from public maps and aerial photos, without a drone. Below is a free preview still of ${noun === "land" ? "the land" : `this ${noun}`}.`,
+  "The full video with a one-page fact sheet is $99 and arrives within 24 hours of payment. Examples: https://plotflight.com",
+  `Shall I make the full video of ${noun === "land" ? "the land" : `this ${noun}`}?`,
+].join("\n\n");
+/** Our standard paragraphs swapped for the ones that fit the picture; the personal part and any other text stay as they are. */
+export function swapStandard(body: string, own: boolean): string {
+  for (const noun of NOUNS) {
+    const [from, to] = own ? [standardText(noun), ownText(noun)] : [ownText(noun), standardText(noun)];
+    if (body.includes(from)) return body.replace(from, () => to);
+  }
+  return body;
+}
+/** Words and picture that do not fit each other (Dutch). */
+export function stillWordIssues(body: string, own: boolean): string[] {
+  if (own && /\b(can|could|will|would|shall|should|may|let) (I|we|me|us)\b[^.?!]{0,60}\b(still|preview)\b|\bI(?:'d| can| could| will|'ll| would)[^.?!]{0,60}\b(still|preview)\b/i.test(body)) return ["de tekst biedt nog een beeld aan dat er al bij zit"];
+  if (!own && /\b(below|above|attached|here) is\b[^.?!]{0,30}\b(still|preview|picture|image)\b/i.test(body)) return ["de tekst noemt een beeld dat er niet bij zit"];
+  return [];
+}
+
+// ------------------------------------------------------------------ their own listing
+export const PROOFS = ["tax_id", "listing_map", "coordinates"] as const;
+export const PLACED = ["public_map", "listing_map"] as const;
+export const OWN_MAX_BYTES = 150_000;
+/** The official acres may differ this much from the listed ones. */
+const ACRES_OFF = 0.03;
+export interface OwnCaption { place: string; placed?: string | null }
+export interface OwnStill extends OwnCaption { height: number; jpeg: Buffer }
+export const ownCaption = (place: string, placed?: string | null) => placed === "listing_map"
+  ? `Your ${place}: outline from the public parcel map, placed to match the map on your listing. Preview, not a survey.`
+  : `Your ${place}, drawn from the public parcel map. Preview, not a survey.`;
+
+export interface OwnStillData { place: string; placed: string; listedAcres: number; officialAcres: number; parcelIds: string[]; proof: string; height: number }
+/** May this picture be shown as their own land? The parcel must be proven by the listing page and its acres must fit. */
+export async function checkOwnStill(b: Record<string, unknown>, jpeg: Buffer): Promise<({ ok: true } & OwnStillData) | { ok: false; error: string }> {
+  const no = (error: string) => ({ ok: false as const, error });
+  const place = typeof b.place === "string" ? b.place.trim() : "", proof = String(b.proof ?? ""), placed = String(b.placed ?? "public_map");
+  const listedAcres = Number(b.listedAcres), officialAcres = Number(b.officialAcres);
+  const parcelIds = Array.isArray(b.parcelIds) ? b.parcelIds.map((x) => String(x).trim()) : [];
+  if (!(PROOFS as readonly string[]).includes(proof)) return no(`proof: ${PROOFS.join(" | ")} (wat op de pagina van de listing bewijst dat dit het perceel is)`);
+  if (!(PLACED as readonly string[]).includes(placed)) return no(`placed: ${PLACED.join(" | ")}`);
+  if (!parcelIds.length || parcelIds.length > 40 || parcelIds.some((x) => !/^(?=.*\d)[0-9A-Z.\- ]{3,40}$/i.test(x) || /[a-z]{4,}/i.test(x))) return no("parcelIds: de officiële nummers van ALLE percelen (nooit een naam)");
+  if (!(listedAcres > 0) || !(officialAcres > 0)) return no("listedAcres en officialAcres zijn nodig");
+  if (Math.abs(officialAcres - listedAcres) / listedAcres > ACRES_OFF) return no(`de officiële ${officialAcres} acres wijken meer dan 3% af van de ${listedAcres} van de listing: niet zeker genoeg`);
+  if (place.length < 8 || place.length > 90 || /[\r\n<>]|https?:|www\./i.test(place) || !new RegExp(`^${String(listedAcres).replace(".", "\\.")}(\\+/-|±)? acres\\b`).test(place.replace(/,(?=\d{3})/g, "")))
+    return no(`place: één regel die begint met "${listedAcres} acres", bv. "${listedAcres} acres on Wakelon Road"`);
+  if (jpeg.length > OWN_MAX_BYTES) return no(`het beeld is ${jpeg.length} bytes, hoogstens ${OWN_MAX_BYTES}`);
+  const m = await sharp(jpeg).metadata().catch(() => null);
+  if (m?.format !== "jpeg" || m.width !== 960 || !m.height || m.height < 400 || m.height > 720 || m.exif) return no("het beeld moet een JPEG zijn van 960 px breed en 400 tot 720 px hoog, zonder EXIF");
+  return { ok: true, place, placed, listedAcres, officialAcres, parcelIds, proof, height: Math.round(m.height / 2) };
+}
 
 // ------------------------------------------------------------------ the examples
 /** Figures as on plotflight.com/examples (a test compares them). Only land; every crop leaves the buildings nearby out. */
@@ -45,16 +103,25 @@ export function stillFor(region: string | null | undefined, words: string): Stil
 }
 
 // ------------------------------------------------------------------ the test
-export type PlotVariant = "still" | "plain";
+export type PlotVariant = "still" | "plain";   // a mail with their own still is "own", outside this test
 /** Half each, stable per prospect. */
 export const plotVariant = (prospectId: string): PlotVariant => (draftVariant(prospectId) === "v2" ? "still" : "plain");
 
 // ------------------------------------------------------------------ the message
 export interface InlineStill { filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }
+/** The one picture of a mail, with the words under it. */
+export interface MailPicture { caption: string; alt: string; height: number; cid: string; filename: string; content: () => Buffer }
+export const examplePicture = (slug: StillSlug): MailPicture => ({
+  caption: caption(slug), alt: PLOT_STILLS[slug].alt, height: PLOT_STILLS[slug].height, cid: `${slug}@plotflight.com`, filename: `example-${slug}.jpg`,
+  content: () => readFileSync(new URL(`../plotflight/mail/${slug}.jpg`, import.meta.url)),
+});
+export const ownPicture = (o: OwnStill, mailId: string): MailPicture => ({
+  caption: ownCaption(o.place, o.placed), alt: `3D view of your ${o.place} with the outline drawn in`, height: o.height, cid: `own-${mailId}@plotflight.com`, filename: "your-land-preview.jpg", content: () => o.jpeg,
+});
 /** The body with the caption as its own paragraph, under the one that says what we make. */
-export function withCaption(body: string, slug: StillSlug): string {
+export function withCaption(body: string, words: string): string {
   const p = body.split(/\n{2,}/), at = p.findIndex((x) => /flyover/i.test(x));
-  p.splice(at < 0 ? Math.min(2, p.length) : at + 1, 0, caption(slug));
+  p.splice(at < 0 ? Math.min(2, p.length) : at + 1, 0, words);
   return p.join("\n\n");
 }
 
@@ -68,17 +135,16 @@ const linked = (t: string) => t.split(/(https?:\/\/[^\s"<>]*[^\s"<>.,;:!?)])/)
  * (15px, footer 12px, at most 560px wide), but without any colour of our own: a mail program in dark mode then uses its
  * own light text.
  */
-export function plotHtml(text: string, slug: StillSlug | null): { html: string; attachments?: InlineStill[] } {
+export function plotHtml(text: string, x: MailPicture | null): { html: string; attachments?: InlineStill[] } {
   const cut = text.lastIndexOf("\n--\n");
   const [main, foot] = cut < 0 ? [text, ""] : [text.slice(0, cut), text.slice(cut + 4)];
-  const x = slug ? PLOT_STILLS[slug] : null, cid = `${slug}@plotflight.com`;
-  const paras = main.trim().split(/\n{2,}/).map((p) => (x && p === caption(slug!)
-    ? `<p style="margin:0 0 16px;font-size:13px;line-height:1.5"><img src="cid:${cid}" width="480" height="${x.height}" alt="${esc(x.alt)}" style="display:block;width:100%;max-width:480px;height:auto;border:0;margin:0 0 6px">${esc(p)}</p>`
+  const paras = main.trim().split(/\n{2,}/).map((p) => (x && p === x.caption
+    ? `<p style="margin:0 0 16px;font-size:13px;line-height:1.5"><img src="cid:${x.cid}" width="480" height="${x.height}" alt="${esc(x.alt)}" style="display:block;width:100%;max-width:480px;height:auto;border:0;margin:0 0 6px">${esc(p)}</p>`
     : `<p style="margin:0 0 16px">${linked(p)}</p>`));
   const [sender = "", ...rest] = foot.trim().split("\n");
   const footer = foot ? `<p style="margin:0 0 16px">${esc(sender)}</p><p style="margin:24px 0 0;font-size:12px;line-height:1.5">${rest.filter((l) => l.trim()).map(linked).join("<br>")}</p>` : "";
   return {
     html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;max-width:560px">${paras.join("")}${footer}</div>`,
-    ...(slug ? { attachments: [{ filename: `example-${slug}.jpg`, content: readFileSync(new URL(`../plotflight/mail/${slug}.jpg`, import.meta.url)), contentType: "image/jpeg", cid, contentDisposition: "inline" as const }] } : {}),
+    ...(x ? { attachments: [{ filename: x.filename, content: x.content(), contentType: "image/jpeg", cid: x.cid, contentDisposition: "inline" as const }] } : {}),
   };
 }

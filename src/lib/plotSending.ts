@@ -16,7 +16,7 @@ import {
   type DraftMail, GAP, HOURS, KINDS, type OutreachSettings, buildPlotMessage, cleanDetails, countryGate, mailIssues, outreachSettings,
   postalAddressIssue, prospectZone, quoteOnPage, readInbound, sendingDay, visibleText, warmupCap, warmupDay,
 } from "./plotOutreach.js";
-import { NOUNS, caption, plotVariant, standardText, stillFor } from "./plotStills.js";
+import { NOUNS, caption, checkOwnStill, ownCaption, plotVariant, standardText, stillFor, swapStandard } from "./plotStills.js";
 import { safeFetch } from "./safeFetch.js";
 
 export const OUTREACH_KEY = "plotflight.outreach";
@@ -192,7 +192,9 @@ const customerOrder = async (email: string) =>
 
 const cleanDraft = (b: Record<string, unknown>): DraftMail => ({ subject: text(b.subject, 200), body: String(b.body ?? "").replace(/\r/g, "").trim().slice(0, 4000), details: cleanDetails(b.details) });
 type WithProspect = NonNullable<Awaited<ReturnType<typeof findMail>>>;
-const findMail = (id: string) => db.plotMail.findUnique({ where: { id }, include: { prospect: true } });
+/** The own still of a mail without the picture itself, which only the sender and the dashboard's image need. */
+const OWN = { select: { place: true, placed: true, height: true, listedAcres: true, officialAcres: true, parcelIds: true, proof: true } } as const;
+const findMail = (id: string) => db.plotMail.findUnique({ where: { id }, include: { prospect: true, own: OWN } });
 /** Statuses whose text may still change. */
 const OPEN = ["draft", "held", "approved"];
 
@@ -209,10 +211,35 @@ export async function addMail(b: Record<string, unknown>): Promise<Result<{ id: 
 export async function editMail(id: string, b: Record<string, unknown>): Promise<Result<{ issues: string[] }>> {
   const m = await findMail(id);
   if (!m) return no(404, "onbekende mail");
-  const d = cleanDraft({ subject: m.subject, body: m.body, details: m.details, ...b }), issues = mailIssues(d, m.prospect, await loadOutreach());
+  const d = cleanDraft({ subject: m.subject, body: m.body, details: m.details, ...b }), issues = mailIssues(d, m.prospect, await loadOutreach(), m.own);
   const r = await db.plotMail.updateMany({ where: { id, status: { in: [...OPEN, "dropped"] } }, data: { ...d, details: d.details as object[], issues, status: "draft", readAt: null, checkedAt: null } });
   return r.count ? { ok: true, issues } : no(409, `deze mail staat op ${m.status} en kan niet meer veranderen`);
 }
+/**
+ * Their own listing as the picture of this mail, or null to take it off again. Our standard paragraphs change with it, and
+ * the mail is unread again: Claude looks at the picture and reads the words before it may go.
+ */
+export async function setOwnStill(id: string, b: Record<string, unknown> | null): Promise<Result<{ issues: string[]; caption: string | null; body: string }>> {
+  const m = await findMail(id);
+  if (!m) return no(404, "onbekende mail");
+  if (m.prospect.language !== "en") return no(400, "een eigen beeld kan alleen bij een Engelse mail");
+  const jpeg = Buffer.from(typeof b?.jpegBase64 === "string" ? b.jpegBase64 : "", "base64");
+  const c = b ? await checkOwnStill(b, jpeg) : null;
+  if (c && !c.ok) return no(400, c.error);
+  const own = c && { place: c.place, placed: c.placed, height: c.height, listedAcres: c.listedAcres, officialAcres: c.officialAcres, parcelIds: c.parcelIds, proof: c.proof };
+  const body = swapStandard(m.body, !!own), issues = mailIssues({ ...m, body }, m.prospect, await loadOutreach(), own);
+  const done = await db.$transaction(async (tx) => {
+    // The mail first: once the sender has claimed it, its words and picture stay what they were.
+    const r = await tx.plotMail.updateMany({ where: { id, status: { in: OPEN }, body: m.body }, data: { body, issues, status: "draft", readAt: null, checkedAt: null } });
+    if (!r.count) return false;
+    if (own) await tx.plotMailStill.upsert({ where: { mailId: id }, create: { mailId: id, jpeg, ...own }, update: { jpeg, ...own, createdAt: new Date() } });
+    else await tx.plotMailStill.deleteMany({ where: { mailId: id } });
+    return true;
+  });
+  return done ? { ok: true, issues, caption: own ? ownCaption(own.place, own.placed) : null, body } : no(409, `deze mail staat op ${m.status} of veranderde net: kijk opnieuw`);
+}
+export const ownStillJpeg = async (id: string): Promise<Buffer | null> => (await db.plotMailStill.findUnique({ where: { mailId: id }, select: { jpeg: true } }))?.jpeg ?? null;
+
 export async function dropMail(id: string): Promise<Result<object>> {
   const r = await db.plotMail.updateMany({ where: { id, status: { in: OPEN } }, data: { status: "dropped" } });
   return r.count ? { ok: true } : no(409, "deze mail bestaat niet of is al weg");
@@ -268,7 +295,7 @@ async function prospectBlock(p: WithProspect["prospect"], s: OutreachSettings): 
 
 /** Every check on one mail; the details' quotes are looked up on their source pages. Empty = it may go. */
 export async function fullCheck(m: WithProspect, o: CheckDeps = {}, now = new Date()): Promise<string[]> {
-  const s = await loadOutreach(), out = mailIssues(m, m.prospect, s);
+  const s = await loadOutreach(), out = mailIssues(m, m.prospect, s, m.own);
   const block = await prospectBlock(m.prospect, s);
   if (block) out.push(block);
   if (out.length) return out;   // no page is fetched for a draft that fails anyway
@@ -353,7 +380,7 @@ export function certainlyNotSent(e: unknown): boolean {
 }
 
 /** With or without the still: half each, stable per prospect, stored with the claim. Only English has a caption, so only English mails are in the test. */
-const variantOf = (m: WithProspect) => (m.prospect.language === "en" ? plotVariant(m.prospectId) : null);
+const variantOf = (m: WithProspect) => (m.own ? "own" : m.prospect.language === "en" ? plotVariant(m.prospectId) : null);
 
 export interface TickDeps extends CheckDeps { now?: Date; dryRun?: boolean; transport?: () => Promise<Transport>; notify: (t: string) => Promise<void>; rand?: () => number }
 /** One pass (every 5 minutes): at most one mail. */
@@ -365,18 +392,18 @@ export async function sendPlotTick(o: TickDeps): Promise<{ sent: number; reasons
   if (reasons.length) return { sent: 0, reasons };
   const stop = (why: string) => ({ sent: 0, reasons: [why] });
   // Mails read earlier but held (no address yet, a page that did not answer) get another look, a few at a time.
-  const again = await db.plotMail.findMany({ where: { status: "held", readAt: { not: null }, OR: [{ checkedAt: null }, { checkedAt: { lt: new Date(now.getTime() - 6 * 3_600_000) } }] }, include: { prospect: true }, orderBy: { createdAt: "asc" }, take: 2 });
+  const again = await db.plotMail.findMany({ where: { status: "held", readAt: { not: null }, OR: [{ checkedAt: null }, { checkedAt: { lt: new Date(now.getTime() - 6 * 3_600_000) } }] }, include: { prospect: true, own: OWN }, orderBy: { createdAt: "asc" }, take: 2 });
   for (const m of again) await judge(m, o, now);
 
   const st = await loadState();
   if (st.nextSendAt && Date.parse(st.nextSendAt) > now.getTime()) return stop("wacht op de tussenpoos");
   if ((await budget(now)).left <= 0) return stop("dagplafond bereikt");
-  const queue = await db.plotMail.findMany({ where: { status: "approved" }, include: { prospect: true }, orderBy: { createdAt: "asc" }, take: 200 });
+  const queue = await db.plotMail.findMany({ where: { status: "approved" }, include: { prospect: true, own: OWN }, orderBy: { createdAt: "asc" }, take: 200 });
   let pick: WithProspect | null = null, checked = 0;
   for (const m of queue) {
     if (!inWorkingHours(now, m.prospect.timeZone, HOURS)) continue;
     // The rules again, on the text and the person as they are now.
-    const block = [...mailIssues(m, m.prospect, s), await prospectBlock(m.prospect, s)].filter((x): x is string => !!x);
+    const block = [...mailIssues(m, m.prospect, s, m.own), await prospectBlock(m.prospect, s)].filter((x): x is string => !!x);
     const fresh = m.prospect.verifyNote === "ok" && !!m.prospect.verifiedAt && now.getTime() - m.prospect.verifiedAt.getTime() < VERIFY_TTL_MS;
     if (!block.length && !fresh) {
       if (checked++ >= 3) break;
@@ -408,7 +435,8 @@ export async function sendPlotTick(o: TickDeps): Promise<{ sent: number; reasons
   try { t = await (o.transport ?? (() => smtpTransport(BOX)))(); } catch (e) { return back(String((e as Error).message)); }
   let messageId: string | null;
   try {
-    messageId = (await deliver(t, buildPlotMessage({ to: m.prospect.email, from: BOX.address, subject: m.subject, body: m.body, token, mailId: m.id, language: m.prospect.language, region: m.prospect.region, variant, s }), dryRun)).messageId ?? null;
+    const jpeg = m.own ? await ownStillJpeg(m.id) : null;
+    messageId = (await deliver(t, buildPlotMessage({ to: m.prospect.email, from: BOX.address, subject: m.subject, body: m.body, token, mailId: m.id, language: m.prospect.language, region: m.prospect.region, variant, own: m.own && jpeg ? { ...m.own, jpeg } : null, s }), dryRun)).messageId ?? null;
   } catch (e) {
     const why = String((e as Error).message);
     if (certainlyNotSent(e)) return back(why);
@@ -542,8 +570,8 @@ export async function outreachView(now = new Date()) {
   const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects, known, tested, answers, feed] = await Promise.all([
     loadOutreach(), loadState(), plotGate(now), budget(now),
     db.plotMail.count({ where: { status: "approved" } }),
-    db.plotMail.findMany({ where: { status: { in: OPEN } }, include: { prospect: true }, orderBy: { createdAt: "asc" }, take: 60 }),
-    db.plotMail.findMany({ where: { status: "sending", claimedAt: { lt: new Date(now.getTime() - 15 * 60_000) } }, include: { prospect: true } }),
+    db.plotMail.findMany({ where: { status: { in: OPEN } }, include: { prospect: true, own: OWN }, orderBy: { createdAt: "asc" }, take: 60 }),
+    db.plotMail.findMany({ where: { status: "sending", claimedAt: { lt: new Date(now.getTime() - 15 * 60_000) } }, include: { prospect: true, own: OWN } }),
     db.plotInbound.findMany({ where: { kind: { in: ["customer", "reply", "unknown", "auto_reply"] } }, orderBy: { receivedAt: "desc" }, take: 40 }),
     db.plotInbound.count({ where: { kind: { in: ["customer", "reply", "unknown"] }, handledAt: null } }),
     db.plotSuppression.count(),
@@ -561,7 +589,8 @@ export async function outreachView(now = new Date()) {
     id: m.id, status: m.status, to: m.prospect.email, name: m.prospect.name, country: m.prospect.country, local: localClock(now, m.prospect.timeZone).label, workingNow: inWorkingHours(now, m.prospect.timeZone, HOURS),
     subject: m.subject, body: m.body, details: cleanDetails(m.details), issues: m.issues as string[], read: !!m.readAt,
     // What the recipient gets besides these words: Claude reads the caption with the draft.
-    variant: m.variant ?? variantOf(m), caption: (m.variant ?? variantOf(m)) === "still" ? caption(stillFor(m.prospect.region, `${m.subject}\n${m.body}`)) : null,
+    variant: m.variant ?? variantOf(m), caption: m.own ? ownCaption(m.own.place, m.own.placed) : (m.variant ?? variantOf(m)) === "still" ? caption(stillFor(m.prospect.region, `${m.subject}\n${m.body}`)) : null,
+    own: m.own,
   });
   return {
     status: !settings.enabled ? "off" : reasons.length ? "waiting" : "on",
@@ -570,6 +599,6 @@ export async function outreachView(now = new Date()) {
     today, totals: { sent: n("sent"), hardBounces: n("hard_bounce"), softBounces: n("soft_bounce"), complaints: n("complaint"), unsubscribes: n("unsubscribe"), replies: n("reply"), errors: n("error") },
     queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), known, inbox, waiting, feed: feed?.last ?? null,
     /** The test with and without the picture, and the standard paragraphs for the next drafts. */
-    ab: { still: half("still"), plain: half("plain") }, standard: Object.fromEntries(NOUNS.map((x) => [x, standardText(x)])), at: now.toISOString(),
+    ab: { still: half("still"), plain: half("plain"), own: half("own") }, standard: Object.fromEntries(NOUNS.map((x) => [x, standardText(x)])), at: now.toISOString(),
   };
 }
