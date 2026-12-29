@@ -512,6 +512,10 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
 
 ## What If
 
+**Until 5 Jan (29 Dec):** the median fell from 1,093 views (18 to 23 Dec) to 353 (23 to 27 Dec), cause unknown. So no
+labelled tests (openings, subscribe line, length): every new Short uses the exact format of 18-22 Dec, 2 a day at the
+fixed hours. Goal: median above 800 after 48 hours. Then test one thing at a time again.
+
 - 23 Dec (stats 00:41 UTC): 21 Shorts + 1 compilation, 12,669 views, 9 subscribers. Every Short since 18 Dec lands at
   986-1,378 views (ice melted 1,147, Mariana Trench 1,068, sand at 99% c 986 after 7 h); the 15-min compilation has 0 views
   after 1 day (long form gets no feed test yet). The floor holds whatever the topic, so tonight runs the optimiser's 5 test

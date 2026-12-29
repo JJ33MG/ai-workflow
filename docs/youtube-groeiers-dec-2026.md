@@ -53,7 +53,7 @@ YouTube zegt ook: "If you use automated tools or templates to help create your c
 - Onze Kokoro-stem is geen probleem op zich (TTS-voice hoeft meestal niet gemeld te worden, [faceless.my](https://faceless.my/youtube/youtube-inauthentic-content-policy-faceless-ai-2026/); onzeker, secundaire bron).
 - Het grootste risico zit in **"zelfde sjabloon, ander onderwerp"**. Precies wat een pijplijn graag doet. Elke video moet een eigen opbouw, eigen tekeningen en een eigen uitkomst hebben.
 - Mensen melden demonetisatie na goedkeuring ("YouTube suspended our monetization for generic or repetitive content" 11 dagen na goedkeuring; reacties onder [YouTube Creator Insider](https://www.youtube.com/watch?v=14Vm0CiyUVE)). Het risico is echt.
-- Om geld te verdienen moet een kanaal nog altijd eerst in het YouTube Partner Programma: 1.000 abonnees + 4.000 kijkuren in 12 maanden, of 10 miljoen Shorts-views in 90 dagen ([YouTube Help](https://support.google.com/youtube/answer/72851)). Lange video's zijn dus de snelste weg naar kijkuren.
+- Om geld te verdienen moet een kanaal nog altijd eerst in het YouTube Partner Programma: 1.000 abonnees + 4.000 kijkuren in 12 maanden, of 10 miljoen Shorts-views (vanaf 1 feb 2027 voor nieuwe kanalen het dubbele: 8.000 kijkuren of 20 miljoen Shorts-views in 90 dagen) in 90 dagen ([YouTube Help](https://support.google.com/youtube/answer/72851)). Lange video's zijn dus de snelste weg naar kijkuren.
 
 ---
 

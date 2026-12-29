@@ -214,7 +214,7 @@ Top 20 per zoekopdracht, uploads van de laatste maand (zoekopdracht 22 dec 2026)
 - **Saaie run.** Meerdere seeds draaien, eerlijk de interessantste tonen en zeggen hoe de rest afliep.
 - **Rendertijd** bij 20-30 min video kan uren zijn.
 - **Oud kanaal:** Black Box heeft 2 abonnees, dus weinig te verliezen. Oude video's op **privé** zodra het nieuwe format start (afspraak in CLAUDE.md, 22 dec), naam, banner en "About" aanpassen.
-- **Geld pas na het Partner Programma** (1.000 abonnees + 4.000 kijkuren, of 10 mln Shorts-views in 90 dagen; [YouTube Help](https://support.google.com/youtube/answer/72851)).
+- **Geld pas na het Partner Programma** (1.000 abonnees + 4.000 kijkuren, of 10 mln Shorts-views in 90 dagen (vanaf 1 feb 2027 voor nieuwe kanalen het dubbele: 8.000 kijkuren of 20 miljoen Shorts-views in 90 dagen); [YouTube Help](https://support.google.com/youtube/answer/72851)).
 
 **Plan B** als de pilot niet overtuigt: kaart-uitleg zonder simulatie (niche 3), met dezelfde kaartlaag. Daarom is de kaartlaag het eerste wat we bouwen: hij is voor beide plannen nodig.
 

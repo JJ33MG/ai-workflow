@@ -8,6 +8,11 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Nu (29 dec, van bezoeker naar euro)
 
 - [x] (29 dec) Eén keten per bedrijf op Vandaag, gedeeld scorebord in briefing en CEO-gesprek, Overleg eindigt in experiment of "niet doen", één onderwerpenlijst voor YouTube en SEO, Shorts dragen utm_medium=shorts, kostenpagina Zagreb-Split.
+- [x] (29 dec) RoamGem-reclame weer aan met alleen story-split-sorted; 8 oude advertenties uit; stopregels tellen alleen de nieuwe ronde. Eén bedrijf roept om de 6 uur het hele team op, dag en nacht.
+- [ ] Black Box lang: 2 proefjes van 45-60 s naar Jarne (uiterlijk 2 jan); pas na zijn ja en na 14 jan 8 lange video's (docs/youtube-blakeryan-dec-2026.md).
+- [ ] RoamGem: één lange praktische video van 8-10 min "Zagreb to Split Without Tolls" (elke afslag en prijs nagekeken, link naar de kostenpagina in de beschrijving; kijk eerst of het kanaal klikbare links mag); online 9 jan, minstens 20 bezoeken via de link op 23 jan, anders stoppen.
+- [ ] What If tot 5 jan: geen openingstests, format van 18-22 dec, 2 per dag; doel mediaan na 48 uur boven 800 (was 353 voor 23-27 dec).
+- [ ] 4 jan: weekvideo What If als één verhaal van 12-18 min in plaats van een compilatie? (compilatie: 3 views)
 - [ ] Hallstatt haalde 630 weergaven: kostenpagina's Munich en Vienna naar Hallstatt, kilometers eerst nakijken bij een routedienst (niet geschat).
 - [ ] 5 jan: met de CEO-agent en Jarne de 3 bedrijven kiezen (cijfers uit /api/money-chain).
 
