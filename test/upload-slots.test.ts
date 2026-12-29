@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UPLOAD_SLOTS } from "../src/agents/youtubeUpload.js";
-import { compactPlan } from "../src/lib/postSlot.js";
+import { compactPlan, goesFirst } from "../src/lib/postSlot.js";
 
 describe("YouTube upload slots", () => {
   it("What If is back to 2 a day at the old fixed hours (Jarne, 25 Dec): 12:45 and 17:30 Prague", () => {
@@ -85,6 +85,11 @@ describe("a weekly compilation goes first", () => {
     const next = compactPlan(plan, now, slots, (p) => p.videoUrl === "week");
     expect(times(next)).toEqual(["week 12-28T11:45", "a 12-28T16:30", "b 12-29T11:45", "c 12-29T16:30"]);
     expect(compactPlan(next, now, slots, (p) => p.videoUrl === "week")).toEqual(next);  // the hourly run changes nothing more
+  });
+  it("goes first: the compilation and a What If in the new look, never another channel or an old one (29 Dec)", () => {
+    const v = (business: string, title: string, note?: string) => goesFirst({ business, title, note });
+    expect([v("whatif", "What If compilation 21-27 Dec"), v("whatif", "What If 59: the Moon falls", "Nieuwe stijl (29 dec)")]).toEqual([true, true]);
+    expect([v("whatif", "What If 60: heartbeats", "Not the Nieuwe stijl"), v("whatif", "What If 61: gold"), v("the-sticks", "The Sticks S3E3", "Nieuwe stijl")]).toEqual([false, false, false]);
   });
   it("never takes the slot of an upload that is about to run", () => {
     const next = compactPlan(plan, new Date("2026-12-28T11:35:00Z"), slots, (p) => p.videoUrl === "week");

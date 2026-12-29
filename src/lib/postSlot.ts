@@ -64,6 +64,13 @@ export function compactPlan<T extends { videoUrl: string; at: string }>(items: T
 }
 
 /**
+ * Uploads that go before the rest of their channel's queue: the weekly compilation, and a What If in the new look
+ * (Jarne, 29 Dec: "maak het vanaf nu in deze stijl"): its note starts with "Nieuwe stijl"; the older ones only fill gaps.
+ */
+export const goesFirst = (v: { business: string; title: string; note?: string | null }) =>
+  /^What If compilation /.test(v.title) || (v.business === "whatif" && /^Nieuwe stijl\b/.test(v.note ?? ""));
+
+/**
  * (24 Dec, audit: RoamGem's channel had no upload 23-25 Dec while 9 videos waited from 26 Dec) A future slot whose video
  * no longer waits (gone from the library, already online, or Jarne said no) and has no job keeps holding that slot, and
  * compactPlan keeps it first. These go; past entries stay (they only age out).

@@ -20,7 +20,7 @@ import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
-import { compactPlan, dropStale, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
+import { compactPlan, dropStale, goesFirst, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
 import { ROTATION_KEY, type Rotation, slotsForDay } from "../lib/whatifOptimiser.js";
 import { isShortTitle, roamgemLinks } from "../lib/roamgemUtm.js";
 import { localDay, shiftedSlots } from "../lib/experiments.js";
@@ -198,7 +198,7 @@ export async function planUpload(videoUrl: string, channelId: string, business: 
 export async function compactUploadPlan(now = new Date()): Promise<number> {
   const lib = await videoLibrary();
   const businessOf = new Map(lib.map((v) => [v.videoUrl, v.business]));
-  const weekly = new Set(lib.filter((v) => /^What If compilation /.test(v.title)).map((v) => v.videoUrl));
+  const first = new Set(lib.filter(goesFirst).map((v) => v.videoUrl));
   const current = (await getSetting<Planned[]>(PLAN_KEY)) ?? [];
   const slotsBy = new Map<string, SlotPlan>();
   for (const p of current) {
@@ -231,7 +231,7 @@ export async function compactUploadPlan(now = new Date()): Promise<number> {
       const slots = slotsBy.get(channelId);
       if (!slots) { out.push(...mine); continue; }
       const past = mine.filter((p) => Date.parse(p.at) <= now.getTime());
-      const next = compactPlan(mine.filter((p) => Date.parse(p.at) > now.getTime()), now, slots, (p) => weekly.has(p.videoUrl));
+      const next = compactPlan(mine.filter((p) => Date.parse(p.at) > now.getTime()), now, slots, (p) => first.has(p.videoUrl));
       for (const p of next) if (mine.find((m) => m.videoUrl === p.videoUrl)!.at !== p.at) moved.push(p);
       out.push(...past, ...next);
     }
