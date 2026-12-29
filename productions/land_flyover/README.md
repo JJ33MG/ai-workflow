@@ -336,6 +336,43 @@ point cloud where USGS has one (that is a measurement again, and the better road
 neighbours of similar footprint size. Always a plain flat or low gable roof, never details, only at 57 degrees or
 steeper, and the credits then say "building heights approximated". Without at least a few measured neighbours: flat.
 
+## The house in 3D, inside too (`house3d/`, `scene_house.html`, 29 Dec; a proof, not on sale)
+
+One move of the camera: from the aerial photo down to the house, the roof and the upper floor lift off, the rooms carry
+their name and area, the camera drops into a room built from its own photo. One json per house (`house3d/houses/`).
+
+```
+python3 house3d/make_house.py house3d/houses/roberts_ranch.json <aerial build> <photo dir> <build>   # ~20 min on a shared 4-core machine, --draft ~3
+python3 house3d/films/roberts_ranch.py <build>            # or: ... <build> noplan
+node render.cjs video 1280 720 out.mp4 <build> "&scene=house&T=19"
+python3 -m pytest test_house3d.py
+```
+
+- `house3d.py`: walls, doors, windows, roof, simple furniture, and their light (path traced once for: closed, roof off, upper
+  floor off). `site_ground.py`: clean lawn round the house, since the national aerial photo (60 cm) is too coarse up close.
+- `photo_room.py`: finds where the photographer stood, puts every pixel at its depth, cuts the furniture out and fills in
+  what was behind it. Holds for small moves (about 1 to 2 ft); never fly round the furniture.
+
+What we ask the customer for:
+
+| | |
+|---|---|
+| required | the address; photos of each room; photos of the outside of the house |
+| optional, better | a floor plan with sizes (a clear phone picture of it will do) |
+
+Rooms: stand in the doorway or a corner, camera level at chest height, at least two walls plus a strip of floor and ceiling in
+the picture, lights on, no wide-angle distortion, nobody in it. Outside: all four sides and the front straight on.
+
+- **Route A, with a plan**: everything above, with areas.
+- **Route B, without one** (`"rooms": []` in the json): the outside in 3D, then room after room from its photo, with a soft passage
+  between them. The house stays shut, no area or size is shown and nothing suggests how the rooms connect.
+
+Example: Roberts Ranch, Main House, Immokalee, Florida (1926), a county museum: HABS FL-612-A, Library of Congress
+(<https://www.loc.gov/item/fl0938/>, "no known restrictions on images made by the U.S. Government"); measured drawings Bender &
+Associates 2020, photos Robert Lawson 2020; aerial NAIP 2023. Areas computed from the written sizes; 1,850 sq ft is our own sum of
+the drawn outline, both floors, porches not counted. Colours are ours (the photos are black and white), the furniture and the
+garden are simplified. Say "example film of a museum house, not a listing" wherever it is shown.
+
 ## Licences
 
 USGS 3DEP and The National Map: public domain. TxGIO StratMap imagery and parcels: published free, metadata

@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- The house in 3D (house3d/house3d.py builds it). One camera move, timeline in /build/film.json. renderAt(t) draws one frame. -->
+<style>
+ @font-face { font-family: 'PF Serif'; src: url('/fonts/InstrumentSerif-Regular.ttf'); }
+ @font-face { font-family: 'PF Sans'; src: url('/fonts/Archivo-VF.ttf'); font-weight: 100 900; }
+ html, body { margin: 0; background: #ddd8cd; overflow: hidden; } canvas { position: absolute; inset: 0; display: block; }
+ #fx { position: absolute; inset: 0; pointer-events: none; font-family: 'PF Sans'; color: #fff; }
+ .m { position: absolute; left: calc(var(--u) * 92px); bottom: calc(var(--u) * 84px); opacity: 0; text-shadow: 0 1px 3px rgba(0,0,0,.45), 0 0 26px rgba(0,0,0,.38); }
+ .m .k { font-weight: 600; font-size: calc(var(--u) * 19px); letter-spacing: .17em; text-transform: uppercase; }
+ .m .v { font-family: 'PF Serif'; font-size: calc(var(--u) * 92px); line-height: 1.02; margin-top: calc(var(--u) * 8px); letter-spacing: -.005em; }
+ .m .s { font-weight: 450; font-size: calc(var(--u) * 24px); margin-top: calc(var(--u) * 10px); }
+ #src.ink { right: auto; left: calc(var(--u) * 61px); text-align: left; white-space: pre-line; line-height: 1.45; color: #4a443a; text-shadow: none; }
+ .r { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; opacity: 0; text-shadow: 0 1px 2px rgba(20,10,0,.75), 0 0 14px rgba(20,10,0,.75), 0 0 34px rgba(20,10,0,.5); }
+ .r .k { font-weight: 640; font-size: calc(var(--u) * 18.5px * var(--z)); letter-spacing: .13em; text-transform: uppercase; } .r .v { font-family: 'PF Serif'; font-size: calc(var(--u) * 54px * var(--z)); line-height: 1.02; } .r .s { font-weight: 480; font-size: calc(var(--u) * 17px * var(--z)); margin-top: calc(var(--u) * 3px); }
+ .r.ink { color: #2f2a22; text-shadow: 0 0 10px rgba(240,236,228,.95), 0 0 3px rgba(240,236,228,.9); }
+ .m.ink { bottom: auto; top: calc(var(--u) * 84px); color: #2a2620; text-shadow: 0 0 22px rgba(235,230,220,.95), 0 0 6px rgba(235,230,220,.8); }
+ #src { position: absolute; right: calc(var(--u) * 40px); bottom: calc(var(--u) * 30px); max-width: 62vw; text-align: right; font-weight: 450; font-size: calc(var(--u) * 18px); line-height: 1.45; color: rgba(255,255,255,.94); text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 12px rgba(0,0,0,.6); }
+ #shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.42), rgba(0,0,0,0) 40%); opacity: 0; }
+</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script></head><body>
+<div id="gl"></div><div id="fx"><div id="shade"></div><div id="cards"></div><div id="src"></div></div>
+<script type="module">
+import * as THREE from 'three';
+const Q = new URLSearchParams(location.search), W = +Q.get('w'), H = +Q.get('h'), FT = .3048, D = Math.PI / 180;
+const J = await (await fetch('/build/house.json')).json(), film = await (await fetch('/build/film.json')).json();
+document.getElementById('fx').style.setProperty('--u', Math.max(W, H * .9) / 1920);
+const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); ren.setSize(W, H); document.getElementById('gl').appendChild(ren.domElement);
+ren.outputColorSpace = THREE.LinearSRGBColorSpace; ren.toneMapping = THREE.NoToneMapping; ren.setClearColor(0xdcd7cb);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, W / H, .15, 9000), TL = new THREE.TextureLoader();
+const tex = async (u, o = {}) => { const t = await TL.loadAsync('/build/' + u); t.colorSpace = THREE.NoColorSpace; if (o.wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.lm) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.flipY = false; } else t.anisotropy = o.an ?? 8; return t; };
+const lmC = await tex('lm_closed.png', { lm: 1 }), lmU = await tex('lm_upper.png', { lm: 1 }), lmG = await tex('lm_ground.png', { lm: 1 });
+const G = { uC: { value: 1 }, uU: { value: 0 }, uG: { value: 0 }, uExp: { value: 1 }, tC: { value: lmC }, tU: { value: lmU }, tG: { value: lmG }, uCam: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(...J.sun) } };
+const TONE = `
+ vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+ vec3 lm(sampler2D t, vec2 u){ vec3 c = texture2D(t, u).rgb; return c * c * 6.0; }
+ vec3 film(vec3 x){ x *= .62; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }`;
+const VS = `attribute vec2 uv1; varying vec2 vU, vL; varying vec3 vP, vN; void main(){ vU = uv; vL = uv1; vN = normal; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`;
+const FS = `precision highp float; varying vec2 vU, vL; varying vec3 vP, vN; uniform sampler2D map, tC, tU, tG; uniform float uC, uU, uG, uExp, uA, uGloss, uBright; uniform vec3 uCam, uSun; ${TONE}
+ void main(){ vec3 a = lin(texture2D(map, vU).rgb) * uBright; vec3 l = vec3(0.); if (uC > 0.) l += uC * lm(tC, vL); if (uU > 0.) l += uU * lm(tU, vL); if (uG > 0.) l += uG * lm(tG, vL);
+  vec3 c = a * l; vec3 v = normalize(uCam - vP), n = normalize(vN); if (dot(v, n) < 0.) n = -n;
+  if (uGloss > 0.) { vec3 r = reflect(-v, n); float f = .04 + .96 * pow(1. - max(dot(v, n), 0.), 5.); vec3 s = mix(vec3(.55,.5,.42), mix(vec3(.9,.95,1.02), vec3(.5,.68,.95), clamp(r.y, 0., 1.)), smoothstep(-.1, .1, r.y)); c += uGloss * f * s * min(dot(l, vec3(.5)), 1.2) + uGloss * .5 * pow(max(dot(r, uSun), 0.), 60.) * smoothstep(1.2, 3., l.r); }
+  gl_FragColor = vec4(film(c * uExp), uA); }`;
+// ------------------------------------------------ house
+const buf = await (await fetch('/build/house.bin')).arrayBuffer(), nv = J.verts; let o = 0; const fa = n => { const a = new Float32Array(buf, o, nv * n); o += nv * n * 4; return a; };
+const pos = new THREE.BufferAttribute(fa(3), 3), nor = new THREE.BufferAttribute(fa(3), 3), uv = new THREE.BufferAttribute(fa(2), 2), uv1 = new THREE.BufferAttribute(fa(2), 2), ind = new Uint32Array(buf, o, J.indices);
+// what is lifted off keeps the light it had when it stood in place
+const own = { roof: { uC: { value: 1 }, uU: { value: 0 }, uG: { value: 0 } }, f2: { uC: G.uC, uU: { value: 0 }, uG: { value: 0 } } }; own.low = own.f2;
+const grp = {}, gloss = { roof: .9, floor: .55, extcasing: .3, casing: .4, door: .4, darkwood: .6, wood: .6, oak: .6, enamel: 1, iron: .6, mirror: 1, brass: 1, glass: 2.4 };
+for (const g of ['roof', 'low', 'f2', 'f1']) { grp[g] = new THREE.Group(); grp[g].userData.a = { value: 1 }; scene.add(grp[g]); }
+for (const p of J.parts) {
+  if (p.mat === 'ground') continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setAttribute('uv1', uv1); g.setIndex(new THREE.BufferAttribute(ind.subarray(p.start, p.start + p.count), 1));
+  const see = p.mat === 'glass' ? .42 : p.mat === 'screen' ? .62 : 1, ga = grp[p.group].userData.a;
+  const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS.replace('uExp), uA)', `uExp), uA * ${see.toFixed(2)})`), side: THREE.DoubleSide, transparent: see < 1, depthWrite: see === 1, uniforms: { ...G, ...(own[p.group] || {}), uA: ga, map: { value: await tex(`tex_${p.mat}.jpg`, { wrap: 1 }) }, uGloss: { value: gloss[p.mat] || 0 }, uBright: { value: 1 } } });
+  const k = new THREE.Mesh(g, m); k.frustumCulled = false; k.userData.solid = see === 1; if (see < 1) k.renderOrder = 5; grp[p.group].add(k);
+  if (see === 1 && p.group !== 'f1') { const q = m.clone(); q.uniforms = m.uniforms; q.colorWrite = false; const z = new THREE.Mesh(g, q); z.frustumCulled = false; z.renderOrder = 6; z.userData.pre = true; grp[p.group].add(z); }      // depth first: a part that fades never shows its own inside
+}
+// ------------------------------------------------ ground: aerial photo, clean lawn near the house, light of the house on it
+const [cx, cz, R] = J.site, lv = J.aerial.levels, S = 5200; const ground = (() => { const g = new THREE.PlaneGeometry(2 * S, 2 * S); g.rotateX(-Math.PI / 2); g.translate(cx, J.ground - .02, cz); return g; })();
+const gp = J.parts.find(p => p.mat === 'ground'), gi = [...ind.subarray(gp.start, gp.start + gp.count)], L = i => [uv1.getX(i), uv1.getY(i), pos.getX(i), pos.getZ(i)], c = gi.map(L), a0 = c.reduce((a, b) => a[2] + a[3] < b[2] + b[3] ? a : b), a1 = c.reduce((a, b) => a[2] + a[3] > b[2] + b[3] ? a : b), swap = c.find(q => Math.abs(q[2] - a1[2]) < .01 && Math.abs(q[3] - a0[3]) < .01), byX = Math.abs(swap[0] - a1[0]) < 1e-6;
+const gm = new THREE.ShaderMaterial({ transparent: false, uniforms: { ...G, t1: { value: await tex('../aerial/tex1.jpg'.replace('../aerial/', 'aer1_')) }, t2: { value: await tex('aer2_tex2.jpg') }, t3: { value: await tex('aer3.jpg') }, near: { value: await tex('near.jpg', { an: 16 }) }, det: { value: await tex('detail.png', { wrap: 1 }) }, uL0: { value: new THREE.Vector4(a0[0], a0[1], a1[0], a1[1]) }, uOrg: { value: new THREE.Vector2(...J.origin) }, uPaper: { value: 0 }, uClose: { value: 0 } },
+  vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `precision highp float; varying vec3 vP; uniform sampler2D t1, t2, t3, near, det, tC, tU, tG; uniform vec4 uL0; uniform vec2 uOrg; uniform float uC, uU, uG, uExp, uPaper, uClose; uniform vec3 uCam; ${TONE}
+  void main(){ vec2 e = vec2(uOrg.x - vP.x * ${FT}, uOrg.y + vP.z * ${FT}); vec2 d = vP.xz - vec2(${cx.toFixed(3)}, ${cz.toFixed(3)}); float r = length(d);
+   vec3 a = texture2D(t1, e / ${(2 * lv[1]).toFixed(1)} + .5).rgb; vec2 q = e / ${(2 * lv[2]).toFixed(1)} + .5; float in2 = smoothstep(.0, .06, min(min(q.x, q.y), min(1. - q.x, 1. - q.y))); a = mix(a, texture2D(t2, q).rgb, in2); vec2 q3 = (e - uOrg) / ${J.aer3.toFixed(1)} + .5; float in3 = smoothstep(.0, .08, min(min(q3.x, q3.y), min(1. - q3.x, 1. - q3.y))); if (in3 > 0.) a = mix(a, texture2D(t3, q3).rgb, in3);
+   float dt = (texture2D(det, e / 7.).r - .5) * .9 + (texture2D(det, e / 1.7).g - .5) * .8 + (texture2D(det, e / 31.).r - .5) * .5; a = lin(a); a = mix(vec3(dot(a, vec3(.3,.6,.1))), a, .94) * vec3(1., .99, .95) * ${film.aerial ?? '.40'}; a *= 1. + uClose * dt * .8;
+   vec3 l = vec3(${(J.open||[3.1,3,2.8]).map(v=>v.toFixed(3))}); vec2 nq = d / ${(2 * R).toFixed(1)} + .5; float k = 1. - smoothstep(${(R * .5).toFixed(1)}, ${(R * .9).toFixed(1)}, r + dt * 12.);
+   if (abs(d.x) < ${(R * .99).toFixed(1)} && abs(d.y) < ${(R * .99).toFixed(1)}) { vec2 u = ${byX ? 'nq' : 'nq.yx'}; u = mix(uL0.xy, uL0.zw, u); vec3 b = uC * lm(tC, u) + uU * lm(tU, u) + uG * lm(tG, u); l = mix(l, b, k); a = mix(a, lin(texture2D(near, nq).rgb), k); }
+   vec3 col = film(a * l * uExp); vec3 pap = vec3(.845, .825, .785) * (.94 + .06 * smoothstep(0., 30., r)); float sh = clamp(dot(l, vec3(1.)) / ${(J.open||[3.1,3,2.8]).reduce((a,b)=>a+b).toFixed(3)}, 0., 1.); pap *= mix(.66, 1., smoothstep(.12, .98, sh)); 
+   float far = smoothstep(${(R * .3).toFixed(1)}, ${(R * .95).toFixed(1)}, r); col = mix(col, pap, uPaper * mix(.80, 1., far)); gl_FragColor = vec4(col, 1.); }` });
+const gmesh = new THREE.Mesh(ground, gm); gmesh.frustumCulled = false; gmesh.renderOrder = -2; scene.add(gmesh);
+// lot line, on the ground
+const line = (() => { const P = J.aerial.poly.map(([e, n]) => new THREE.Vector2((J.origin[0] - e) / FT, (n - J.origin[1]) / FT)), v = [], w = 3.2, y = J.ground + .3; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if (a.distanceTo(b) < .1) continue; const n = new THREE.Vector2(b.y - a.y, a.x - b.x).normalize().multiplyScalar(w / 2), t = b.clone().sub(a).normalize().multiplyScalar(w / 2), A = a.clone().sub(t), B = b.clone().add(t); v.push(A.x + n.x, y, A.y + n.y, A.x - n.x, y, A.y - n.y, B.x + n.x, y, B.y + n.y, B.x + n.x, y, B.y + n.y, A.x - n.x, y, A.y - n.y, B.x - n.x, y, B.y - n.y); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthTest: false })); m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; })();
+// ------------------------------------------------ names and areas, standing over the middle of each room
+await document.fonts.load('40px "PF Serif"'); await document.fonts.load('600 40px "PF Sans"');
+const labels = J.labels.filter(l => !l.quiet).map(l => { const e = document.createElement('div'); e.className = 'r' + (l.porch ? ' ink' : ''); e.innerHTML = '<div class="k"></div><div class="v"></div><div class="s"></div>'; e.children[0].textContent = l.name; e.children[1].textContent = `${l.sqft} sq ft`; e.children[2].textContent = film.dims ? l.dims : ''; document.getElementById('cards').appendChild(e); const z = l.sqft < 60 ? .62 : l.sqft < 120 ? .8 : 1; e.style.setProperty('--z', z * (film.labelScale ?? 1)); return { l, e, p: new THREE.Vector3(l.at[0], J.levels[l.floor] + 1.5, l.at[1]) }; });
+// ------------------------------------------------ the photographed room
+let photo = null; if (film.photo) { const P = await (await fetch('/build/' + film.photo + '.json')).json(), b = await (await fetch('/build/' + film.photo + '.bin')).arrayBuffer(); photo = { P, g: new THREE.Group(), a: { value: 0 } }; let q = 0;
+  for (const l of P.layers) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, q, l.verts * 3), 3)); q += l.verts * 12; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b, q, l.verts * 2), 2)); q += l.verts * 8; g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, q, l.indices), 1)); q += l.indices * 4;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: true, uniforms: { map: { value: await tex(l.tex, { an: 8 }) }, uA: photo.a }, vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `precision highp float; varying vec2 vU; uniform sampler2D map; uniform float uA; void main(){ vec4 c = texture2D(map, vU); if (c.a < .02) discard; float e = smoothstep(0., .035, min(vU.x, 1. - vU.x)) * smoothstep(0., .02, min(vU.y, 1. - vU.y)); gl_FragColor = vec4(c.rgb, c.a * uA * e); }` })); m.frustumCulled = false; m.renderOrder = l.order; photo.g.add(m); }
+  photo.s = new THREE.Scene(); photo.s.add(photo.g); }
+// ------------------------------------------------ time
+const ez = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10); }, at = (a, t) => { if (t <= a[0][0]) return a[0][1]; for (let i = 1; i < a.length; i++) if (t <= a[i][0]) return a[i - 1][1] + (a[i][1] - a[i - 1][1]) * ez((t - a[i - 1][0]) / (a[i][0] - a[i - 1][0])); return a.at(-1)[1]; };
+const mono = (T, V) => { const n = T.length, d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((V[i + 1] - V[i]) / (T[i + 1] - T[i])); m[0] = 0; m[n - 1] = 0; for (let i = 1; i < n - 1; i++) { if (d[i - 1] * d[i] <= 0) m[i] = 0; else { const a = T[i] - T[i - 1], b = T[i + 1] - T[i]; m[i] = 3 * (a + b) / ((2 * b + a) / d[i - 1] + (b + 2 * a) / d[i]); } } return t => { if (t <= T[0]) return V[0]; if (t >= T[n - 1]) return V[n - 1]; let i = 0; while (t > T[i + 1]) i++; const h = T[i + 1] - T[i], x = (t - T[i]) / h, x2 = x * x, x3 = x2 * x; return V[i] * (2 * x3 - 3 * x2 + 1) + m[i] * h * (x3 - 2 * x2 + x) + V[i + 1] * (3 * x2 - 2 * x3) + m[i + 1] * h * (x3 - x2); }; };
+const track = K => { const T = K.map(k => k.t), ch = f => mono(T, K.map(f)); return { x: ch(k => k.to[0]), y: ch(k => k.to[1]), z: ch(k => k.to[2]), d: ch(k => Math.log(k.d)), a: ch(k => k.az), p: ch(k => k.pitch), f: ch(k => k.fov), sx: ch(k => k.shift?.[0] || 0), sy: ch(k => k.shift?.[1] || 0) }; }, CAM = track(film.camera);
+const cards = film.cards.map(c => { const e = document.createElement('div'); e.className = 'm' + (c.ink ? ' ink' : ''); e.innerHTML = `<div class="k"></div><div class="v"></div><div class="s"></div>`; e.children[0].textContent = c.k; e.children[1].textContent = c.v; e.children[2].textContent = c.s || ''; if (c.x) e.style.left = c.x * 100 + '%'; document.getElementById('cards').appendChild(e); return e; });
+const F = film.tracks, src = document.getElementById('src'), show = (c, t, f = .5) => ez((t - c.a) / f) * (1 - ez((t - c.b + f) / f));
+const aim = (C, t) => {
+  const az = C.a(t) * D, p = C.p(t) * D, d = Math.exp(C.d(t)), tx = C.x(t), ty = C.y(t), tz = C.z(t);          // az = compass bearing the camera looks along; x = west, z = north
+  const dir = new THREE.Vector3(-Math.sin(az) * Math.cos(p), -Math.sin(p), Math.cos(az) * Math.cos(p)); cam.position.set(tx, ty, tz).addScaledVector(dir, -d); cam.up.set(0, 1, 0); cam.lookAt(tx, ty, tz); if (Math.abs(p) > 89.5 * D) cam.up.set(-Math.sin(az), 0, Math.cos(az));
+  cam.fov = C.f(t); cam.near = Math.max(.12, d / 400); cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] += C.sx(t); cam.projectionMatrix.elements[9] += C.sy(t); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); G.uCam.value.copy(cam.position); return d;
+};
+// without a floor plan the photographed room is not placed in the house: it has its own camera, and the film passes from one to the other
+if (photo && film.photoCamera) { const PC = track(film.photoCamera); photo.cam = t => aim(PC, t); }
+window.renderAt = t => {
+  const d = aim(CAM, t);
+  const st = [at(F.closed, t), at(F.upper, t), at(F.ground, t)], sm = st[0] + st[1] + st[2]; G.uC.value = st[0] / sm; G.uU.value = st[1] / sm; G.uG.value = st[2] / sm; own.f2.uU.value = (st[1] + st[2]) / sm; G.uExp.value = at(F.exposure, t);
+  for (const g of ['roof', 'low', 'f2']) { const [y, a] = [at(F[g + 'Lift'], t), at(F[g + 'Alpha'], t)]; grp[g].position.y = y; grp[g].visible = a > .003; grp[g].userData.a.value = a; for (const m of grp[g].children) if (m.userData.pre) m.visible = a < .999; else if (m.userData.solid) { m.material.transparent = a < .999; m.renderOrder = a < .999 ? 7 : 0; } }
+  gm.uniforms.uPaper.value = at(F.paper, t); gm.uniforms.uClose.value = 1 - THREE.MathUtils.smoothstep(d, 90, 700); line.material.opacity = at(F.line, t); line.visible = line.material.opacity > .01;
+  cam.updateMatrixWorld(); labels.forEach((m, i) => { const w = film.labels[m.l.floor], k = w ? show({ a: w[0] + (film.stagger ?? .07) * (i % 8), b: w[1] }, t, .55) : 0; m.e.style.opacity = k; m.e.style.display = k > .01 ? '' : 'none'; if (k > .01) { const q = m.p.clone().project(cam); m.e.style.transform = `translate(${((q.x + 1) / 2 * W).toFixed(2)}px, ${((1 - q.y) / 2 * H + (1 - k) * 6).toFixed(2)}px) translate(-50%, -50%)`; } });
+  if (F.veil) ren.domElement.style.opacity = at(F.veil, t);
+  if (photo) { const a = at(F.photo, t); photo.a.value = a; photo.g.visible = a > .003; }
+  film.cards.forEach((c, i) => { const k = show(c, t, .6); cards[i].style.opacity = k; cards[i].style.transform = `translateY(${(1 - k) * 8}px)`; }); document.getElementById('shade').style.opacity = Math.max(0, ...film.cards.filter(c => !c.ink).map(c => show(c, t, .6)));
+  const s = film.sources.find(s => t >= s.a && t < s.b); src.textContent = s ? s.text : ''; src.className = s?.ink ? 'ink' : ''; src.style.opacity = s ? show(s, t, .4) : 0; ren.autoClear = true; if (photo?.cam && photo.a.value > .99) { ren.setClearColor(0xd9d7d2, 1); ren.clear(); } else ren.render(scene, cam); if (photo && photo.a.value > .003) { ren.autoClear = false; ren.clearDepth(); if (photo.cam) photo.cam(t); ren.render(photo.s, cam); }
+};
+window.checkAt = t => { window.renderAt(t); return { t, cam: cam.position.toArray().map(v => +v.toFixed(2)) }; };
+window.renderAt(0); window.ready = true;
+</script></body></html>

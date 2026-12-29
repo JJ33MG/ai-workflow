@@ -19,13 +19,14 @@ const QS = rest[2] || '';
 const THREE = process.env.PF_THREE || '/tmp/lf/render/node_modules/three';
 const FPS = 30, T = +((QS.match(/[?&]T=([\d.]+)/) || [])[1] || 46);     // a v2 film says how long it is (film_v2.pick_total)
 const V2 = /[?&]v=2(&|$)/.test(QS);           // film look v2: scene_v2.html (overlay.json from film_v2.py)
+const HOUSE = /[?&]scene=house(&|$)/.test(QS); // the house in 3D: scene_house.html (house3d/)
 const FONTS = process.env.PF_FONTS || '';     // the site's type pair, fetched into the cache by make_order.py
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream', '.png': 'image/png' };
 
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
   let f = null;
-  if (u === '/' || u === '/scene.html') f = path.join(__dirname, V2 ? 'scene_v2.html' : 'scene.html');
+  if (u === '/' || u === '/scene.html') f = path.join(__dirname, HOUSE ? 'scene_house.html' : V2 ? 'scene_v2.html' : 'scene.html');
   else if (u.startsWith('/fonts/') && FONTS) f = path.join(FONTS, path.basename(u));
   else if (u.startsWith('/build/')) f = path.join(BUILD, path.normalize(u.slice(7)).replace(/^(\.\.[/\\])+/, ''));
   else if (u.startsWith('/three/')) f = path.join(THREE, path.normalize(u.slice(7)).replace(/^(\.\.[/\\])+/, ''));
