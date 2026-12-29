@@ -2,13 +2,15 @@
 // clean URLs. The site itself is static (productions/plotflight_site/site) and served by the Brain on plotflight.com.
 
 import { echoText } from "./echoText.js";
+import { HOUSE, HOUSE_PACKAGE, type HousePhotos } from "./plotHouse.js";
 
+// home_inside = the house film (29 Dec): outside from above, then the rooms in 3D from the customer's photos (lib/plotHouse.ts).
 // plan5 = the monthly agency plan (5 videos a month); preview = one free watermarked still, no payment (24 Dec).
-export const PACKAGES = ["home", "land", "bundle10", "bundle25", "plan5", "preview", "custom"] as const;
+export const PACKAGES = ["home", "home_inside", "land", "bundle10", "bundle25", "plan5", "preview", "custom"] as const;
 /** The listing kit (5 stills, a 15 s teaser, a square version): an add-on for single orders only. */
 export const KIT_PACKAGES: readonly string[] = ["home", "land"];
 export const KIT_PRICE = 29;
-export const BASE_PRICE: Partial<Record<string, number>> = { home: 49, land: 99, bundle10: 390, bundle25: 790, plan5: 149 };
+export const BASE_PRICE: Partial<Record<string, number>> = { home: 49, home_inside: HOUSE.price, land: 99, bundle10: 390, bundle25: 790, plan5: 149 };
 export const ROLES = ["private", "agent", "investor", "notary", "other"] as const;
 export type Package = (typeof PACKAGES)[number];
 
@@ -17,6 +19,8 @@ export interface PlotOrder {
   county?: string; listing?: string; notes?: string; kit?: boolean; source?: OrderSource;
   /** Only on an order from the Dutch pages (/nl): its mails are Dutch. Same dollar prices and pay links (Jarne, 29 Dec). */
   lang?: "nl";
+  /** Only on a house film: the customer ticked that we may use the photos and that the seller agrees; and the photos. */
+  photoRights?: true; house?: HousePhotos;
 }
 export type OrderCheck = { ok: true; order: PlotOrder } | { ok: false; error: string; spam?: boolean };
 
@@ -41,8 +45,8 @@ export function orderSource(raw: unknown): OrderSource | undefined {
 
 // What the server says when a field is wrong, in the language of the form.
 const WRONG = {
-  en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order." },
-  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen." },
+  en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order.", photoRights: "Please tick the box that we may use your photos and that the seller agrees." },
+  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
 };
 /** The Dutch form says `site: "nl"`; the browser's own language (`lang`) never makes an English order Dutch. */
 export const isDutchForm = (body: unknown): boolean => (body as { site?: unknown } | null | undefined)?.site === "nl";
@@ -50,7 +54,7 @@ export const isDutchForm = (body: unknown): boolean => (body as { site?: unknown
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/i;
 
 /** The form as posted; a filled honeypot field `website` is a bot (dropped without telling it). */
-export function validateOrder(body: unknown): OrderCheck {
+export function validateOrder(body: unknown, houseLive = HOUSE.live): OrderCheck {
   const b = (body ?? {}) as Record<string, unknown>;
   if (str(b.website, 200)) return { ok: false, error: "spam", spam: true };
   const nl = isDutchForm(b), wrong = WRONG[nl ? "nl" : "en"];
@@ -62,8 +66,10 @@ export function validateOrder(body: unknown): OrderCheck {
   if (!EMAIL.test(email)) return { ok: false, error: wrong.email };
   if (!address) return { ok: false, error: wrong.address };
   if (!country) return { ok: false, error: wrong.country };
-  if (!PACKAGES.includes(pkg)) return { ok: false, error: wrong.package };
-  if (b.consent !== true && b.consent !== "true" && b.consent !== "on") return { ok: false, error: wrong.consent };
+  if (!PACKAGES.includes(pkg) || (pkg === HOUSE_PACKAGE && !houseLive)) return { ok: false, error: wrong.package };
+  const ticked = (v: unknown) => v === true || v === "true" || v === "on";
+  if (!ticked(b.consent)) return { ok: false, error: wrong.consent };
+  if (pkg === HOUSE_PACKAGE && !ticked(b.photoRights)) return { ok: false, error: wrong.photoRights };
   const rawRole = str(b.role, 20) === "private_seller" ? "private" : str(b.role, 20);
   const role = (ROLES as readonly string[]).includes(rawRole) ? rawRole : "other";
   const order: PlotOrder = { name, email, role, country, address, package: pkg };
@@ -72,6 +78,7 @@ export function validateOrder(body: unknown): OrderCheck {
   if (/^https?:\/\//i.test(listing)) order.listing = listing;
   if (notes) order.notes = notes;
   if ((b.kit === true || b.kit === "true" || b.kit === "on") && KIT_PACKAGES.includes(pkg)) order.kit = true;
+  if (pkg === HOUSE_PACKAGE) order.photoRights = true;
   const source = orderSource(b.source);
   if (source) order.source = source;
   if (nl) order.lang = "nl";
@@ -95,9 +102,9 @@ export interface MailParts { subject: string; text: string; html: string }
 export interface DeliveredFile { label: string; url: string }
 type OrderLike = PlotOrder & { id: string };
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const first = (name: string) => name.split(/\s+/)[0] || "there";
-const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview still", custom: "Custom order" };
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const first = (name: string) => name.split(/\s+/)[0] || "there";
+const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video", home_inside: "House film, outside and inside", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview still", custom: "Custom order" };
 const KIT_TEXT = "the listing kit (5 stills, a 15-second teaser and a square version)";
 const labelOf = (o: PlotOrder) => PACKAGE_LABEL[o.package] + (o.kit ? " with " + KIT_TEXT : "");
 
@@ -114,8 +121,8 @@ export function priceOf(o: PlotOrder): string {
   if (base === undefined) return nl ? "op maat" : "a quote";
   return o.package === "plan5" ? "$" + base + (nl ? " per maand" : " per month") : "$" + (base + (o.kit ? KIT_PRICE : 0));
 }
-const SIGN = "PlotFlight · drone-free property flyovers · hello@plotflight.com";
-const html = (paras: string[]) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${paras.map((p) => `<p>${p}</p>`).join("")}<p style="color:#777;font-size:12px">${esc(SIGN)}</p></div>`;
+export const SIGN = "PlotFlight · drone-free property flyovers · hello@plotflight.com";
+export const html = (paras: string[]) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${paras.map((p) => `<p>${p}</p>`).join("")}<p style="color:#777;font-size:12px">${esc(SIGN)}</p></div>`;
 
 /** Right after the form: what we got and what happens next. Payment only after our check. */
 export function orderReceivedEmail(order: OrderLike): MailParts {
@@ -136,26 +143,28 @@ export function orderReceivedEmail(order: OrderLike): MailParts {
 /** The result: download links for the video files and the fact sheet. */
 export function deliveryEmail(o: OrderLike, files: DeliveredFile[], note = ""): MailParts {
   if (o.lang === "nl") return nlDelivery(o, files, note);
-  const preview = o.package === "preview";
+  const preview = o.package === "preview", house = o.package === HOUSE_PACKAGE;
   const intro = ["Hi " + first(o.name) + ",", preview
     ? "Your free PlotFlight preview still for " + o.address + " is ready (" + o.id + ")."
+    : house ? "Your house film for " + o.address + " is ready (order " + o.id + ")."
     : "Your PlotFlight flyover for " + o.address + " is ready (order " + o.id + ")."];
   const outro = [
     ...(note ? [note] : []),
     preview
       ? "This is one frame of what the full flyover shows. Want the video (16:9 and 9:16) and the one-page fact sheet with the source of every fact? Order here and it arrives within 24 hours of payment: https://plotflight.com/order?package=land"
       : "The boundary comes from the official parcel layer, not a survey; every fact on the sheet names its source. If anything is not right, reply and we fix it or refund you.",
+    ...(house ? ["The rooms are built from your photos, with simplified furniture. We delete your photos and floor plan 60 days from now."] : []),
     ...(preview ? ["The boundary comes from the official parcel layer, not a survey."] : []),
   ];
   const text = [...intro, files.map((f) => f.label + ": " + f.url).join("\n"), ...outro, "", SIGN].join("\n\n");
   const list = "<ul>" + files.map((f) => '<li><a href="' + esc(f.url) + '">' + esc(f.label) + "</a></li>").join("") + "</ul>";
   const body = html([...intro.map(esc), "@@LIST@@", ...outro.map(esc)]).replace("<p>@@LIST@@</p>", list);
-  return { subject: preview ? "Your free PlotFlight preview is ready (" + o.id + ")" : "Your PlotFlight flyover is ready (" + o.id + ")", text, html: body };
+  return { subject: preview ? "Your free PlotFlight preview is ready (" + o.id + ")" : house ? "Your house film is ready (" + o.id + ")" : "Your PlotFlight flyover is ready (" + o.id + ")", text, html: body };
 }
 
 /** Stripe payment link per package (setting plotflight.settings), tied to the order and its email. */
 export type PayLinks = Partial<Record<string, string>>;
-export const PAY_LINK_KEYS = ["home", "home_kit", "land", "land_kit", "bundle10", "bundle25", "plan5"] as const;
+export const PAY_LINK_KEYS = ["home", "home_kit", "land", "land_kit", "bundle10", "bundle25", "plan5", "home_inside"] as const;
 export function payLinkFor(links: PayLinks, o: OrderLike): string | null {
   if (o.package === "preview" || o.package === "custom") return null;
   // With the kit only the kit's own link counts: never the cheaper link for a dearer order.
@@ -167,28 +176,31 @@ export function payLinkFor(links: PayLinks, o: OrderLike): string | null {
 /** After our check: we can make it, here is the payment link; delivery within 24 hours of payment. */
 export function confirmEmail(o: OrderLike, payUrl: string, price: string, note = ""): MailParts {
   if (o.lang === "nl") return nlConfirm(o, payUrl, price, note);
+  const house = o.package === HOUSE_PACKAGE;
   const lines = [
     `Hi ${first(o.name)},`,
-    `Good news: the official map data for ${o.address} is good enough for a sharp flyover (order ${o.id}).`,
+    house ? `Good news: we checked the official map data and your photos for ${o.address}, and we can make your house film (order ${o.id}).`
+      : `Good news: the official map data for ${o.address} is good enough for a sharp flyover (order ${o.id}).`,
     ...(note ? [note] : []),
     labelOf(o) + ": " + price + ". Pay securely with Stripe here: " + payUrl,
     o.package === "plan5"
       ? "The plan gives you 5 videos each month, each with its fact sheet and your logo; send the addresses by replying to this email. Each video arrives within 24 hours of the address. Cancel any time; the month you paid for stays yours."
+      : house ? `Once the payment is in, you get the film (16:9 and 9:16), the same film without our name in it for the MLS, and the fact sheet by email within ${HOUSE.hours} hours. If the film is not right, we fix it or refund you.`
       : "Once the payment is in, you get the video (16:9 and 9:16)" + (o.kit ? ", " + KIT_TEXT : "") + " and the fact sheet by email within 24 hours. If the video is not right, we fix it or refund you.",
   ];
-  return { subject: `PlotFlight: we can make your flyover (${o.id})`, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
+  return { subject: `PlotFlight: we can make your ${house ? "house film" : "flyover"} (${o.id})`, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
 }
 
 // ------------------------------------------------------------------ the same mails in Dutch, for an order from /nl (29 Dec)
-const NL_LABEL: Record<Package, string> = { home: "Video van een woning en haar buurt", land: "Video van een perceel grond", bundle10: "Bundel van 10 video's", bundle25: "Bundel van 25 video's", plan5: "Kantoorplan (5 video's per maand)", preview: "Gratis beeld", custom: "Aanvraag op maat" };
+const NL_LABEL: Record<Package, string> = { home: "Video van een woning en haar buurt", home_inside: "Woningfilm, buiten en binnen", land: "Video van een perceel grond", bundle10: "Bundel van 10 video's", bundle25: "Bundel van 25 video's", plan5: "Kantoorplan (5 video's per maand)", preview: "Gratis beeld", custom: "Aanvraag op maat" };
 const NL_KIT = "het beeldpakket (5 beelden, een teaser van 15 seconden en een vierkante versie)";
-const NL_COUNTRY: Record<string, string> = { Belgium: "België", Netherlands: "Nederland", "Other (tell us in the notes)": "ander land" };
+export const NL_COUNTRY: Record<string, string> = { Belgium: "België", Netherlands: "Nederland", "Other (tell us in the notes)": "ander land" };
 // The film and the sheet are in Dutch for a parcel in Flanders or the Netherlands (land_flyover --lang nl); elsewhere there is no Dutch text yet, and that is said before paying.
-const nlEnglish = (o: PlotOrder) => o.country === "Belgium" || o.country === "Netherlands" ? [] : ["Voor een perceel in een ander land is de tekst in de film en op de fiche in het Engels."];
+export const nlEnglish = (o: PlotOrder) => o.country === "Belgium" || o.country === "Netherlands" ? [] : ["Voor een perceel in een ander land is de tekst in de film en op de fiche in het Engels."];
 const NL_DOLLAR = "De prijs is in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.";
 const nlLabel = (o: PlotOrder) => NL_LABEL[o.package] + (o.kit ? " met " + NL_KIT : "");
 const nlSign = "PlotFlight · video van grond en woningen zonder drone · hello@plotflight.com";
-const nlMail = (subject: string, lines: string[], files: DeliveredFile[] = [], at = lines.length): MailParts => {
+export const nlMail = (subject: string, lines: string[], files: DeliveredFile[] = [], at = lines.length): MailParts => {
   const body = lines.map((l) => `<p>${esc(l)}</p>`);
   if (files.length) body.splice(at, 0, "<ul>" + files.map((f) => `<li><a href="${esc(f.url)}">${esc(f.label)}</a></li>`).join("") + "</ul>");
   const text = [...lines];
@@ -196,7 +208,7 @@ const nlMail = (subject: string, lines: string[], files: DeliveredFile[] = [], a
   return { subject, text: [...text, "", nlSign].join("\n\n"), html: `<div lang="nl" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${body.join("")}<p style="color:#777;font-size:12px">${esc(nlSign)}</p></div>` };
 };
 
-const nlWhen = (o: PlotOrder) => o.package.startsWith("bundle")
+const nlWhen = (o: PlotOrder) => o.package === HOUSE_PACKAGE ? `Binnen ${HOUSE.hours} uur na uw betaling krijgt u de film (liggend 16:9 en staand 9:16), dezelfde film zonder onze naam erin, en de feitenfiche van één pagina per mail.` : o.package.startsWith("bundle")
   ? "Zodra de betaling binnen is, stuurt u ons de adressen. Elke video (liggend 16:9 en staand 9:16) komt met haar feitenfiche en uw logo binnen 24 uur nadat we het adres kregen."
   : o.package === "plan5" ? "Zodra de betaling binnen is, stuurt u ons de adressen. Elke video komt met haar feitenfiche en uw logo binnen 24 uur nadat we het adres kregen."
     : `Binnen 24 uur na uw betaling krijgt u de video (liggend 16:9 en staand 9:16)${o.kit ? `, ${NL_KIT}` : ""} en de feitenfiche van één pagina per mail.`;
@@ -216,14 +228,16 @@ function nlReceived(o: OrderLike): MailParts {
 }
 
 function nlConfirm(o: OrderLike, payUrl: string, price: string, note: string): MailParts {
-  return nlMail(`PlotFlight: we kunnen uw video maken (${o.id})`, [
+  const house = o.package === HOUSE_PACKAGE;
+  return nlMail(`PlotFlight: we kunnen uw ${house ? "film" : "video"} maken (${o.id})`, [
     `Beste ${o.name},`,
-    `Goed nieuws: de officiële kaartgegevens van ${o.address} zijn goed genoeg voor een scherpe video (bestelling ${o.id}).`,
+    house ? `Goed nieuws: we hebben de officiële kaartgegevens en uw foto's van ${o.address} nagekeken en we kunnen uw woningfilm maken (bestelling ${o.id}).`
+      : `Goed nieuws: de officiële kaartgegevens van ${o.address} zijn goed genoeg voor een scherpe video (bestelling ${o.id}).`,
     ...(note ? [note] : []),
     `${nlLabel(o)}: ${price}. ${NL_DOLLAR} U betaalt veilig via Stripe: ${payUrl}`,
     o.package === "plan5"
       ? "Met het kantoorplan krijgt u 5 video's per maand, elk met een feitenfiche en met uw logo. Stuur de adressen als antwoord op deze mail. Elke video komt binnen 24 uur nadat we het adres kregen. U kunt op elk moment opzeggen; de betaalde maand blijft van u."
-      : `${nlWhen(o)} Klopt er iets niet, dan maken we de video opnieuw of krijgt u uw geld terug.`,
+      : `${nlWhen(o)} Klopt er iets niet, dan maken we de ${house ? "film" : "video"} opnieuw of krijgt u uw geld terug.`,
     ...nlEnglish(o),
     "Bestelt u als consument? Door te betalen vraagt u ons om meteen te beginnen. Het herroepingsrecht van 14 dagen vervalt dan zodra we geleverd hebben. Onze voorwaarden: https://plotflight.com/nl/voorwaarden",
   ]);
@@ -236,6 +250,7 @@ function nlDelivery(o: OrderLike, files: DeliveredFile[], note: string): MailPar
       "De grens komt van het officiële kadasterplan en is geen opmeting."]
     : ["De grens komt van het officiële kadasterplan en is geen opmeting. Bij elk feit op de fiche staat de bron.",
       ...(o.country === "Belgium" ? ["De fiche vervult de informatieplicht niet: de P-score en de G-score, het bodemattest en het stedenbouwkundig uittreksel vraagt u apart aan."] : []),
+      ...(o.package === HOUSE_PACKAGE ? ["De kamers zijn nagebouwd op basis van uw foto's, met vereenvoudigde meubels. We wissen uw foto's en plattegrond over 60 dagen."] : []),
       "Klopt er iets niet? Antwoord op deze mail. We maken de video opnieuw of u krijgt uw geld terug."];
   const lines = [`Beste ${o.name},`, preview ? `Uw gratis beeld van ${o.address} is klaar (${o.id}).` : `Uw video van ${o.address} is klaar (bestelling ${o.id}).`, ...(note ? [note] : []), ...outro];
   return nlMail(preview ? `Uw gratis beeld van PlotFlight is klaar (${o.id})` : `Uw video van PlotFlight is klaar (${o.id})`, lines, files, 2);

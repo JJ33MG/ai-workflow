@@ -5,7 +5,9 @@
 // question for a bookkeeper are on the list.
 import { promises as dns } from "node:dns";
 import { getSetting } from "../db.js";
+import { FILES_KEY_ENV, keyProblem } from "./crashFiles.js";
 import type { JarneTodoItem } from "./jarneTodo.js";
+import { HOUSE } from "./plotHouse.js";
 import { mailboxProof } from "./plotSending.js";
 
 export const BUSINESS_ID = "plotflight";
@@ -15,7 +17,7 @@ const LINK_LABEL: Record<string, string> = {
   bundle10: "10 videos, $390", bundle25: "25 videos, $790", plan5: "Agency plan, $149 per month (terugkerend abonnement)",
 };
 
-export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean; mailbox?: { live: boolean; error: string | null } }
+export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean; mailbox?: { live: boolean; error: string | null }; /** The house film (29 Dec): undefined = not asked here. */ house?: { live: boolean; filesKey: boolean } }
 
 export function plotflightTodo(s: PlotState): JarneTodoItem[] {
   const out: JarneTodoItem[] = [];
@@ -29,6 +31,17 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
     id: "pf-stripe", priority: "dringend", impact: 3, link: "https://dashboard.stripe.com/payment-links",
     title: `PlotFlight: maak ${missing.length} ${missing.length === 1 ? "Stripe-betaallink" : "Stripe-betaallinks"} en stuur ze naar Claude`,
     detail: `In Stripe (liefst een eigen account "PlotFlight", linksboven je accountnaam → New account, zodat PlotFlight op het afschrift van de klant staat): Payment links → + New, één per product: ${missing.map((k) => LINK_LABEL[k]).join("; ")}. Stuur de links (gewone webadressen, niets geheims) naar Claude; hij zet ze in de Brain.`,
+  });
+  // 29 Dec: the house film may only be sold once it has its own payment link; the order route refuses to use another one.
+  if (s.house && !s.payLinks.home_inside) out.push({
+    id: "pf-stripe-house", priority: s.house.live ? "dringend" : "deze-week", impact: 3, doc: "plotflight-huisfilm-prijs", link: "https://dashboard.stripe.com/payment-links/create/standard-pricing",
+    title: `PlotFlight: maak in Stripe de betaallink voor de woningfilm ($${HOUSE.price}) en plak hem op de PlotFlight-pagina (5 min)`,
+    detail: `Is de prijs van $${HOUSE.price} goed voor jou? De vergelijking staat onder 'Stappen lezen'; wil je een andere prijs, zeg dat dan eerst tegen Claude. Daarna: 1. Open de link en kijk linksboven of je in hetzelfde Stripe-account zit als bij de andere PlotFlight-links. 2. Laat "Products or subscriptions" staan (niet "Customers choose what to pay"). 3. Kies "Add a new product": naam "House film, outside and inside", prijs ${HOUSE.price}, munt USD, eenmalig (One-off). Vraagt Stripe naar belasting, kies dan inbegrepen (inclusive). Klik op "Add product". 4. Zet geen maximum op het aantal betalingen ("Limit the number of payments" blijft uit) en voeg geen extra velden toe: het bestelnummer en het e-mailadres zet de Brain zelf achter de link. 5. Klik op "Create link" en kopieer het adres (begint met https://buy.stripe.com/). 6. Plak het op de pagina PlotFlight van de Brain, blok Betaallinks, vak "Woningfilm", en klik op Bewaren: https://ai-workflow-production-4c95.up.railway.app/dashboard/#plotflight. Dit punt verdwijnt dan vanzelf.`,
+  });
+  if (s.house && !s.house.filesKey) out.push({
+    id: "pf-files-key", priority: s.house.live ? "dringend" : "deze-week", impact: 3, link: "https://railway.com/dashboard",
+    title: `PlotFlight: zet ${FILES_KEY_ENV} in Railway, zodat klanten hun foto's veilig kunnen opladen (5 min)`,
+    detail: `Zonder die sleutel bewaart de Brain geen foto's van klanten. 1. Open op je Mac het programma Terminal en typ: openssl rand -base64 32. Er komt één regel van 44 tekens die eindigt op =. 2. Railway → project van de Brain → service ai-workflow → Variables → New Variable: naam ${FILES_KEY_ENV}, waarde die regel → Add → Deploy. 3. Bewaar dezelfde regel in je wachtwoordkluis: zonder die sleutel kan niemand de foto's nog openen. Stuur hem nooit in de chat. Dezelfde sleutel beschermt de dossiers van Crash Explainer. Dit punt verdwijnt vanzelf.`,
   });
   if (!s.resendKey) out.push({
     id: "pf-resend", priority: "dringend", impact: 3, link: "https://resend.com/domains",
@@ -85,5 +98,6 @@ async function domainLive(now = Date.now()): Promise<boolean> {
 
 export async function jarneTodo(): Promise<JarneTodoItem[]> {
   const settings = (await getSetting<{ payLinks?: Partial<Record<string, string>> }>("plotflight.settings")) ?? {};
-  return plotflightTodo({ domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY), mailbox: await mailboxProof() });
+  return plotflightTodo({ domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY), mailbox: await mailboxProof(),
+    house: { live: HOUSE.live, filesKey: !keyProblem(process.env[FILES_KEY_ENV]) } });
 }

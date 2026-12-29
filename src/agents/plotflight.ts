@@ -5,6 +5,7 @@ import { urgent, toDigest } from "../lib/notify.js";
 import { findProspects, usLandFirms } from "../lib/plotFeed.js";
 import { mailboxRound, sendPlotTick } from "../lib/plotSending.js";
 import { mailEvents } from "../plotflightHost.js";
+import { housePhotosTick } from "../plotflightPhotoRoutes.js";
 import type { AgentDefinition } from "./types.js";
 
 export const plotflightAgent: AgentDefinition = {
@@ -20,6 +21,7 @@ export const plotflightAgent: AgentDefinition = {
       if (r.sent) await log.info(`PlotFlight: ${r.sent} mail verstuurd`);
       return r;
     },
+    house_photos: async () => housePhotosTick(),
     find_prospects: async (p, { log, signal }) => {
       const max = Number((p as { max?: unknown } | null)?.max);
       const r = await findProspects({ firms: usLandFirms(), max: Number.isFinite(max) && max > 0 ? max : undefined, signal });
@@ -37,9 +39,10 @@ export const plotflightAgent: AgentDefinition = {
   },
   taskInfo: {
     find_prospects: "Zoekt op werkdagen 's nachts grondmakelaars (OpenStreetMap, daarna alleen hun eigen site) met een actuele kavel zonder video en zet bewezen concepten klaar voor anderhalve verzenddag; keurt niets goed en verstuurt niets.",
+    house_photos: "Woningfilm: bevestigt een bestelling waarvan de klant de pagina te vroeg sloot, en wist foto's die 48 uur niet afgemaakt zijn of 60 dagen geleden geleverd.",
     send_tick: "Verstuurt hoogstens één nagelezen mail per ronde, binnen de opwarmcurve en de werkuren van de ontvanger; niets zolang er één blokkering openstaat.",
     read_inbox: "Test de mailbox, verwerkt bounces en afmeldingen en toont elk antwoord en elk onbekend bericht op de PlotFlight-pagina.",
   },
   chatTasks: [],
-  maxAttempts: { find_prospects: 1, send_tick: 1, read_inbox: 1 },
+  maxAttempts: { find_prospects: 1, send_tick: 1, read_inbox: 1, house_photos: 2 },
 };

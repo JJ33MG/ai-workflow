@@ -1,9 +1,11 @@
 // Every customer in one list with a check per step (Jarne, 29 Dec: "vanaf het moment dat ik een abonnee heb … moet ik een
 // melding krijgen … zeker bij de eerste, zodat ik kan nakijken of alles correct verloopt"). Pure: payments (RoamGem reads
 // them from Stripe, without names or addresses) joined with our own orders. A step nobody checked is never shown as done.
+import { HOUSE, HOUSE_PACKAGE, type HousePhotos, photosIn } from "./plotHouse.js";
+
 export interface Payment { id: string; at: string; amountCents: number; currency: string; refundedCents: number | null; kind: string | null; ref: string | null; internal: boolean; recorded: boolean; granted: boolean | null; mailedAt: string | null }
 export interface CrashRow { id: string; firmName: string; createdAt: Date | string; paidAt: Date | string | null; package: string; status: string; previewRequested: boolean; priceCents?: number | null; mail?: { sent: boolean; reason?: string }; cases: { status: string; deliveredAt: Date | string | null }[] }
-export interface PlotRow { id: string; at: string; email: string; package: string; kit?: boolean; country: string; status: string; deliveredAt?: string; priceCents?: number | null; mailHeld?: boolean; mails?: { kind: string; event: string | null }[] }
+export interface PlotRow { id: string; at: string; email: string; package: string; kit?: boolean; country: string; status: string; deliveredAt?: string; priceCents?: number | null; mailHeld?: boolean; listing?: string; house?: HousePhotos; mails?: { kind: string; event: string | null }[] }
 export type StepState = "goed" | "fout" | "wacht";
 export interface Step { label: string; state: StepState; note?: string }
 export interface Customer { key: string; businessId: string; business: string; what: string; at: string; amountCents: number | null; currency: string; paid: boolean; steps: Step[]; state: StepState }
@@ -57,13 +59,16 @@ function plot(o: PlotRow, given: Payment | undefined, now: Date): Customer {
     return /bounced|complained|failed|suppressed/.test(e.event ?? "") ? step(label, "fout", "niet aangekomen") : step(label, "goed", e.event === "delivered" ? "aangekomen" : "verstuurd, aankomst nog niet bevestigd");
   };
   const paid = Boolean(pay) || o.status === "paid" || (!free && o.status === "delivered");
-  const over = now.getTime() - Date.parse(pay?.at ?? o.at) > 24 * H && (free || Boolean(pay));
+  const house = o.package === HOUSE_PACKAGE, hours = house ? HOUSE.hours : 24;
+  const over = now.getTime() - Date.parse(pay?.at ?? o.at) > hours * H && (free || Boolean(pay));
   return done({
     key: `plot:${o.id}`, businessId: "plotflight", business: "PlotFlight", what: `${free ? "gratis voorproefje" : `${o.package}${o.kit ? " met kit" : ""}`}, ${o.country}`, at: o.at, amountCents: given?.amountCents ?? null, currency: given?.currency ?? "USD", paid,
     steps: [
       step("Aanvraag binnen", "goed"), mail("received", "Bevestigingsmail"),
+      // The house film starts from the customer's own photos: without them there is no payment link.
+      ...(house ? [["checked", "paid", "delivered"].includes(o.status) || photosIn(o) ? step("Foto's binnen", "goed") : step("Foto's binnen", "wacht", "de klant heeft een link om ze te sturen")] : []),
       ...(free ? [] : [mail("confirm", "Mail met de betaallink"), low ? step(TOO_LOW, "fout") : step("Betaald", paid ? "goed" : "wacht")]),
-      step(free ? "Voorproefje geleverd (binnen 24 uur)" : "Video geleverd (binnen 24 uur na betaling)", o.status === "delivered" ? "goed" : o.status === "refused" ? "goed" : over ? "fout" : "wacht", o.status === "refused" ? "geweigerd, klant is verwittigd" : over && o.status !== "delivered" ? "te laat" : undefined),
+      step(free ? "Voorproefje geleverd (binnen 24 uur)" : `${house ? "Film" : "Video"} geleverd (binnen ${hours} uur na betaling)`, o.status === "delivered" ? "goed" : o.status === "refused" ? "goed" : over ? "fout" : "wacht", o.status === "refused" ? "geweigerd, klant is verwittigd" : over && o.status !== "delivered" ? "te laat" : undefined),
     ],
   });
 }

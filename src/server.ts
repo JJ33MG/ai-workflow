@@ -31,6 +31,7 @@ import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { CRASH_HOSTS, crashHost } from "./crashHost.js";
 import { bingAuthFile } from "./lib/bingConnect.js";
 import { PLOTFLIGHT_HOSTS, plotflightHost, plotflightRoutes } from "./plotflightHost.js";
+import { plotflightPhotoRoutes } from "./plotflightPhotoRoutes.js";
 import { plotflightOutreachRoutes } from "./plotflightOutreachRoutes.js";
 import { productFailureHost } from "./lib/productFailure.js";
 import { productFailureRoutes } from "./productFailureRoutes.js";
@@ -127,6 +128,7 @@ crashExplainerRoutes(app, requireAdmin);
 // Before the site preview under /plotflight/: it holds the unsubscribe page /plotflight/u/<token> (25 Dec).
 plotflightOutreachRoutes(app, requireAdmin);
 plotflightRoutes(app, requireAdmin);
+plotflightPhotoRoutes(app, requireAdmin);
 // Product failure exhibits for product-liability defense counsel (Jarne, 21 Dec): 404 until its `page` setting is on.
 productFailureRoutes(app, requireAdmin);
 investRoutes(app, requireAdmin);

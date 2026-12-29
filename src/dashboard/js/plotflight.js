@@ -1,14 +1,25 @@
 // PlotFlight (Jarne, 24 Dec): the site, the orders and their state, the payment links. "Dashboard first": everything
 // for this business is visible and usable here. Server text only through h() (text nodes).
-import { api, fill, h, stamp } from "./core.js";
+import { act, api, fill, h, stamp, toast } from "./core.js";
 import { openDoc } from "./docs.js";
+import { houseBlock } from "./plotflightHouse.js";
 import { mailsBlock } from "./plotflightMails.js";
 import { sourceText, visitLine, visitRows } from "./plotflightSource.js";
 
 const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken", test: "Eigen test (telt niet mee)" };
-const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
+const PACKAGES = { home: "Woning $49", home_inside: "Woningfilm buiten en binnen", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
 // The Stripe links Jarne makes once: one per package, and one per single package with the listing kit (+$29).
-const LINKS = { home: "Woning $49", home_kit: "Woning + listing kit $78", land: "Perceel $99", land_kit: "Perceel + listing kit $128", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149 per maand (abonnement)" };
+const LINKS = { home: "Woning $49", home_kit: "Woning + listing kit $78", land: "Perceel $99", land_kit: "Perceel + listing kit $128", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149 per maand (abonnement)", home_inside: "Woningfilm" };
+
+/** Paste field for one payment link; the server only takes addresses of buy.stripe.com. */
+function linkField(key) {
+  const input = h("input", { type: "url", placeholder: "https://buy.stripe.com/…", "aria-label": `Betaallink voor ${LINKS[key]}` });
+  return h("div", { class: "actions" }, input, h("button", { class: "btn btn-sm", onclick: (e) => {
+    const url = input.value.trim();
+    if (!/^https:\/\/buy\.stripe\.com\//.test(url)) { toast("Dat is geen betaallink: hij begint met https://buy.stripe.com/"); return; }
+    void act(e.currentTarget, "/api/plotflight/settings", { payLinks: { [key]: url } });
+  } }, "Bewaren"));
+}
 
 export async function renderPlotflight() {
   const root = document.getElementById("plotflight-body");
@@ -20,6 +31,8 @@ export async function renderPlotflight() {
       api("/api/plotflight/visits").catch(() => null)]);
     const orders = o.orders ?? [];
     const links = s.payLinks ?? {};
+    // The house film's price and whether it is on the site come from the server (src/data/plotflightHouse.json).
+    if (s.house) LINKS.home_inside = `Woningfilm buiten en binnen $${s.house.price}${s.house.live ? "" : " (nog niet te koop op de site)"}`;
     const missing = Object.keys(LINKS).filter((k) => !links[k]);
     fill(root,
       h("div", { class: "panel" },
@@ -44,7 +57,7 @@ export async function renderPlotflight() {
       h("div", { class: "panel" },
         h("h2", {}, "Betaallinks (Stripe)"),
         h("p", { class: "flush muted" }, missing.length ? `Nog geen link voor: ${missing.map((k) => LINKS[k]).join(", ")}. Zonder link kan de "we kunnen het maken"-mail niet weg.` : "Alle pakketten hebben een betaallink."),
-        h("ul", {}, ...Object.entries(LINKS).map(([k, label]) => h("li", {}, `${label}: `, links[k] ? h("a", { href: links[k], target: "_blank", rel: "noopener" }, links[k]) : "ontbreekt")))),
+        h("ul", {}, ...Object.entries(LINKS).map(([k, label]) => h("li", {}, `${label}: `, links[k] ? h("a", { href: links[k], target: "_blank", rel: "noopener" }, links[k]) : "ontbreekt", links[k] ? null : linkField(k))))),
       h("div", { class: "panel" },
         h("h2", {}, `Bestellingen (${orders.length})`),
         orders.length
@@ -54,6 +67,7 @@ export async function renderPlotflight() {
               h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, `${PACKAGES[x.package] ?? x.package}${x.kit ? " + kit" : ""}${x.lang === "nl" ? " · Nederlandse site" : ""}`),
               h("td", {}, `${x.address}${x.county ? `, ${x.county}` : ""} (${x.country})`), h("td", {}, sourceText(x.source)), h("td", {}, STATE[x.status] ?? x.status)))))
           : h("p", { class: "flush muted" }, "Nog geen bestellingen. Elke nieuwe bestelling komt hier en als één kort bericht naar jou; Claude kijkt het perceel na en mailt de klant.")),
+      ...[houseBlock(orders)].filter(Boolean),
       mails);
   } catch (err) {
     fill(root, h("div", { class: "panel" }, h("p", { class: "flush" }, `PlotFlight laden mislukte: ${err.message}`)));
