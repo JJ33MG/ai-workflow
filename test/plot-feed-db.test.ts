@@ -58,10 +58,29 @@ describe.skipIf(!url)("PlotFlight finder (DB)", async () => {
     for (const f of list) { expect(f).toHaveLength(4); expect(f[3]).toMatch(/^[A-Z]{2}$/); expect(f.join(" ")).not.toMatch(/\S@\S/); }
   });
 
+  it("an office that sells homes too counts, once it has a land listing of its own", async () => {
+    expect(await run(one({ ...GOOD, "/": '<a href="/listings/">Listings</a><h1>Homes and condos</h1><p>houses, luxury homes, 3 bedrooms, land</p>' }), { max: 5 })).toMatchObject({ added: 1 });
+  });
+  it("follows a firm to its new domain, from that site's own robots.txt on, and tries the name with and without www", async () => {
+    const web = fakeWeb({ "newname.test": GOOD }, { TX: [{ name: "Pinebrook Land", website: "https://oldname.test" }] });
+    const fetchText: typeof web.fetchText = async (u, i) => { if (u.startsWith("https://oldname.test")) throw new pf.MovedError("https://www.newname.test/"); return web.fetchText(u, i); };
+    expect(await run({ ...web, fetchText }, { max: 5 })).toMatchObject({ added: 1 });
+    expect(web.requests[0]).toBe("https://www.newname.test/robots.txt");
+    await wipe(); await ps.saveOutreach({ enabled: true, postalAddress: ADDR });
+    const w2 = fakeWeb({ "pinebrookland.test": GOOD }, { TX: [{ name: "Pinebrook Land", website: "https://pinebrookland.test" }] });
+    const only: typeof web.fetchText = async (u, i) => { if (u.startsWith("https://pinebrookland.test")) throw new Error("certificate"); return w2.fetchText(u, i); };
+    expect(await run({ ...w2, fetchText: only }, { max: 5 })).toMatchObject({ added: 1 });
+  });
+  it("adds up what the calls cost before rounding: a hundred small calls are not free", async () => {
+    await db.cost.createMany({ data: Array.from({ length: 100 }, () => ({ agentId: "plotflight", category: "claude_api", amountCents: 0.3, currency: "USD", note: pf.FEED_PURPOSE, occurredAt: NOW })) });
+    expect(await pf.spentToday(NOW)).toBeGreaterThan(20);
+    expect((await run(one(GOOD), { max: 5 })).stopped).toMatch(/dagbudget/);
+  });
+
   it("each drop reason is counted, remembered, and costs no model call", async () => {
     const cases: [string, Site, string?][] = [
       [DROP.name, GOOD, "Cleveland Homes"], [DROP.down, {}], [DROP.robots, { ...GOOD, "/robots.txt": "User-agent: *\nDisallow: /" }], [DROP.down, { ...GOOD, "/robots.txt": 503 }],
-      [DROP.houses, { ...GOOD, "/": "<h1>Homes and condos</h1><p>houses, luxury homes, 3 bedrooms, land</p>" }],
+      [DROP.houses, { ...GOOD, "/": "<h1>Homes and condos</h1><p>houses, luxury homes, 3 bedrooms, land</p>", "/listings/": 404 }], [DROP.blocked, { "/": 403, "/robots.txt": "" }],
       [DROP.refuses, { ...GOOD, "/contact/": `${CONTACT}<p>We do not accept unsolicited emails.</p>` }],
       [DROP.address, siteWith(LISTING({ agent: "<p>Call us</p>" }), { "/contact/": "<p>Call us</p>" })],
       [DROP.noListing, { "/": HOME, "/contact/": CONTACT }],

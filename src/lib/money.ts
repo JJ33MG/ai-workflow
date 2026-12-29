@@ -1,10 +1,12 @@
 import { config } from "../config.js";
 
 /** Converts minor units to EUR cents. Only EUR and USD are expected in Phase 1. */
+// 29 Dec: never rounded here. One Claude call costs less than a cent, so rounding each row before adding them up counted
+// hundreds of calls as nothing: the day's budget and every cost total were wrong. Round where a number is shown.
 export function toEurCents(amountCents: number, currency: string): number {
   const c = currency.toUpperCase();
   if (c === "EUR") return amountCents;
-  if (c === "USD") return Math.round(amountCents * config.budget.usdToEur);
+  if (c === "USD") return amountCents * config.budget.usdToEur;
   throw new Error(`No conversion rate configured for ${currency}`);
 }
 

@@ -5,7 +5,7 @@ import { startOfDay, toEurCents } from "./money.js";
 
 export class BudgetExceededError extends Error {
   constructor(spentCents: number, capCents: number) {
-    super(`Daily API budget reached: spent ${spentCents} of ${capCents} EUR cents`);
+    super(`Daily API budget reached: spent ${Math.round(spentCents)} of ${capCents} EUR cents`);
     this.name = "BudgetExceededError";
   }
 }

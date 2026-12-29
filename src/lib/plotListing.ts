@@ -79,8 +79,8 @@ export function listingLinks(html: string, pageUrl: string): { details: string[]
 
 /** Why a firm or its listing fell off; shown on the dashboard as they are. */
 export const DROP = {
-  name: "naam wijst niet op grond", shared: "geen eigen site (portaal of netwerk)", robots: "robots.txt laat ons niet toe", down: "site niet bereikbaar",
-  houses: "verkoopt niet vooral grond", refuses: "wil geen ongevraagde mails", address: "geen zichtbaar adres op eigen domein", suppressed: "afgemeld of al bekend adres", mail: "adres ontvangt geen mail",
+  name: "naam wijst niet op grond", shared: "geen eigen site (portaal of netwerk)", robots: "robots.txt laat ons niet toe", down: "site antwoordt niet", blocked: "site weigert onze lezer",
+  houses: "vooral huizen, geen kavel gevonden", refuses: "wil geen ongevraagde mails", address: "geen zichtbaar adres op eigen domein", suppressed: "afgemeld of al bekend adres", mail: "adres ontvangt geen mail",
   noListing: "geen kavelpagina gevonden", overview: "alleen een overzichtspagina, geen pagina per kavel", acres: "kavel zonder acres (minstens 2)", sold: "kavel verkocht of in optie", lease: "te huur, niet te koop",
   sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", proof: "eerste alinea niet te bewijzen",
 } as const;
