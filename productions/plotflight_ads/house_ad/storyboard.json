@@ -1,0 +1,807 @@
+{
+ "about": "Storyboard of the PlotFlight house ad (two versions, three formats each). Method and reasons: docs/plotflight-advertentie-huizen-dec-2026.md. Nothing rendered yet.",
+ "status": "proposal",
+ "variables": {
+  "PRICE_USD": null,
+  "PRICE_LINE": null,
+  "LANDING": null,
+  "note": "Working figure for the price is 149; not decided, so no price is in the ad. LANDING is the house film page once it is live. Do not render the final cut while LANDING is null."
+ },
+ "before_it_runs": [
+  "The house film is for sale: price, payment link, order form and landing page live and tested.",
+  "One finished film of an ordinary home made only from what a customer sends (photos and a simple floor plan). Until then the only proof is a museum house with detailed measured drawings.",
+  "The free aerial still works for the address of a home.",
+  "The owner has seen the six finished files and said yes."
+ ],
+ "source": {
+  "film": "scene_house.html with house3d/films/roberts_ranch.py, route A, 19 s",
+  "reference": "proof_route_A_1280x720.mp4",
+  "render": "Render every shot again at the size of the cut with its own camera path; do not crop the 1280x720 proof. Use the same seconds of the full film when it is ready.",
+  "house": "Roberts Ranch, Main House, Immokalee, Florida (1926), a county museum; HABS FL-612-A, Library of Congress"
+ },
+ "always": {
+  "line": "Example film of a museum house, not a listing.",
+  "credits": "House: HABS FL-612-A, Library of Congress. Photo: Robert Lawson, tinted. Aerial: USGS/USDA NAIP 2023. Furniture simplified, colors approximate.",
+  "line_from": 0,
+  "line_note": "Readable on a phone for the whole ad; the credits at least during the first and last shot.",
+  "tag": {
+   "text": "For listing agents",
+   "start": 0,
+   "end": 5
+  },
+  "wordmark": "PlotFlight, small, top corner, from the first frame; never a logo card"
+ },
+ "layout": {
+  "9:16": "Words in the upper third, house in the middle. Keep the top 15%, the bottom 35% and 10% at the right free of words.",
+  "16:9": "Words at the left, house at the right. Keep the bottom right corner free for the skip button."
+ },
+ "sound": "Licensed music, soft wood and roof sounds when a floor or the roof lands. The ad must work without any sound. Voice only in the 30 s cuts.",
+ "cuts": [
+  {
+   "id": "a15v",
+   "version": "A",
+   "aspect": "9:16",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seconds": 15,
+   "utm_content": "a15v",
+   "voice": null,
+   "shots": [
+    {
+     "start": 0,
+     "end": 1.0,
+     "text": "Photos show rooms.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.6,
+      "to_s": 12.2,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     },
+     "note": "Very first frame: the open house, full size, no fade-in, no logo card."
+    },
+    {
+     "start": 1.0,
+     "end": 2.4,
+     "text": "This shows the house.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.2,
+      "to_s": 11.0,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     }
+    },
+    {
+     "start": 2.4,
+     "end": 5.0,
+     "text": "Every room in its place.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.0,
+      "to_s": 4.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "note": "Played backwards: the upper floor lands, then the roof."
+    },
+    {
+     "start": 5.0,
+     "end": 7.6,
+     "text": "With the land around it.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 4.4,
+      "to_s": 0.3,
+      "reversed": true,
+      "labels": "none"
+     },
+     "note": "Backwards: the camera climbs until the whole outline is in view."
+    },
+    {
+     "start": 7.6,
+     "end": 10.0,
+     "text": "Then step inside.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 14.6,
+      "to_s": 18.4,
+      "reversed": false,
+      "labels": "none"
+     },
+     "note": "Forwards: down into the living room."
+    },
+    {
+     "start": 10.0,
+     "end": 12.4,
+     "text": "Made from your photos and floor plan.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 3.4,
+      "to_s": 2.2,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 12.4,
+     "end": 15.0,
+     "text": "Free: your listing from above",
+     "footage": {
+      "film": "route_A",
+      "from_s": 2.2,
+      "to_s": 1.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "sub": "plotflight.com",
+     "note": "Hold still; the outline stays visible."
+    }
+   ]
+  },
+  {
+   "id": "a30v",
+   "version": "A",
+   "aspect": "9:16",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seconds": 30,
+   "utm_content": "a30v",
+   "voice": "Photos show rooms. This shows the house. Downstairs. Upstairs, four bedrooms. Then the roof goes back on, and there is the land around it. Next, you step inside. We make it from your photos and floor plan. No drone, no site visit, and we check it before you pay. Start free, with one aerial still of your listing. PlotFlight.",
+   "shots": [
+    {
+     "start": 0,
+     "end": 1.2,
+     "text": "Photos show rooms.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.6,
+      "to_s": 12.2,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     },
+     "note": "Very first frame: the open house, full size, no fade-in, no logo card."
+    },
+    {
+     "start": 1.2,
+     "end": 3.0,
+     "text": "This shows the house.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.2,
+      "to_s": 11.0,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     }
+    },
+    {
+     "start": 3.0,
+     "end": 5.4,
+     "text": "Downstairs.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.0,
+      "to_s": 9.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 5.4,
+     "end": 8.0,
+     "text": "Upstairs: four bedrooms.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 9.2,
+      "to_s": 6.8,
+      "reversed": true,
+      "labels": "upper floor, names and sizes"
+     }
+    },
+    {
+     "start": 8.0,
+     "end": 10.0,
+     "text": "Roof back on.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 6.6,
+      "to_s": 4.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 10.0,
+     "end": 13.5,
+     "text": "The lot line, the road, the neighbors.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 4.4,
+      "to_s": 0.3,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 13.5,
+     "end": 18.0,
+     "text": "Then step inside.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 14.6,
+      "to_s": 19.0,
+      "reversed": false,
+      "labels": "none"
+     },
+     "sub": "Living room, 153 sq ft"
+    },
+    {
+     "start": 18.0,
+     "end": 21.5,
+     "text": "Made from your photos and floor plan.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 3.6,
+      "to_s": 2.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 21.5,
+     "end": 23.8,
+     "text": "No drone. No site visit.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 2.6,
+      "to_s": 1.8,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 23.8,
+     "end": 26.4,
+     "text": "We check it before you pay.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.8,
+      "to_s": 1.0,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 26.4,
+     "end": 30.0,
+     "text": "Free: your listing from above",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.0,
+      "to_s": 0.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "sub": "plotflight.com",
+     "note": "Hold still; the outline stays visible."
+    }
+   ]
+  },
+  {
+   "id": "a30w",
+   "version": "A",
+   "aspect": "16:9",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "seconds": 30,
+   "utm_content": "a30w",
+   "voice": "Photos show rooms. This shows the house. Downstairs. Upstairs, four bedrooms. Then the roof goes back on, and there is the land around it. Next, you step inside. We make it from your photos and floor plan. No drone, no site visit, and we check it before you pay. Start free, with one aerial still of your listing. PlotFlight.",
+   "shots": [
+    {
+     "start": 0,
+     "end": 1.2,
+     "text": "Photos show rooms.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.6,
+      "to_s": 12.2,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     },
+     "note": "Very first frame: the open house, full size, no fade-in, no logo card."
+    },
+    {
+     "start": 1.2,
+     "end": 3.0,
+     "text": "This shows the house.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.2,
+      "to_s": 11.0,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     }
+    },
+    {
+     "start": 3.0,
+     "end": 5.4,
+     "text": "Downstairs.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.0,
+      "to_s": 9.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 5.4,
+     "end": 8.0,
+     "text": "Upstairs: four bedrooms.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 9.2,
+      "to_s": 6.8,
+      "reversed": true,
+      "labels": "upper floor, names and sizes"
+     }
+    },
+    {
+     "start": 8.0,
+     "end": 10.0,
+     "text": "Roof back on.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 6.6,
+      "to_s": 4.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 10.0,
+     "end": 13.5,
+     "text": "The lot line, the road, the neighbors.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 4.4,
+      "to_s": 0.3,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 13.5,
+     "end": 18.0,
+     "text": "Then step inside.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 14.6,
+      "to_s": 19.0,
+      "reversed": false,
+      "labels": "none"
+     },
+     "sub": "Living room, 153 sq ft"
+    },
+    {
+     "start": 18.0,
+     "end": 21.5,
+     "text": "Made from your photos and floor plan.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 3.6,
+      "to_s": 2.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 21.5,
+     "end": 23.8,
+     "text": "No drone. No site visit.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 2.6,
+      "to_s": 1.8,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 23.8,
+     "end": 26.4,
+     "text": "We check it before you pay.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.8,
+      "to_s": 1.0,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 26.4,
+     "end": 30.0,
+     "text": "Free: your listing from above",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.0,
+      "to_s": 0.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "sub": "plotflight.com",
+     "note": "Hold still; the outline stays visible."
+    }
+   ]
+  },
+  {
+   "id": "b15v",
+   "version": "B",
+   "aspect": "9:16",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seconds": 15,
+   "utm_content": "b15v",
+   "voice": null,
+   "shots": [
+    {
+     "start": 0,
+     "end": 2.0,
+     "text": "What's next to the kitchen?",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.6,
+      "to_s": 12.0,
+      "reversed": true,
+      "labels": "kitchen only"
+     },
+     "note": "Very first frame: the open house. Only the word KITCHEN is on the plan, so the eye searches."
+    },
+    {
+     "start": 2.0,
+     "end": 3.6,
+     "text": "The dining room.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.0,
+      "to_s": 11.6,
+      "reversed": true,
+      "labels": "kitchen, then dining room"
+     },
+     "note": "The dining room lights up on the beat."
+    },
+    {
+     "start": 3.6,
+     "end": 6.0,
+     "text": "Photos alone don't tell you that.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.6,
+      "to_s": 11.0,
+      "reversed": true,
+      "labels": "ground floor, names and sizes"
+     }
+    },
+    {
+     "start": 6.0,
+     "end": 9.4,
+     "text": "One film shows how it fits together.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.0,
+      "to_s": 4.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "note": "Backwards: upper floor and roof land."
+    },
+    {
+     "start": 9.4,
+     "end": 12.4,
+     "text": "Made from your photos and floor plan.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 4.4,
+      "to_s": 1.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "note": "Backwards: up until the whole outline is in view."
+    },
+    {
+     "start": 12.4,
+     "end": 15.0,
+     "text": "Free: your listing from above",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.6,
+      "to_s": 1.2,
+      "reversed": true,
+      "labels": "none"
+     },
+     "sub": "plotflight.com",
+     "note": "Hold still; the outline stays visible."
+    }
+   ]
+  },
+  {
+   "id": "b30v",
+   "version": "B",
+   "aspect": "9:16",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seconds": 30,
+   "utm_content": "b30v",
+   "voice": "Quick question. What's next to the kitchen? The dining room. And how many bedrooms? Four upstairs, one down. Photos alone don't tell a buyer that. One film shows how it all fits together, inside and out. We make it from your photos and floor plan, and we check it before you pay. Start free, with one aerial still of your listing. PlotFlight.",
+   "shots": [
+    {
+     "start": 0,
+     "end": 2.2,
+     "text": "What's next to the kitchen?",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.6,
+      "to_s": 12.0,
+      "reversed": true,
+      "labels": "kitchen only"
+     },
+     "note": "Very first frame: the open house. Only the word KITCHEN is on the plan, so the eye searches."
+    },
+    {
+     "start": 2.2,
+     "end": 4.2,
+     "text": "The dining room.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.0,
+      "to_s": 11.6,
+      "reversed": true,
+      "labels": "kitchen, then dining room"
+     }
+    },
+    {
+     "start": 4.2,
+     "end": 6.6,
+     "text": "And how many bedrooms?",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.6,
+      "to_s": 10.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 6.6,
+     "end": 9.6,
+     "text": "Four upstairs. One down.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 9.2,
+      "to_s": 7.0,
+      "reversed": true,
+      "labels": "bedrooms only"
+     }
+    },
+    {
+     "start": 9.6,
+     "end": 12.4,
+     "text": "Photos alone don't tell you that.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 7.0,
+      "to_s": 6.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 12.4,
+     "end": 15.8,
+     "text": "One film shows how it fits together.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 6.6,
+      "to_s": 2.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "note": "Backwards: roof on, up to the plot."
+    },
+    {
+     "start": 15.8,
+     "end": 20.0,
+     "text": "And then you walk in.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 14.6,
+      "to_s": 18.8,
+      "reversed": false,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 20.0,
+     "end": 23.4,
+     "text": "Made from your photos and floor plan.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 3.4,
+      "to_s": 2.4,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 23.4,
+     "end": 26.2,
+     "text": "We check it before you pay.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 2.4,
+      "to_s": 1.4,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 26.2,
+     "end": 30.0,
+     "text": "Free: your listing from above",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.4,
+      "to_s": 1.0,
+      "reversed": true,
+      "labels": "none"
+     },
+     "sub": "plotflight.com",
+     "note": "Hold still; the outline stays visible."
+    }
+   ]
+  },
+  {
+   "id": "b30w",
+   "version": "B",
+   "aspect": "16:9",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "seconds": 30,
+   "utm_content": "b30w",
+   "voice": "Quick question. What's next to the kitchen? The dining room. And how many bedrooms? Four upstairs, one down. Photos alone don't tell a buyer that. One film shows how it all fits together, inside and out. We make it from your photos and floor plan, and we check it before you pay. Start free, with one aerial still of your listing. PlotFlight.",
+   "shots": [
+    {
+     "start": 0,
+     "end": 2.2,
+     "text": "What's next to the kitchen?",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.6,
+      "to_s": 12.0,
+      "reversed": true,
+      "labels": "kitchen only"
+     },
+     "note": "Very first frame: the open house. Only the word KITCHEN is on the plan, so the eye searches."
+    },
+    {
+     "start": 2.2,
+     "end": 4.2,
+     "text": "The dining room.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 12.0,
+      "to_s": 11.6,
+      "reversed": true,
+      "labels": "kitchen, then dining room"
+     }
+    },
+    {
+     "start": 4.2,
+     "end": 6.6,
+     "text": "And how many bedrooms?",
+     "footage": {
+      "film": "route_A",
+      "from_s": 11.6,
+      "to_s": 10.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 6.6,
+     "end": 9.6,
+     "text": "Four upstairs. One down.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 9.2,
+      "to_s": 7.0,
+      "reversed": true,
+      "labels": "bedrooms only"
+     }
+    },
+    {
+     "start": 9.6,
+     "end": 12.4,
+     "text": "Photos alone don't tell you that.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 7.0,
+      "to_s": 6.6,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 12.4,
+     "end": 15.8,
+     "text": "One film shows how it fits together.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 6.6,
+      "to_s": 2.6,
+      "reversed": true,
+      "labels": "none"
+     },
+     "note": "Backwards: roof on, up to the plot."
+    },
+    {
+     "start": 15.8,
+     "end": 20.0,
+     "text": "And then you walk in.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 14.6,
+      "to_s": 18.8,
+      "reversed": false,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 20.0,
+     "end": 23.4,
+     "text": "Made from your photos and floor plan.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 3.4,
+      "to_s": 2.4,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 23.4,
+     "end": 26.2,
+     "text": "We check it before you pay.",
+     "footage": {
+      "film": "route_A",
+      "from_s": 2.4,
+      "to_s": 1.4,
+      "reversed": true,
+      "labels": "none"
+     }
+    },
+    {
+     "start": 26.2,
+     "end": 30.0,
+     "text": "Free: your listing from above",
+     "footage": {
+      "film": "route_A",
+      "from_s": 1.4,
+      "to_s": 1.0,
+      "reversed": true,
+      "labels": "none"
+     },
+     "sub": "plotflight.com",
+     "note": "Hold still; the outline stays visible."
+    }
+   ]
+  }
+ ]
+}
