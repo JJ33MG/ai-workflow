@@ -12,7 +12,7 @@ export interface TodoItem { id: string; title: string; detail?: string; section?
 /** lib/youtube.ts names two businesses differently from src/businesses.ts. */
 const BUSINESS_OF_CHANNEL: Record<string, string> = { routify: "roadgem", "the-sticks": "cartoon-content" };
 /** The businesses with a YouTube channel (one registry entry each in lib/jarneTodo.ts). */
-export const YOUTUBE_BUSINESSES = ["roadgem", "whatif", "black-box-files", "cartoon-content", "clipping"];
+export const YOUTUBE_BUSINESSES = ["roadgem", "whatif", "black-box-files", "cartoon-content", "plotflight"];
 
 export interface ThumbBlock { business: string; channel: string; last403: string; count: number }
 

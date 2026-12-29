@@ -1,0 +1,633 @@
+{
+ "channel": {
+  "id": "UCxCvZrFRBi13gXM5iwEUnvg",
+  "name": "PlotFlight",
+  "handles": [
+   "@PlotFlight",
+   "@PlotFlightVideo",
+   "@PlotFlightFilms"
+  ],
+  "email": "hello@plotflight.com",
+  "description": "Real pieces of land and homes, seen from above, with the facts the listing photos don't show: how steep it is, where the flood zone runs, whether a road reaches it. Every fact comes from public records, and every video names its sources.\n\nPlotFlight makes these flyover films for estate agents and owners, from official maps and aerial photos, without a drone. The land on this channel is shown as an example and is not for sale. See your own land from above at plotflight.com.",
+  "links": [
+   {
+    "title": "See your own land from above",
+    "url": "https://plotflight.com/?utm_source=youtube&utm_medium=profile&utm_campaign=channel"
+   },
+   {
+    "title": "Who we are and how to check us",
+    "url": "https://plotflight.com/about/?utm_source=youtube&utm_medium=profile&utm_campaign=channel"
+   }
+  ]
+ },
+ "format": {
+  "name": "What the photos don't show",
+  "length": "25-40 s, 1080x1920",
+  "rule": "One real parcel, one public fact, one everyday comparison, one free way to check it yourself. First picture is the land, sharp, with the question on it; never a black or fading first frame. Sentences of at most 14 words. Ends with: Real land, an example, not for sale."
+ },
+ "plan": [
+  {
+   "week": 1,
+   "uploads": [
+    "brewster-wide",
+    "llano-wide",
+    "crescent-short",
+    "beemster-wide",
+    "watauga-wide"
+   ]
+  },
+  {
+   "week": 2,
+   "uploads": [
+    "blanco-short",
+    "bridger-wide",
+    "photos-brewster",
+    "hale-wide",
+    "gregg-wide"
+   ]
+  },
+  {
+   "week": 3,
+   "uploads": [
+    "zwalm-wide",
+    "photos-llano",
+    "crescent-wide",
+    "hale-short",
+    "blanco-wide"
+   ]
+  },
+  {
+   "week": 4,
+   "uploads": [
+    "photos-watauga",
+    "gillespie-wide",
+    "tieltwinge-wide",
+    "photos-beemster",
+    "photos-bridger"
+   ]
+  }
+ ],
+ "uploads": [
+  {
+   "order": 1,
+   "id": "brewster-wide",
+   "example": "brewster",
+   "form": "wide",
+   "title": "PlotFlight 1: Dry canyon country, Brewster County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/57de6d3e492901b8.mp4",
+   "seconds": 46,
+   "ytTitle": "162 Acres of Texas Canyon, and No Mapped Road Touches It",
+   "ytDescription": "Nearly 162 acres of dry canyon country, 15 miles by road from Terlingua, and we found no mapped road along its boundary. Before you buy land like this, ask for the legal access in writing.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=brewster\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Brewster CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; NAIP 2022 aerial photo (USDA).\n\n#land #texas #realestate",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, brewster county, terlingua, landlocked land, west texas",
+   "thumb": "thumbs/brewster.jpg",
+   "thumbWords": "NO MAPPED ROAD",
+   "note": "PlotFlight example film, Brewster County, Texas. Facts from the public records: Size: 161.9 acres (GIS outline; 160.00 acres deeded · Brewster CAD via TxGIO StratMap 2026 parcels). Gentle ground: ≈ 25.2 acres (Under 15% slope; median slope 37%, about 102 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: None found (No mapped road touches the boundary. Check legal access and easements · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: No FEMA map (No effective digital FEMA flood map covers this parcel. Not mapped is not the same as no risk · FEMA NFHL). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 2,
+   "id": "llano-wide",
+   "example": "llano",
+   "form": "wide",
+   "title": "PlotFlight 2: Lake waterfront, Llano County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/1d0ec21bcb0b77da.mp4",
+   "seconds": 46,
+   "ytTitle": "This Lake LBJ Peninsula Is 64% Flood Zone",
+   "ytDescription": "2.2 acres with water around it, and 64% of it lies in FEMA flood zone AE. The film shows where that zone runs, so you can see what is left.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=llano\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Llano CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL, panels 48053C0560F and 48299C0510C; StratMap 2022 aerial photo (TxGIO).\n\n#waterfront #texas #realestate",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, lake lbj, waterfront land, flood zone ae, fema flood map, llano county",
+   "thumb": "thumbs/llano.jpg",
+   "thumbWords": "64% FLOOD ZONE",
+   "note": "PlotFlight example film, Llano County, Texas. Facts from the public records: Size: 2.2 acres (GIS outline; deeded acreage not published · Llano CAD via TxGIO StratMap 2026 parcels). Gentle ground: ≈ 1.9 acres (Under 15% slope, median 4% · USGS 3DEP 1 m lidar). Road frontage: ≈ 15 ft (At the end of Thunderbird Lane, which stops at the lot · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: 64% in Zone AE (Special flood hazard area on about 64% of the parcel, the rest Zone X · FEMA NFHL, panels 48053C0560F and 48299C0510C). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 3,
+   "id": "crescent-short",
+   "example": "crescent",
+   "form": "short",
+   "title": "PlotFlight 3: Lakefront acreage, Putnam County (Short)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/8f9ab3d1d1af96b3.mp4",
+   "seconds": 64,
+   "ytTitle": "830 Feet of Florida Lakeshore, Seen From Above",
+   "ytDescription": "15.8 acres on Crescent Lake, with about 830 ft of shoreline and only 6% in FEMA zone AE.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Putnam County Property Appraiser via Florida Department of Revenue; Overture Maps (© OpenStreetMap contributors); Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL, panel 12107C0442C; NAIP aerial photo, January 2023 (USGS/USDA).\n\n#florida #lakefront #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, florida land, lakefront, crescent lake, putnam county",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Putnam County, Florida. Facts from the public records: Size: 15.8 acres (By the mapped outline; 14.60 acres on the tax roll · Putnam County Property Appraiser via Florida Department of Revenue). Shoreline: ≈ 830 ft (On Crescent Lake; the water line moves and a survey sets the boundary · Overture Maps (© OpenStreetMap contributors)). Road frontage: ≈ 970 ft (Along US Highway 17 and South Prospect Street · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: 6% in Zone AE (Special flood hazard area on about 6% of the parcel, the rest Zone X · FEMA NFHL, panel 12107C0442C). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 4,
+   "id": "beemster-wide",
+   "example": "beemster",
+   "form": "wide",
+   "title": "PlotFlight 4: Polder farmland, Purmerend (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7df0f1f7dd26069f.mp4",
+   "seconds": 61,
+   "ytTitle": "This Dutch Field Lies 4 Metres Below Sea Level",
+   "ytDescription": "4.25 hectares of level farmland in the Beemster polder, about 4 metres below sea level. A ditch runs along about 830 m of its boundary, and the whole lot is inside a UNESCO World Heritage site.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=beemster\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: BRK cadastral map, via PDOK; AHN, 0.5 m lidar; NWB road register, Rijkswaterstaat; Ruimtelijke plannen, Kadaster; PDOK aerial photo 2026.\n\n#netherlands #polder #farmland",
+   "ytTags": "polder, beemster, netherlands, below sea level, dutch farmland, unesco world heritage, farmland, geography, land, aerial view",
+   "thumb": "thumbs/beemster.jpg",
+   "thumbWords": "BELOW SEA LEVEL",
+   "note": "PlotFlight example film, Purmerend, Noord-Holland, Netherlands. Facts from the public records: Size: 4.25 ha (42,460 m² registered by the Kadaster · BRK cadastral map, via PDOK). Elevation: 4.0 m below sea level (Between −4.1 and −3.8 m NAP, the Dutch datum · AHN, 0.5 m lidar). Road frontage: ≈ 235 m (Along Hobrederweg · NWB road register, Rijkswaterstaat). Zoning: Agricultural (Bestemming Agrarisch on 99% of the lot · Ruimtelijke plannen, Kadaster). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 5,
+   "id": "watauga-wide",
+   "example": "watauga",
+   "form": "wide",
+   "title": "PlotFlight 5: Mountain woodland, Watauga County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/078c33b5b086696c.mp4",
+   "seconds": 66,
+   "ytTitle": "20 Acres of North Carolina Mountain: Only 0.2 Acres Are Gentle",
+   "ytDescription": "20.2 acres of mountainside, 14 miles by road from Boone, between 4,200 and 4,750 ft. Only about 0.2 acres has a slope under 15%, which is worth knowing before you plan a driveway.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=watauga\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Watauga County via NC OneMap parcels; USGS 3DEP 1 m lidar; State road centerlines via NC OneMap; FEMA NFHL, panel 3710290400J; NAIP aerial photo, October 2022 (USGS/USDA).\n\n#northcarolina #mountains #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, north carolina, watauga county, boone nc, mountain land, steep land",
+   "thumb": "thumbs/watauga.jpg",
+   "thumbWords": "0.2 GENTLE ACRES",
+   "note": "PlotFlight example film, Watauga County, North Carolina. Facts from the public records: Size: 20.2 acres (20.22 acres by the county's mapped outline and on record · Watauga County via NC OneMap parcels). Slope: 41% typical (Steep: only about 0.2 acres under 15% slope, 14.5 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: ≈ 630 ft (Along Meat Camp Road · State road centerlines via NC OneMap). Flood zone: Zone X (Outside the mapped 1%-a-year flood zone · FEMA NFHL, panel 3710290400J). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 6,
+   "id": "blanco-short",
+   "example": "blanco",
+   "form": "short",
+   "title": "PlotFlight 6: Wooded hillside, Blanco County (Short)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/3f59ce19793a3e09.mp4",
+   "seconds": 46,
+   "ytTitle": "On Paper It Is 16.71 Acres. On the Map, 15.",
+   "ytDescription": "One wooded hillside in Blanco County, Texas, two sizes: 16.71 acres on the deed and 15.0 acres by the mapped outline. Only a survey settles which one is right.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Blanco CAD via TxGIO StratMap; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; StratMap 2022 aerial photo (TxGIO).\n\n#texas #hillcountry #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, blanco county, texas hill country, land survey, acreage",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Blanco County, Texas. Facts from the public records: Size: 15.0 acres (GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap). Gentle ground: ≈ 2.4 acres (Under 15% slope, along the road · USGS 3DEP 1 m lidar). Road frontage: ≈ 730 ft (Along Brushy Ridge Trail · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: No FEMA map here (Not mapped is not the same as no risk · FEMA NFHL). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 7,
+   "id": "bridger-wide",
+   "example": "bridger",
+   "form": "wide",
+   "title": "PlotFlight 7: Mountain ranch land, Gallatin County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/fbca041b27690085.mp4",
+   "seconds": 66,
+   "ytTitle": "233 Acres in Montana, and FEMA Has Not Studied the Flood Risk",
+   "ytDescription": "233.4 acres of grazing and forest land under the Bridger Range, in FEMA zone D: flood risk is possible, but nobody has determined it. About 19.9 acres has a slope under 15%.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=bridger\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Montana Department of Revenue via Montana State Library; USGS 3DEP 1 m lidar; State road centerlines, Montana State Library; FEMA NFHL, panel 30031C0400D; NAIP aerial photo, September 2021 (USGS/USDA).\n\n#montana #ranchland #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, montana land, bridger range, gallatin county, ranch land, fema zone d",
+   "thumb": "thumbs/bridger.jpg",
+   "thumbWords": "ZONE D?",
+   "note": "PlotFlight example film, Gallatin County, Montana. Facts from the public records: Size: 233.4 acres (By the mapped outline; 231.14 acres on the tax roll · Montana Department of Revenue via Montana State Library). Slope: 38% typical (Steep: about 19.9 acres under 15% slope, 151.0 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: ≈ 2,470 ft (Along Flathead Pass Road · State road centerlines, Montana State Library). Flood zone: Zone D (FEMA has not studied the flood risk here: possible, not determined · FEMA NFHL, panel 30031C0400D). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 8,
+   "id": "photos-brewster",
+   "example": "brewster",
+   "form": "short",
+   "title": "PlotFlight 8: What the photos don't show, Brewster County (Short)",
+   "business": "plotflight",
+   "videoUrl": null,
+   "ytTitle": "162 Acres of Canyon. How Do You Get In?",
+   "ytDescription": "Nearly 162 acres in West Texas, and no mapped road touches the boundary. That does not prove there is no way in; it means you ask.\n\nCheck it yourself: ask the seller, a title company or the county clerk for the recorded access.\n\nThis is an example, not for sale. Not a survey or legal advice.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nSources: Brewster CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; NAIP 2022 aerial photo (USDA).\n\n#land #texas #realestate",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, easement, landlocked land, brewster county, west texas",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Brewster County, Texas. Facts from the public records: Size: 161.9 acres (GIS outline; 160.00 acres deeded · Brewster CAD via TxGIO StratMap 2026 parcels). Gentle ground: ≈ 25.2 acres (Under 15% slope; median slope 37%, about 102 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: None found (No mapped road touches the boundary. Check legal access and easements · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: No FEMA map (No effective digital FEMA flood map covers this parcel. Not mapped is not the same as no risk · FEMA NFHL). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "to render",
+   "script": [
+    {
+     "say": "162 acres of canyon. How do you get in?",
+     "show": "The canyon fills the screen, the outline is already there; the question stands big on top."
+    },
+    {
+     "say": "This is Brewster County, Texas.",
+     "show": "Slow turn over the ridges."
+    },
+    {
+     "say": "We laid every mapped road over this land.",
+     "show": "All mapped roads draw in, one by one, white."
+    },
+    {
+     "say": "Not one touches the boundary.",
+     "show": "The outline pulses gold; the gap to the nearest road stays empty."
+    },
+    {
+     "say": "Is there no way in? Not necessarily.",
+     "show": "A dotted line with a question mark crosses the gap."
+    },
+    {
+     "say": "You may cross a neighbour's land, if you have the right.",
+     "show": "The dotted line runs over the neighbour's land."
+    },
+    {
+     "say": "That right is called an easement. Think of a hallway through someone else's house.",
+     "show": "The word EASEMENT; the dotted line becomes a corridor."
+    },
+    {
+     "say": "So ask for it in writing, before you buy.",
+     "show": "A simple page icon with a tick box."
+    },
+    {
+     "say": "The photos show a view. They don't show the way in.",
+     "show": "Back out: the whole canyon, no road."
+    },
+    {
+     "say": "Real land, an example, not for sale.",
+     "show": "PlotFlight mark, plotflight.com."
+    }
+   ],
+   "words": 86,
+   "seconds": 36
+  },
+  {
+   "order": 9,
+   "id": "hale-wide",
+   "example": "hale",
+   "form": "wide",
+   "title": "PlotFlight 9: Flat farmland, Hale County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/72cbd396f3b16fdc.mp4",
+   "seconds": 46,
+   "ytTitle": "77 Acres of Texas Without a Hill",
+   "ytDescription": "76.8 acres of level farmland on the High Plains, 7 miles by road from Plainview, with about 1,290 ft along a county road. Flat does not mean dry: 6% of it is in FEMA flood zone A.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=hale\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Hale CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL, panel 48189C0210D; NAIP 2022 aerial photo (USDA).\n\n#farmland #texas #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, hale county, plainview, texas farmland, high plains",
+   "thumb": "thumbs/hale.jpg",
+   "thumbWords": "NOT ONE HILL",
+   "note": "PlotFlight example film, Hale County, Texas. Facts from the public records: Size: 76.8 acres (GIS outline; 80.00 acres deeded · Hale CAD via TxGIO StratMap 2026 parcels). Terrain: Level (All of it under 15% slope, median under 1% · USGS 3DEP 1 m lidar). Road frontage: ≈ 1,290 ft (Along County Road 60 · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: 6% in Zone A (Special flood hazard area on about 6% of the parcel, the rest Zone X · FEMA NFHL, panel 48189C0210D). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 10,
+   "id": "gregg-wide",
+   "example": "gregg",
+   "form": "wide",
+   "title": "PlotFlight 10: New-build home, Gregg County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/e0b7a15b2690773f.mp4",
+   "seconds": 46,
+   "ytTitle": "A Texas Home From Above, Without a Drone",
+   "ytDescription": "A home built in 2022 on a 0.24-acre lot in Longview, Gregg County. Every picture comes from an official aerial photo and elevation data; no drone went up.\n\nSee your own home from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=gregg\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Gregg CAD via TxGIO StratMap 2026 parcels; Gregg CAD; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; StratMap 2024 aerial photo (TxGIO).\n\n#realestate #texas #realtor",
+   "ytTags": "real estate, real estate video, home video, listing video, longview texas, gregg county, drone alternative, realtor, aerial view",
+   "thumb": "thumbs/gregg.jpg",
+   "thumbWords": "NO DRONE USED",
+   "note": "PlotFlight example film, Gregg County, Texas. Facts from the public records: Lot size: 0.24 acres (10,260 sq ft by GIS outline; deeded acreage not published · Gregg CAD via TxGIO StratMap 2026 parcels). Home built: 2022 (Year built on the tax roll · Gregg CAD). Street frontage: ≈ 55 ft (On its own street; we leave the street name off this page · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: Zone X (Outside the mapped 1%-a-year flood zone · FEMA NFHL). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 11,
+   "id": "zwalm-wide",
+   "example": "zwalm",
+   "form": "wide",
+   "title": "PlotFlight 11: Farmland by a brook, Zwalm (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/b1e0ad16181150d0.mp4",
+   "seconds": 64,
+   "ytTitle": "A Belgian Meadow 7 Metres From the Brook: 61% Can Flood",
+   "ytDescription": "2.73 hectares beside the Zwalmbeek in East Flanders. By the open flood maps 61% of it is flood-prone; this is not the official P-score or G-score, which a seller must state.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=zwalm\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: GRB, Digitaal Vlaanderen; GRB road map, Digitaal Vlaanderen; VMM; Departement Omgeving; Flanders aerial photo, winter 2026 (Digitaal Vlaanderen).\n\n#belgium #flanders #land",
+   "ytTags": "belgium, flanders, zwalm, farmland, flood maps, land, meadow, aerial view, buying land",
+   "thumb": "thumbs/zwalm.jpg",
+   "thumbWords": "61% FLOOD-PRONE",
+   "note": "PlotFlight example film, Zwalm, East Flanders, Belgium. Facts from the public records: Size: 2.73 ha (27,342 m² by the cadastral plan outline · GRB, Digitaal Vlaanderen). Road frontage: ≈ 315 m (Along Gavelink and Zijpgrachtstraat · GRB road map, Digitaal Vlaanderen). Flood maps: 61% flood-prone (By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM). Zoning: 76% farmland, 23% nature (Gewestplan: agricultural area of landscape value and nature area · Departement Omgeving). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 12,
+   "id": "photos-llano",
+   "example": "llano",
+   "form": "short",
+   "title": "PlotFlight 12: What the photos don't show, Llano County (Short)",
+   "business": "plotflight",
+   "videoUrl": null,
+   "ytTitle": "Almost Two Thirds of This Lake Lot Is Flood Zone",
+   "ytDescription": "2.2 acres on Lake LBJ with 64% in FEMA zone AE. Over 30 years, a yearly 1% chance adds up to about 26%, FEMA says.\n\nCheck it yourself, free: type an address at msc.fema.gov, FEMA's own flood map site.\n\nThis is an example, not for sale. Not a survey or legal advice.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nSources: Llano CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL, panels 48053C0560F and 48299C0510C; StratMap 2022 aerial photo (TxGIO).\n\n#floodzone #texas #realestate",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, flood zone ae, fema flood map, lake lbj, waterfront land",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Llano County, Texas. Facts from the public records: Size: 2.2 acres (GIS outline; deeded acreage not published · Llano CAD via TxGIO StratMap 2026 parcels). Gentle ground: ≈ 1.9 acres (Under 15% slope, median 4% · USGS 3DEP 1 m lidar). Road frontage: ≈ 15 ft (At the end of Thunderbird Lane, which stops at the lot · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: 64% in Zone AE (Special flood hazard area on about 64% of the parcel, the rest Zone X · FEMA NFHL, panels 48053C0560F and 48299C0510C). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "to render",
+   "script": [
+    {
+     "say": "Almost two thirds of this lake lot is flood zone.",
+     "show": "The peninsula from above; blue washes over 64% of it."
+    },
+    {
+     "say": "It is a peninsula on Lake LBJ, in Texas.",
+     "show": "Slow turn, the lake around it."
+    },
+    {
+     "say": "2.2 acres. Water on both long sides.",
+     "show": "The outline draws itself."
+    },
+    {
+     "say": "The blue part is FEMA zone AE.",
+     "show": "The words ZONE AE on the blue part."
+    },
+    {
+     "say": "There, a big flood has at least a 1 percent chance every year.",
+     "show": "A counter: 1 in 100."
+    },
+    {
+     "say": "That sounds small. But you roll that dice every year.",
+     "show": "A dice rolls once per year, a row of 30 appears."
+    },
+    {
+     "say": "Over 30 years, it adds up to about 1 in 4.",
+     "show": "The row fills: about 26%."
+    },
+    {
+     "say": "So look at the map before you look at the view.",
+     "show": "The blue part next to the dry part."
+    },
+    {
+     "say": "Real land, an example, not for sale.",
+     "show": "PlotFlight mark, plotflight.com."
+    }
+   ],
+   "words": 85,
+   "seconds": 36
+  },
+  {
+   "order": 13,
+   "id": "crescent-wide",
+   "example": "crescent",
+   "form": "wide",
+   "title": "PlotFlight 13: Lakefront acreage, Putnam County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/85731966759b7af2.mp4",
+   "seconds": 64,
+   "ytTitle": "15.8 Acres Between a Highway and a Florida Lake",
+   "ytDescription": "One side is a highway, the other is Crescent Lake: about 970 ft of road frontage and about 830 ft of shoreline. The water line moves, so a survey sets the boundary.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=crescent\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Putnam County Property Appraiser via Florida Department of Revenue; Overture Maps (© OpenStreetMap contributors); Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL, panel 12107C0442C; NAIP aerial photo, January 2023 (USGS/USDA).\n\n#florida #lakefront #realestate",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, florida land, lakefront, crescent lake, putnam county",
+   "thumb": "thumbs/crescent.jpg",
+   "thumbWords": "830 FT SHORELINE",
+   "note": "PlotFlight example film, Putnam County, Florida. Facts from the public records: Size: 15.8 acres (By the mapped outline; 14.60 acres on the tax roll · Putnam County Property Appraiser via Florida Department of Revenue). Shoreline: ≈ 830 ft (On Crescent Lake; the water line moves and a survey sets the boundary · Overture Maps (© OpenStreetMap contributors)). Road frontage: ≈ 970 ft (Along US Highway 17 and South Prospect Street · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: 6% in Zone AE (Special flood hazard area on about 6% of the parcel, the rest Zone X · FEMA NFHL, panel 12107C0442C). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 14,
+   "id": "hale-short",
+   "example": "hale",
+   "form": "short",
+   "title": "PlotFlight 14: Flat farmland, Hale County (Short)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/ab2a01a756bcb303.mp4",
+   "seconds": 46,
+   "ytTitle": "77 Acres Near Plainview, Texas, and All of It Is Level",
+   "ytDescription": "76.8 acres near Plainview, Texas, all of it level, with about 1,290 ft along a county road.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Hale CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL, panel 48189C0210D; NAIP 2022 aerial photo (USDA).\n\n#farmland #texas #highplains",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, hale county, plainview, texas farmland, high plains",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Hale County, Texas. Facts from the public records: Size: 76.8 acres (GIS outline; 80.00 acres deeded · Hale CAD via TxGIO StratMap 2026 parcels). Terrain: Level (All of it under 15% slope, median under 1% · USGS 3DEP 1 m lidar). Road frontage: ≈ 1,290 ft (Along County Road 60 · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: 6% in Zone A (Special flood hazard area on about 6% of the parcel, the rest Zone X · FEMA NFHL, panel 48189C0210D). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 15,
+   "id": "blanco-wide",
+   "example": "blanco",
+   "form": "wide",
+   "title": "PlotFlight 15: Wooded hillside, Blanco County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/78f043800f0ad3ee.mp4",
+   "seconds": 46,
+   "ytTitle": "15 Acres of Texas Hill Country: Where Is the Gentle Ground?",
+   "ytDescription": "15.0 acres of wooded hillside with about 730 ft along the road, and only about 2.4 acres with a slope under 15%. The film shows where they are.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=blanco\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Blanco CAD via TxGIO StratMap; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; StratMap 2022 aerial photo (TxGIO).\n\n#texas #hillcountry #realestate",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, blanco county, texas hill country, build on a slope",
+   "thumb": "thumbs/blanco.jpg",
+   "thumbWords": "2.4 GENTLE ACRES",
+   "note": "PlotFlight example film, Blanco County, Texas. Facts from the public records: Size: 15.0 acres (GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap). Gentle ground: ≈ 2.4 acres (Under 15% slope, along the road · USGS 3DEP 1 m lidar). Road frontage: ≈ 730 ft (Along Brushy Ridge Trail · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: No FEMA map here (Not mapped is not the same as no risk · FEMA NFHL). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 16,
+   "id": "photos-watauga",
+   "example": "watauga",
+   "form": "short",
+   "title": "PlotFlight 16: What the photos don't show, Watauga County (Short)",
+   "business": "plotflight",
+   "videoUrl": null,
+   "ytTitle": "20 Acres of Mountain. Guess How Much Is Gentle.",
+   "ytDescription": "20.2 acres near Boone, North Carolina, and only about 0.2 acres has a slope under 15%.\n\nCheck it yourself, free: the USGS National Map shows elevation for the whole United States.\n\nThis is an example, not for sale. Not a survey or legal advice.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nSources: Watauga County via NC OneMap parcels; USGS 3DEP 1 m lidar; State road centerlines via NC OneMap; FEMA NFHL, panel 3710290400J; NAIP aerial photo, October 2022 (USGS/USDA).\n\n#northcarolina #mountains #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, steep land, north carolina, boone nc, slope, mountain land",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Watauga County, North Carolina. Facts from the public records: Size: 20.2 acres (20.22 acres by the county's mapped outline and on record · Watauga County via NC OneMap parcels). Slope: 41% typical (Steep: only about 0.2 acres under 15% slope, 14.5 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: ≈ 630 ft (Along Meat Camp Road · State road centerlines via NC OneMap). Flood zone: Zone X (Outside the mapped 1%-a-year flood zone · FEMA NFHL, panel 3710290400J). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "to render",
+   "script": [
+    {
+     "say": "20 acres of mountain. Guess how much is gentle.",
+     "show": "The autumn woods, the outline, a big question mark."
+    },
+    {
+     "say": "Half? A quarter?",
+     "show": "50% and 25% appear and are crossed out."
+    },
+    {
+     "say": "About 0.2 acres. That is one percent.",
+     "show": "The gentle bits light up: tiny specks."
+    },
+    {
+     "say": "This is Watauga County, North Carolina.",
+     "show": "Slow turn over the slope."
+    },
+    {
+     "say": "The typical slope here is 41 percent.",
+     "show": "A slope triangle appears on the land."
+    },
+    {
+     "say": "Walk 100 feet, and you climb 41.",
+     "show": "The triangle: 100 ft along, 41 ft up."
+    },
+    {
+     "say": "A driveway up that costs more than one on flat ground.",
+     "show": "A line zigzags up the slope."
+    },
+    {
+     "say": "Photos make a hill look flat. The height map does not.",
+     "show": "The aerial photo flattens, then rises again."
+    },
+    {
+     "say": "Real land, an example, not for sale.",
+     "show": "PlotFlight mark, plotflight.com."
+    }
+   ],
+   "words": 68,
+   "seconds": 29
+  },
+  {
+   "order": 17,
+   "id": "gillespie-wide",
+   "example": "gillespie",
+   "form": "wide",
+   "title": "PlotFlight 17: Steep hill land, Gillespie County (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7b9bb2e2363bda8d.mp4",
+   "seconds": 46,
+   "ytTitle": "19 Acres Near Fredericksburg, Texas: Less Than Half Is Gentle",
+   "ytDescription": "19.2 acres of hillside, about 15 miles by road from Fredericksburg. About 8.5 acres has a slope under 15%, and no mapped road touches the boundary.\n\nSee your own land from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=gillespie\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: Gillespie CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; NAIP 2022 aerial photo (USDA).\n\n#texas #hillcountry #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, gillespie county, fredericksburg texas, texas hill country",
+   "thumb": "thumbs/gillespie.jpg",
+   "thumbWords": "LESS THAN HALF",
+   "note": "PlotFlight example film, Gillespie County, Texas. Facts from the public records: Size: 19.2 acres (GIS outline; 18.80 acres deeded · Gillespie CAD via TxGIO StratMap 2026 parcels). Gentle ground: ≈ 8.5 acres (Under 15% slope; median slope 17%, 6.5 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: None found (No mapped road touches the boundary. Check legal access and easements · Overture Maps roads (© OpenStreetMap contributors)). Flood zone: No FEMA map (No FEMA flood zone covers this parcel. Not mapped is not the same as no risk · FEMA NFHL). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 18,
+   "id": "tieltwinge-wide",
+   "example": "tieltwinge",
+   "form": "wide",
+   "title": "PlotFlight 18: Village home, Tielt-Winge (16:9)",
+   "business": "plotflight",
+   "videoUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/fcffafcb8d1f2da1.mp4",
+   "seconds": 57,
+   "ytTitle": "A Home in Flanders From Above, With the Houses Standing Up",
+   "ytDescription": "A detached house on a level lot of 1,186 m² in Tielt-Winge. The house heights come from the public laser survey of 2013–2015; newer buildings stay flat.\n\nSee your own home from above (one preview picture is free): https://plotflight.com/?utm_source=youtube&utm_medium=video&utm_campaign=channel&utm_content=tieltwinge\n\nThis is an example, not for sale. Made from official maps and aerial photos, without a drone; not a survey or legal advice.\n\nSources: GRB cadastral plan, Digitaal Vlaanderen; GRB road map, Digitaal Vlaanderen; Departement Omgeving; VMM; Flanders aerial photo, winter 2026 (Digitaal Vlaanderen).\n\n#belgium #flanders #realestate",
+   "ytTags": "belgium, flanders, tielt-winge, real estate, home video, lidar, aerial view, listing video",
+   "thumb": "thumbs/tieltwinge.jpg",
+   "thumbWords": "BUILT FROM LASER",
+   "note": "PlotFlight example film, Tielt-Winge, Flemish Brabant, Belgium. Facts from the public records: Lot size: 1,186 m² (The house stands on about 143 m² of it · GRB cadastral plan, Digitaal Vlaanderen). Street frontage: ≈ 25 m (On its own street; we leave the street name off this page · GRB road map, Digitaal Vlaanderen). Zoning: Rural residential (Gewestplan: woongebied met landelijk karakter · Departement Omgeving). Flood maps: Not on them (By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM). The house heights come from the public laser survey of 2013–2015, and newer buildings stay flat. Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "ready"
+  },
+  {
+   "order": 19,
+   "id": "photos-beemster",
+   "example": "beemster",
+   "form": "short",
+   "title": "PlotFlight 19: What the photos don't show, Purmerend (Short)",
+   "business": "plotflight",
+   "videoUrl": null,
+   "ytTitle": "This Field Used to Be the Bottom of a Lake",
+   "ytDescription": "Dutch farmland about 4 metres below sea level, on land that was a lake until 1612.\n\nCheck it yourself, free: the Dutch height map is at ahn.nl. The year 1612: whc.unesco.org/en/list/899.\n\nThis is an example, not for sale. Not a survey or legal advice.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nSources: BRK cadastral map, via PDOK; AHN, 0.5 m lidar; NWB road register, Rijkswaterstaat; Ruimtelijke plannen, Kadaster; PDOK aerial photo 2026.\n\n#netherlands #polder #geography",
+   "ytTags": "polder, beemster, netherlands, below sea level, dutch windmills, unesco world heritage, geography, land",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Purmerend, Noord-Holland, Netherlands. Facts from the public records: Size: 4.25 ha (42,460 m² registered by the Kadaster · BRK cadastral map, via PDOK). Elevation: 4.0 m below sea level (Between −4.1 and −3.8 m NAP, the Dutch datum · AHN, 0.5 m lidar). Road frontage: ≈ 235 m (Along Hobrederweg · NWB road register, Rijkswaterstaat). Zoning: Agricultural (Bestemming Agrarisch on 99% of the lot · Ruimtelijke plannen, Kadaster). Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "to render",
+   "script": [
+    {
+     "say": "This field used to be the bottom of a lake.",
+     "show": "The green field; water rises over it and stays."
+    },
+    {
+     "say": "Right now it lies 4 metres below the sea.",
+     "show": "A height line: sea level far above the grass."
+    },
+    {
+     "say": "It is in the Beemster, in the Netherlands.",
+     "show": "Pull back: straight fields to the horizon."
+    },
+    {
+     "say": "In 1612, windmills had pumped the lake dry.",
+     "show": "The water sinks away; the field appears; 1612."
+    },
+    {
+     "say": "So why does it stay dry today?",
+     "show": "One drop falls on the field."
+    },
+    {
+     "say": "Rain runs into the ditches, and pumps lift it out.",
+     "show": "Arrows: field, ditch, pump, up."
+    },
+    {
+     "say": "Like a boat that is always being bailed out.",
+     "show": "A simple boat with a bucket, once."
+    },
+    {
+     "say": "This lot has about 830 metres of ditch along it.",
+     "show": "The ditch lights up blue along the boundary."
+    },
+    {
+     "say": "Real land, an example, not for sale.",
+     "show": "PlotFlight mark, plotflight.com."
+    }
+   ],
+   "words": 78,
+   "seconds": 33
+  },
+  {
+   "order": 20,
+   "id": "photos-bridger",
+   "example": "bridger",
+   "form": "short",
+   "title": "PlotFlight 20: What the photos don't show, Gallatin County (Short)",
+   "business": "plotflight",
+   "videoUrl": null,
+   "ytTitle": "This Flood Map Says: We Don't Know",
+   "ytDescription": "233.4 acres in Montana in FEMA zone D: flood hazards are possible, but not determined.\n\nCheck it yourself, free: look for the zone letter at msc.fema.gov.\n\nThis is an example, not for sale. Not a survey or legal advice.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nSources: Montana Department of Revenue via Montana State Library; USGS 3DEP 1 m lidar; State road centerlines, Montana State Library; FEMA NFHL, panel 30031C0400D; NAIP aerial photo, September 2021 (USGS/USDA).\n\n#floodzone #montana #land",
+   "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, fema zone d, flood map, montana land, gallatin county",
+   "thumb": null,
+   "thumbWords": null,
+   "note": "PlotFlight example film, Gallatin County, Montana. Facts from the public records: Size: 233.4 acres (By the mapped outline; 231.14 acres on the tax roll · Montana Department of Revenue via Montana State Library). Slope: 38% typical (Steep: about 19.9 acres under 15% slope, 151.0 acres steeper than 30% · USGS 3DEP 1 m lidar). Road frontage: ≈ 2,470 ft (Along Flathead Pass Road · State road centerlines, Montana State Library). Flood zone: Zone D (FEMA has not studied the flood risk here: possible, not determined · FEMA NFHL, panel 30031C0400D). Three mapped streams run part of the year. Made from maps, elevation data and aerial photos, no drone. An example, not for sale.",
+   "status": "to render",
+   "script": [
+    {
+     "say": "This flood map says: we don't know.",
+     "show": "The Montana foothills; a grey layer with a question mark."
+    },
+    {
+     "say": "These are 233 acres in Gallatin County, Montana.",
+     "show": "The outline draws itself."
+    },
+    {
+     "say": "Most flood maps say yes or no.",
+     "show": "Blue = in the zone; clear = outside it."
+    },
+    {
+     "say": "This one is zone D.",
+     "show": "A big D on the grey layer."
+    },
+    {
+     "say": "It means nobody has studied the risk here.",
+     "show": "The words POSSIBLE, NOT DETERMINED."
+    },
+    {
+     "say": "Like a weather report that says: we didn't look outside.",
+     "show": "A closed window, once."
+    },
+    {
+     "say": "Three mapped streams cross this land, part of the year.",
+     "show": "Three blue lines light up."
+    },
+    {
+     "say": "So no answer is not the same as safe.",
+     "show": "NO ANSWER, not equal to, SAFE."
+    },
+    {
+     "say": "Real land, an example, not for sale.",
+     "show": "PlotFlight mark, plotflight.com."
+    }
+   ],
+   "words": 71,
+   "seconds": 30
+  }
+ ],
+ "later": {
+  "dutch": [
+   {
+    "example": "zwalm",
+    "wide": "d3c18b75fab260e2",
+    "tall": "eb58f9a911e8a5b9",
+    "why": "Dutch-spoken text for Flanders and the Netherlands: keep for a Dutch playlist once Dutch pages bring visitors; an English channel should not mix languages in its first month."
+   },
+   {
+    "example": "tieltwinge",
+    "wide": "20661b7a2e3b3c01",
+    "tall": "26bf10bf6ab102a5",
+    "why": "Dutch-spoken text for Flanders and the Netherlands: keep for a Dutch playlist once Dutch pages bring visitors; an English channel should not mix languages in its first month."
+   },
+   {
+    "example": "beemster",
+    "wide": "23b42f47e1604f38",
+    "tall": "45d5f5a440c397a1",
+    "why": "Dutch-spoken text for Flanders and the Netherlands: keep for a Dutch playlist once Dutch pages bring visitors; an English channel should not mix languages in its first month."
+   }
+  ]
+ }
+}
