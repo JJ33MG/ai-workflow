@@ -1,4 +1,4 @@
-import{Ba as S,Ea as k,Fa as T,Na as W,Oa as R,Pa as A,T as D,b,v,w,wa as N,x as h,z as y}from"./part-ZL2RHPQN.js";function F(n,t){return T(new D({color:16777215}),{key:n,uniforms:A,vertPars:"attribute vec4 aSD; attribute float aAO; varying vec4 vSD; varying float vAO;",vertEnd:"vSD=aSD; vAO=aAO;",pars:`${R}
+import{Ba as S,Ea as k,Fa as T,Na as W,Oa as R,Pa as A,T as D,b,v,w,wa as N,x as h,z as y}from"./part-SY46JK3Z.js";function F(n,t){return T(new D({color:16777215}),{key:n,uniforms:A,vertPars:"attribute vec4 aSD; attribute float aAO; varying vec4 vSD; varying float vAO;",vertEnd:"vSD=aSD; vAO=aAO;",pars:`${R}
       uniform sampler2D uNoise; uniform vec2 uTorch; uniform float uDetail; uniform vec3 uZen,uHor; varying vec4 vSD; varying float vAO; vec3 gWN,gLamp,gOwn; float gRock,gWet;
       float groove(float d,float c,out float sl){ float a=(d-c-.76)/.19, b=(d-c+.76)/.19; float ga=exp(-a*a), gb=exp(-b*b); sl=(ga*a+gb*b)*2./.19; return max(ga,gb); }`,frag:{color_fragment:`
         vec2 wp=vWPos.xz; float dist=length(vWDir); float s=vSD.x, d=vSD.y, ad=abs(d); vec2 ax=vSD.zw;
