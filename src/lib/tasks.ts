@@ -43,6 +43,8 @@ export const SCHEDULED_TICKS = new Set([
   // Fresh on every refresh (23 Dec): read-only number refreshes; the next round (10/30 minutes or a view) does the same.
   "routify:sync_stats",
   "routify:ads_read",
+  // Reads followers and views only; the next round (2 hours, or a look at the page) does the same (30 Dec).
+  "marketing:social_stats",
 ]);
 const tickPairs = () => [...SCHEDULED_TICKS].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
 

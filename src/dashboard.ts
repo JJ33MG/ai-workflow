@@ -226,7 +226,7 @@ export async function buildDashboard(now = new Date()) {
   // ---- Task runs per day, last 14 days ----
   const from = startOfDay(new Date(now.getTime() - 13 * DAY), config.timezone);
   const runs = await db.task.findMany({
-    where: { updatedAt: { gte: from }, status: { in: ["done", "failed", "escalated", "dismissed"] } },
+    where: { updatedAt: { gte: from }, status: { in: ["done", "failed", "escalated"] } }, // a dismissed task was put away on purpose, it did not fail
     select: { status: true, updatedAt: true, finishedAt: true },
   });
   const days = new Map<string, { date: string; done: number; failed: number }>();
