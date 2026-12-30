@@ -546,6 +546,8 @@ def nearest_things(lon, lat, poly_utm, epsg):
         pl = pl[(pl.confidence > 0.6) & (pl.operating_status.fillna('open') == 'open')].to_crs(epsg)
         pl['name'] = pl.names.apply(name_of)
         pl['mi'] = pl.distance(poly_utm) / 1609.34
+        if res.get('town'):                 # is the town's point its center? shops and offices stand around a real one
+            res['town']['central'] = bool((pl.distance(Point(res['town']['xy'])) < 400).sum() >= 20)
         cat = pl.basic_category.fillna('')
         sc = pl[cat.isin(['elementary_school', 'middle_school', 'high_school', 'school'])].sort_values('mi')
         res['schools'] = [[r['name'], round(float(r.mi), 1)] for _, r in sc.head(3).iterrows()]
@@ -554,6 +556,8 @@ def nearest_things(lon, lat, poly_utm, epsg):
     except Exception as e:
         log('places failed', e)
         res['schools'] = []
+        if res.get('town'):
+            res['town'].setdefault('central', False)
     try:
         w = overture('base', 'water', (lon - 0.05, lat - 0.05, lon + 0.05, lat + 0.05), columns=['names', 'subtype', 'class', 'geometry', 'bbox']).to_crs(epsg)
         w['name'] = w.names.apply(name_of)

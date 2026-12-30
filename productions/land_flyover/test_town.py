@@ -52,7 +52,23 @@ def test_words_for_a_town_you_are_in():
     assert title(c)['labels'] == ['Crescent City, 0.6 miles by road']
     row = lambda f: {k: v for k, v, _ in mo.sheet_rows(f)}['Town & schools']
     assert row(b).startswith('Center of Crescent City ≈ 0.6 miles by road')
-    assert row(a).startswith('in Crescent City, ≈ 0.6 miles by road to its center') and row(c).startswith('Crescent City ≈ 0.6 miles by road')
+    assert row(a).startswith('In Crescent City, ≈ 0.6 miles by road to its center') and row(c).startswith('Crescent City ≈ 0.6 miles by road')
+
+
+def test_a_point_that_is_no_center_is_not_called_one():
+    """30 Dec: Sunrise Beach Village's point on the map lies in a street of homes with 3 mapped places within 400 m, over a
+    mile from its City Hall (Crescent City: 72, at City Hall). Then no "center": the way to a named place, or no way at all."""
+    import film_v2 as v2, make_order as mo
+    from test_film_v2 import LANDF
+    T = lambda **k: dict(LANDF, near=dict(LANDF['near'], town=dict(dict(name='Sunrise Beach Village', straight_mi=.5, drive_mi=1.4, xy=[0, 0]), **k)))
+    title = lambda f: v2.moments(f)[0]; row = lambda f: {k: v for k, v, _ in mo.sheet_rows(f)}['Town & schools']
+    a = T(inside=True, central=False)
+    assert title(a)['v'].endswith(' in Sunrise Beach Village') and not title(a).get('labels') and row(a).startswith('In Sunrise Beach Village') and 'by road' not in row(a)
+    b = T(inside=None, central=False)
+    assert 'enter of' not in title(b)['labels'][0] + row(b)
+    c = T(spot='Sunrise Beach Village City Hall', drive_mi=1.5)       # the lot in or near the town: not confirmed, so neither is said
+    assert title(c)['v'].endswith('acres of land') and title(c)['labels'] == ['Sunrise Beach Village City Hall, 1.5 miles by road']
+    assert row(c).startswith('Sunrise Beach Village City Hall ≈ 1.5 miles by road') and ' near ' not in v2.moments(c)[-1]['v'] + title(c)['v']
 
 
 if __name__ == '__main__':
