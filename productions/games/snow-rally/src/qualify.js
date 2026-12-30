@@ -3,6 +3,8 @@
 import { makeRivals, resetField, stepRivals, STEP } from "./physics.js";
 import { DS, speedProfile } from "./track.js";
 
+/** One lap alone, everybody pushes: a little less time than their race pace gives, where a player would otherwise be first too often. Measured with tools/close.mjs. */
+export const PUSH = { beginner: 0.935, amateur: 1, professional: 1 };
 export const GRID_ROW = 10; // metres between two marks in the trace of a drive
 
 /** Where the drive ends: a circuit after one lap, a stage after about 33 seconds of our reference driver (a new player needs about 45), on a straight free piece of road. */
@@ -20,9 +22,9 @@ export function qualyEnd(T, refTime) {
 }
 /** The four rivals, each alone on the road: [{ i, id, time, at }]; at[n] is the time at T.start + n * GRID_ROW. */
 export function qualyRuns(T, refTime, seed, level, drivers = [], end = qualyEnd(T, refTime)) {
-  const n = makeRivals(T, refTime, seed ^ 0x51a7, level, 4, drivers).length, out = [];
+  const all = [0, 1, 2, 3].map((i) => ({ ...drivers[i], pace: (drivers[i]?.pace ?? 1) * PUSH[level] })), n = all.length, out = [];
   for (let i = 0; i < n; i++) {
-    resetField(T, level); const a = makeRivals(T, refTime, seed ^ 0x51a7, level, 4, drivers)[i], at = [0], nobody = { s: 0, d: 40, x: 1e6, z: 1e6, y: 0, speed: 0, down: 1 }; a.s = T.start; a.d = a.want = a.lane = 0; let t = 0;
+    resetField(T, level); const a = makeRivals(T, refTime, seed ^ 0x51a7, level, 4, all)[i], at = [0], nobody = { s: 0, d: 40, x: 1e6, z: 1e6, y: 0, speed: 0, down: 1 }; a.s = T.start; a.d = a.want = a.lane = 0; let t = 0;
     while (a.s < end && t < 200) { const s0 = a.s; nobody.s = a.s; stepRivals([a], nobody, T, t); t += STEP; while (a.s >= T.start + at.length * GRID_ROW) at.push(t); if (a.s >= end) t -= STEP * Math.min(1, (a.s - end) / Math.max(1e-6, a.s - s0)); }
     out.push({ i, id: a.who ?? "r" + i, time: Math.round(t * 1000) / 1000, at });
   }

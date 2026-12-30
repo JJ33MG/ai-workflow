@@ -13,7 +13,7 @@ function drive(k, seed, nr, drivers, setGrid) {
 }
 for (let s = 1; s <= S; s++) {
   if (kind === "single") { const r = rng(s * 31337), list = [...ORDER].sort(() => r() - 0.5).slice(0, 8); let f = F?.newFollow() ?? null;
-    list.forEach((k, i) => { const { seed } = get(k), x = drive(k, courseOf(k).seed ?? seed, s * 100 + i, F ? F.pacedDrivers(f, lv) : [], null); rows.push({ ...x, n: i }); if (F) f = F.follow(f, lv, { place: x.place, margin: x.margin }); }); continue; }
+    list.forEach((k, i) => { const { seed } = get(k), x = drive(k, courseOf(k).seed ?? seed, s * 100 + i, F ? F.pacedDrivers(f, lv) : [], null); rows.push({ ...x, n: i, step: f?.[lv]?.step }); if (F) f = F.follow(f, lv, { times: x.cars.map((c) => c.time), at: x.place - 1 }); }); continue; }
   let c = C.newCareer(s * 7919 + 13, lv);
   while (c.phase !== "end") { const r = C.nextRace(c), n = c.results.length, x = drive(r.course, r.seed, s * 100 + n, r.drivers, (g) => { c = C.setGrid(c, g); return C.nextRace(c).grid; });
     c = C.finishRace(c, { course: r.course, medal: x.medal, cars: x.cars }).career; rows.push({ ...x, n, step: c.follow?.[lv]?.step }); c = C.proceed(c); }

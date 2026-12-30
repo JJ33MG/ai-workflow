@@ -5,6 +5,7 @@ import * as P from "../src/physics.js";
 import { LEVEL_KEYS, medalTimes, medalFor, rng } from "../src/logic.js";
 /** Key players: delay in steps, how much of that delay they make up by looking ahead (sees), mistakes as random wrong or missing presses per second, brakes or not. */
 export const PLAYERS = {
+  first: { delay: 23, sees: 0.5, dead: 0.44, brakes: false, slipRate: 0.17, skill: 0.72, far: 0.56, gain: 3.6, damp: 0.2 }, // the very first races of somebody who never drove
   beginner: { delay: 20, sees: 0.55, dead: 0.42, brakes: false, slipRate: 0.12, skill: 0.76, far: 0.58, gain: 3.4, damp: 0.25 },
   average: { delay: 15, sees: 0.72, dead: 0.34, brakes: true, slipRate: 0.05, skill: 0.85, far: 0.66, gain: 2.9, damp: 0.35 },
   expert: { delay: 10, sees: 0.9, dead: 0.26, brakes: true, slipRate: 0.015, skill: 0.95, far: 0.74, gain: 2.7, damp: 0.45 },

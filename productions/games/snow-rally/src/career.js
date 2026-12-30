@@ -1,5 +1,6 @@
 // Career rules: a championship year over the courses. Pure: no DOM, no clock, no Math.random; the same calls always give the same season.
 // Only what happened is stored (the order of every round); points and boards are always counted from it, so they can never disagree.
+import { follow, fieldPace, cleanFollow } from "./follow.js";
 import { rng, LEVELS, LEVEL_KEYS } from "./logic.js";
 import { DRIVERS, CREWS, TEAMS, who } from "./drivers.js";
 
@@ -39,14 +40,15 @@ export function makeCalendar(seed, season, level, last = null) {
 }
 
 /** phase: "race" (the next round is still to be driven), "result" (its result is on the screen), "end" (the season is over). */
-export function newCareer(seed, level = "beginner") {
+/** follow: how fast the field already is for this player (follow.js), from an earlier career or from single races. */
+export function newCareer(seed, level = "beginner", follow = {}) {
   const lv = LEVELS[level] ? level : "beginner";
-  return { seed: seed >>> 0, season: 1, level: lv, crew: [...CREWS[lv]], calendar: makeCalendar(seed >>> 0, 1, lv), results: [], phase: "race", history: [] };
+  return { seed: seed >>> 0, season: 1, level: lv, crew: [...CREWS[lv]], calendar: makeCalendar(seed >>> 0, 1, lv), results: [], phase: "race", history: [], follow: cleanFollow(follow) };
 }
 export const cast = (c) => ["player", ...c.crew];
 
 /** How much slower than in a single race: the favourite of the season and the other three. Measured with tools/title.mjs. */
-const FIELD = { beginner: [0.955, 0.995], amateur: [0.988, 1.005], professional: [[0.972, 1], [0.965, 0.995], [0.96, 0.99]] };
+const FIELD = { beginner: [0.98, 0.995], amateur: [0.988, 1.005], professional: [[0.972, 1], [0.965, 0.995], [0.96, 0.99]] };
 /** One rival is the title favourite of the season: in front nearly every round, so the title is a fight until the last rounds. */
 export const favourite = (c) => c.crew[mix(c.seed, c.season, 77) % c.crew.length];
 /** The four rivals of the next round, fastest first (makeRivals gives place i the pace of LEVELS[level].pace[i]). Who is in form
@@ -59,8 +61,9 @@ export function nextRace(c) {
   const titles = c.history.filter((h) => h.level === "professional" && h.place === 1).length, [lead, rest] = c.level === "professional" ? FIELD.professional[Math.min(2, titles)] : FIELD[c.level];
   // nobody stays last for ever: every season in a row outside the top three gives the rivals 2.5% less, three times at most
   let ease = 0; for (const h of [...c.history].reverse()) { if (h.level !== c.level || h.place <= PROMOTED || ease >= 3) break; ease++; }
-  const goal = goalOf(c, round, form);
-  return { course, grid: gridFor(c, c.grid), level: c.level, seed, round, rounds: c.calendar.length, goal: { ...goal, text: goalText(goal) }, drivers: form.map(({ id }) => ({ ...DRIVERS[id], pace: DRIVERS[id].pace * ((id === ace ? lead : rest) + ease * 0.025) })) };
+  // how the last races went: a step faster after a clear win, slower after a place among the last two (follow.js)
+  const own = fieldPace(c.follow, c.level), goal = goalOf(c, round, form);
+  return { course, grid: gridFor(c, c.grid), level: c.level, seed, round, rounds: c.calendar.length, goal: { ...goal, text: goalText(goal) }, drivers: form.map(({ id }) => ({ ...DRIVERS[id], pace: DRIVERS[id].pace * ((id === ace ? lead : rest) + ease * 0.025) * own })) };
 }
 
 /** One small goal per round, for the fun of it: no points. It changes kind every round and fits the level. */
@@ -107,7 +110,7 @@ export function finishRace(c, result) {
   for (const id of all) if (!cars.some((x) => x.who === id)) cars.push({ who: id });
   const res = { course: result.course, order: cars.map((x) => x.who), times: cars.map((x) => num(x.time)), crashes: cars.map((x) => Math.max(0, Math.min(99, Math.round(x.crashes) || 0))) };
   const at = res.order.indexOf("player"), { text, ...goal } = nextRace(c).goal; res.goal = { ...goal, done: reached(goal, res.order, Number.isFinite(cars[at].crashes) ? cars[at].crashes : 99, result.medal) };
-  const { grid: _, ...rest } = c; return { career: { ...rest, results: [...c.results, res], phase: "result" }, money: MONEY[at], counted: true, goal: { ...res.goal, text } };
+  const { grid: _, ...rest } = c; return { career: { ...rest, results: [...c.results, res], phase: "result", follow: follow(c.follow, c.level, { times: res.times, at }) }, money: MONEY[at], counted: true, goal: { ...res.goal, text } };
 }
 /** Past the result: to the next round, or to the end of the season. */
 export function proceed(c) {
@@ -145,6 +148,6 @@ export function cleanCareer(raw) {
   calendar.forEach((k, i) => { if (!k) calendar[i] = [...spare, ...ALL].find((x) => !calendar.includes(x)); });
   let phase = ["race", "result", "end"].includes(raw.phase) ? raw.phase : "race"; if (!results.length) phase = "race"; else if (results.length >= n && phase === "race") phase = "end"; else if (results.length < n && phase === "end") phase = "race";
   const history = (Array.isArray(raw.history) ? raw.history : []).filter((h) => h && LEVELS[h.level] && Number.isInteger(h.place)).slice(-40);
-  const out = { seed: raw.seed >>> 0, season: raw.season, level, crew, calendar, results, phase, history }, g = raw.grid, grid = phase === "race" && Array.isArray(g?.order) ? gridFor(out, { ...g, order: g.order.map((id) => swap.get(id) ?? id) }) : null;
+  const out = { seed: raw.seed >>> 0, season: raw.season, level, crew, calendar, results, phase, history, follow: cleanFollow(raw.follow) }, g = raw.grid, grid = phase === "race" && Array.isArray(g?.order) ? gridFor(out, { ...g, order: g.order.map((id) => swap.get(id) ?? id) }) : null;
   return grid ? { ...out, grid: { round: results.length, ...grid } } : out;
 }

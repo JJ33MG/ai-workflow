@@ -63,8 +63,8 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
   const title = (small, big) => div("cr-head", span("cr-small", small), el("h2", { textContent: big }));
   const leave = () => link("Main menu", () => { hide(); onExit(); });
 
-  function start() {
-    const crew = CREWS[level], old = app.career; view = "start";
+  function start(pick) {
+    if (LEVELS[pick]) level = pick; const crew = CREWS[level], old = app.career; view = "start";
     draw("start", {
       head: [title("Career", TOUR), el("p", { textContent: `${ROUNDS[level]} races, about 90 seconds each. Every place gives points. Finish the season in the top ${PROMOTED} to move up a level.${old ? ` This replaces season ${old.season}.` : ""}` }), seg("cr-seg", "Level", LEVEL_KEYS.map((k) => [k, LEVELS[k].name]), level, (k) => { level = k; start(); })],
       main: go("main", "Start season 1", "First up: " + courseName("aurora"), () => { app.start(level); race(); }), more: [old ? link("Back to season " + old.season, show) : leave()],
@@ -75,7 +75,7 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
     const c = app.career, r = app.nextRace(), ev = eventOf(r.course), me = standings(c).find((x) => x.id === "player");
     draw("season", {
       head: [title(`Season ${c.season}, ${LEVELS[c.level].name}`, TOUR), div("cr-next", span("cr-small", `Round ${r.round + 1} of ${r.rounds}, ${MONTHS[r.round]}`), el("b", { textContent: ev.name }), span("", `${courseName(r.course)}. ${moment(r.course)}.`), goalLine(r.goal)), c.results.length ? el("p", { textContent: `You are ${NTH[me.place - 1]} with ${plural(me.points, "point")}. ${plural(goalsDone(c), "goal")} reached.` }) : null],
-      main: go("main", `Race round ${r.round + 1}`, "Progress is saved after every race", race), more: [leave(), link("New career", start)],
+      main: go("main", `Race round ${r.round + 1}`, "Progress is saved after every race", race), more: [leave(), link("New career", () => start())],
       side: [seg("cr-tabs", "Season", [["calendar", "Calendar"], ["drivers", "Drivers"], ["teams", "Teams"]], tab, (k) => { tab = k; season(); }), tab === "drivers" ? drivers(c) : tab === "teams" ? teams(c) : calendar(c)],
     });
   }
@@ -83,10 +83,12 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
     const c = app.career, i = c.results.length - 1, res = c.results[i], ev = eventOf(res.course), mine = res.order.indexOf("player"), last = c.results.length >= c.calendar.length, r = last ? null : app.nextRace(), board = moved(standings, c), me = board.find((x) => x.id === "player");
     const say = c.results.length < 2 ? `You are ${NTH[me.place - 1]} in the championship.` : me.up > 0 ? `Up to ${NTH[me.place - 1]} in the championship.` : me.up < 0 ? `Down to ${NTH[me.place - 1]} in the championship.` : me.place === 1 ? "You still lead the championship." : `Still ${NTH[me.place - 1]} in the championship.`;
     const t0 = res.times[0], rows = res.order.map((id, k) => row(id, span("cr-p", String(k + 1)), plate(id), div("cr-who", el("b", { textContent: who(id).name })), span("cr-time", res.times[k] == null ? "" : k === 0 || t0 == null ? formatTime(res.times[k]) : `+${Math.max(0, res.times[k] - t0).toFixed(2)}`), span("cr-pts", `+${POINTS[k]}`)));
+    const up = last ? null : app.tooEasy(c.level, true); // two clear wins in a row: offered, never forced
     draw("result", {
       head: [title(`Round ${i + 1} of ${c.calendar.length}, ${ev.name}`, `${NTH[mine]} place`), div("cr-won", span("cr-big", `+${POINTS[mine]}`), el("p", { textContent: `${plural(POINTS[mine], "point")}. ${say}` })),
-        extra?.medal || extra?.isBest || extra?.unlocked?.length || extra?.next ? div("cr-extra", extra.medal && el("div", {}, medal(extra.medal), extra.medal[0].toUpperCase() + extra.medal.slice(1)), extra.isBest && el("div", {}, "New best time"), ...(extra.unlocked ?? []).map((n) => el("div", { className: "cr-new" }, `New car: ${n}`)), !extra.unlocked?.length && extra.next && el("div", { className: "cr-soon" }, extra.next)) : null, res.goal ? goalLine(res.goal, res.goal.done) : null],
-      main: last ? go("main", "See the champion", "The season is over", () => { app.proceed(); end(); }) : go("main", `Race round ${r.round + 1}`, `${eventOf(r.course).name}. Goal: ${r.goal.text}`, race), more: [link("Season", () => { app.proceed(); show(); }), leave()].slice(last ? 1 : 0),
+        extra?.medal || extra?.isBest || extra?.unlocked?.length || extra?.next ? div("cr-extra", extra.medal && el("div", {}, medal(extra.medal), extra.medal[0].toUpperCase() + extra.medal.slice(1)), extra.isBest && el("div", {}, "New best time"), ...(extra.unlocked ?? []).map((n) => el("div", { className: "cr-new" }, `New car: ${n}`)), !extra.unlocked?.length && extra.next && el("div", { className: "cr-soon" }, extra.next)) : null, res.goal ? goalLine(res.goal, res.goal.done) : null,
+        up ? div("cr-easy", el("p", { textContent: `Too easy? This season stays on ${LEVELS[c.level].name}. For ${LEVELS[up].name}, start a new one.` })) : null],
+      main: last ? go("main", "See the champion", "The season is over", () => { app.proceed(); end(); }) : go("main", `Race round ${r.round + 1}`, `${eventOf(r.course).name}. Goal: ${r.goal.text}`, race), more: [link("Season", () => { app.proceed(); show(); }), up ? link(`Try ${LEVELS[up].name}`, () => start(up)) : null, leave()].slice(last ? 1 : 0),
       side: [div("cr-two", div("", el("h3", { textContent: "This round" }), list("This round", ...rows)), div("", el("h3", { textContent: "Championship" }), list("Championship", ...board.map((d) => row(d.id, span("cr-p", String(d.place)), move(d.up), plate(d.id), div("cr-who", el("b", { textContent: who(d.id).name })), span("cr-pts", String(d.points)))))))],
     });
   }

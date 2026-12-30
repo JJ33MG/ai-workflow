@@ -141,10 +141,12 @@ const bestKey = (key = stage.key, lv = level) => `best.${key}.${lv}`, medalKey =
 /** Qualifying: { end, runs } while the player drives alone against the clock; grid: the start order it gave ({ order, times }). */
 let quali = null, grid = null;
 const rivalId = (i) => tour?.drivers[i]?.id ?? "r" + i, rivalLook = (id) => { const i = [0, 1, 2, 3].findIndex((k) => rivalId(k) === id), d = tour?.drivers[i]; return { name: d?.name ?? LIVERIES[i + 1].name[0] + LIVERIES[i + 1].name.slice(1).toLowerCase(), num: d?.num ?? LIVERIES[i + 1].num, paint: d?.livery.paint ?? LIVERIES[i + 1].paint, second: d?.livery.second }; };
-function newQuali() { const end = qualyEnd(T, stage.ref); return { end, runs: qualyRuns(T, stage.ref, tour ? tour.seed : stage.seed, level, tour ? tour.drivers : [], end), done: false }; }
+/** The rivals of a single race: as fast as the last races on this level made them (follow.js). */
+const field = () => app?.field(level) ?? [];
+function newQuali() { const end = qualyEnd(T, stage.ref); return { end, runs: qualyRuns(T, stage.ref, tour ? tour.seed : stage.seed, level, tour ? tour.drivers : field(), end), done: false }; }
 const wantsQuali = () => load("qualify", false) === true;
 function reset() {
-  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = quali ? [] : makeRivals(T, stage.ref, tour ? tour.seed : stage.seed, level, 4, tour ? tour.drivers : [], grid && placesOf(grid, [0, 1, 2, 3].map(rivalId))); if (quali) quali.done = false; world.qualyGate(quali?.end ?? 0, !!quali); mini?.set(T, quali ? quali.end : T.finish); body.classList.toggle("quali", !!quali); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
+  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = quali ? [] : makeRivals(T, stage.ref, tour ? tour.seed : stage.seed, level, 4, tour ? tour.drivers : field(), grid && placesOf(grid, [0, 1, 2, 3].map(rivalId))); if (quali) quali.done = false; world.qualyGate(quali?.end ?? 0, !!quali); mini?.set(T, quali ? quali.end : T.finish); body.classList.toggle("quali", !!quali); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
   rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; dressGhost(best?.car); place = lastPlace = quali || !grid ? 5 : placesOf(grid, []).player; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
   spray.clear(); tracks.reset(); cam.init = false; $("delta").className = ""; $("flash").className = "sh"; $("note").className = "sh";
 }
@@ -173,7 +175,7 @@ function tourResult(t) {
   for (const a of [...rivals].sort((x, y) => y.s - x.s)) order.push({ who: a.who, time: a.finished ?? est(a), est: a.finished == null, crashes: a.crashes, hits: a.hits, airBest: a.airBest });
   const before = order.filter((c) => !c.est).sort((x, y) => x.time - y.time), after = order.filter((c) => c.est).sort((x, y) => x.time - y.time);
   const cars = [...before, { who: "player", time: t, est: false, crashes: me.crashes, hits: me.hits, airBest: me.airBest }, ...after].map((c, i) => ({ ...c, place: i + 1 }));
-  return { course: stage.kind, level, seed: tour.seed, playerTime: t, playerPlace: before.length + 1, cars };
+  return { course: stage.kind, level, seed: tour?.seed ?? stage.seed, playerTime: t, playerPlace: before.length + 1, cars };
 }
 /** Where the car stands while the garage is open. */
 let bay = null;
@@ -204,11 +206,11 @@ function showGrid() {
 function single() { if (!tour) return; tour = null; level = ownLevel(); if (stage?.ref) stage.medals = medalTimes(stage.ref, level); }
 function finish() {
   const t = time - (me.s - T.finish) / Math.max(5, me.speed), medal = medalFor(t, stage.medals), run = { ...rec.pack(t), car: garage.car }, old = best, isBest = !old || t < old.time;
-  result = { t, medal, isBest, old: old?.time ?? null, place, lead: T.finish - Math.max(...rivals.map((a) => a.s)) }; save(bestKey(), betterGhost(old, run));
+  result = { t, medal, isBest, old: old?.time ?? null, place }; save(bestKey(), betterGhost(old, run));
   if (stage.kind === "daily") { const o = load("lastDaily", null); if (o && o !== stage.key) for (const l of LEVEL_KEYS) { platform.clear("rally." + bestKey(o, l)); platform.clear("rally." + medalKey(o, l)); } save("lastDaily", stage.key); }
   if (isBest) save(medalKey(stage.key), medal);
   // everything that counts is saved here, at the line, before any screen or ad
-  if (tour) app.finishRace({ ...tourResult(t), medal });
+  const cars = tourResult(t); if (tour) app.finishRace({ ...cars, medal }); else app.finishSingle(level, { times: cars.cars.map((c) => c.time), at: cars.playerPlace - 1 });
   const won = award(garage, medals()); result.unlocked = won.unlocked.map((k) => carOf(k).name); if (won.unlocked.length) app.setGarage((garage = won.garage));
   state = "done"; overAt = 1.5; audio.finish(medal); call(medal ? medal.toUpperCase() : "FINISH", medal); platform.gameplay(false); if (medal) platform.happytime();
 }
@@ -289,10 +291,10 @@ function showOver() {
   if (tour) { shownOver = true; body.classList.remove("race"); careerUI.show({ time: result.t, medal: result.medal, isBest: result.isBest, unlocked: result.unlocked, next: goalLine() }); return; }
   const r = result, m = stage.medals, nx = nextMedal(r.t, m), nth = ["1st", "2nd", "3rd", "4th", "5th"][r.place - 1]; shownOver = true;
   const a = r.old == null ? "First time on the board." : r.isBest ? `New best, ${(r.old - r.t).toFixed(2)} s faster.` : `${(r.t - r.old).toFixed(2)} s behind your best.`, b = nx ? `${nx.missing.toFixed(2)} s to ${nx.medal}.` : "Gold. Beat your own ghost.";
-  const up = LEVEL_KEYS[LEVEL_KEYS.indexOf(level) + 1], list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
-  // a clear win: the next level is the first button, so nobody has to look for a real fight
-  const clear = r.place === 1 && up && r.lead > 100, again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { play(((k) => { setLevel(up); return k; })(stage.kind)); });
-  const first = clear ? climb("main") : again("main"), second = clear ? again("") : r.place === 1 && up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
+  const up = app.tooEasy(level), list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
+  // two clear wins in a row: the next level is offered, never forced
+  const again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Too easy? Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { play(((k) => { setLevel(up); return k; })(stage.kind)); });
+  const first = again("main"), second = up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
   $("card").replaceChildren(h("h2", { textContent: `${stage.name}, ${TIERS[level].name}, ${nth} of 5` }), h("div", { id: "rt", className: "sh", textContent: formatTime(r.t) }), h("div", { id: "rl", textContent: `${result.unlocked.length ? `New car: ${result.unlocked.join(", ")}. ` : ""}${a} ${b}${!result.unlocked.length && goalLine() ? ` ${goalLine()}.` : ""}` }),
     h("div", { id: "medals" }, ...["gold", "silver", "bronze"].map((k) => h("div", { className: r.t <= m[k] ? "got" : "" }, medalIcon(k), formatTime(m[k])))),
     h("div", { className: "row" }, first, second, button("small", "Courses", "12 courses in 4 worlds", () => toTitle("single"))));
