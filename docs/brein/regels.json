@@ -135,7 +135,9 @@
   "e648fab538ca4b96": "Part of the €8 to Flanders and the Netherlands now (Jarne, 30 Dec: \"een deel van die €8 per dag mag naar Vlaan",
   "c3d1bf10dc0777a7": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit",
   "e42bc9eaddc5ebfc": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
-  "139e9dea3c112a80": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander"
+  "139e9dea3c112a80": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
+  "86aefd07c5965fb4": "A message for every customer, and no mail lost (Jarne, 29 Dec: \"vanaf het moment dat ik een abonnee heb op roa",
+  "e5057c68703de2a4": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander"
  },
  "vervallen": [
   {
@@ -221,6 +223,18 @@
    "regel": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
    "datum": "2026-12-30",
    "reden": "rally: voorpagina, kwalificatie, kaartje (Jarne 30 dec)"
+  },
+  {
+   "hash": "7f88d1a0e33011dc",
+   "regel": "A message for every customer, and no mail lost (Jarne, 29 Dec: \"vanaf het moment dat ik een abonnee heb op roa",
+   "datum": "2026-12-30",
+   "reden": "PlotFlight has its own Stripe key route (30 Dec)"
+  },
+  {
+   "hash": "139e9dea3c112a80",
+   "regel": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
+   "datum": "2026-12-30",
+   "reden": "PlotFlight has its own Stripe key route (30 Dec)"
   }
  ]
 }
