@@ -8,6 +8,8 @@ import { makeTrack } from "../productions/games/snow-rally/src/track.js";
 import * as P from "../productions/games/snow-rally/src/physics.js";
 // @ts-expect-error plain JavaScript module of the game, no types
 import { COURSES, race } from "../productions/games/snow-rally/tools/sim.mjs";
+// @ts-expect-error plain JavaScript module of the game, no types
+import { ram, races } from "../productions/games/snow-rally/tools/solid.mjs";
 
 describe("snow rally: daily stage", () => {
   it("is the same all day (UTC) and new the next day", () => {
@@ -129,4 +131,19 @@ describe("snow rally: levels and courses", () => {
     const g = L.LEVEL_KEYS.map((k: string) => L.medalTimes(80, k));
     for (const m of ["gold", "silver", "bronze"]) expect(g[0][m] > g[1][m] && g[1][m] > g[2][m]).toBe(true);
   });
+});
+
+describe("snow rally: nothing drives into something solid", () => {
+  const list = { ...(COURSES as Record<string, object>), daily: { seed: L.dailySeed(new Date("2027-01-04T12:00:00Z")), world: "desert" } };
+  for (const [name, course] of Object.entries(list)) {
+    it(`${name}: rocks, walls, logs, posts, rails, bales, gates and the canyon lip, hit from all sides at 20 to 160 km/h, tumbling included`, () => {
+      const { res, runs } = ram(makeTrack(course), P, { every: 3 }) as { res: Record<string, { worst: number; case: unknown }>; runs: number };
+      expect(runs).toBeGreaterThan(300);
+      for (const [kind, r] of Object.entries(res)) expect(r.worst, `${kind} ${JSON.stringify(r.case)}`).toBeLessThan(0.1);
+    }, 90_000);
+    it(`${name}: whole races with a clumsy player: all five cars stay out of everything and of each other`, () => {
+      const r = races(makeTrack(course), P, race, { seeds: [1, 2] });
+      expect(r.player, JSON.stringify(r.playerCase)).toBeLessThan(0.1); expect(r.rival, JSON.stringify(r.rivalCase)).toBeLessThan(0.1); expect(r.cars).toBeLessThan(0.1);
+    }, 60_000);
+  }
 });
