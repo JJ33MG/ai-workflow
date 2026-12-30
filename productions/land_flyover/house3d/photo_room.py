@@ -43,7 +43,8 @@ def solve(P, size):
     p = best.x; e = np.linalg.norm(proj(p, pts(p)) - U, axis=1); return p, e, {n: float(p[9 + k]) for k, n in enumerate(names)}
 
 def tint_table():
-    return dict(wall=(1.0, .985, .95), ceiling=(1.0, .99, .965), floor=(1.27, .96, .73), wood=(1.36, .93, .66), brick=(1.0, .985, .955), iron=(1.02, 1., .98), velvet=(1.1, 1.03, .64), glass=(.97, 1.03, .93), brass=(1.16, 1.0, .74), white=(1, 1, .98))
+    # the colours of the 3D model (house3d's materials), a little softer; top (pale scrubbed wood) and oak are never read as wall, however bright
+    return dict(wall=(1.05, .995, .86), ceiling=(1.05, .995, .87), floor=(1.5, .89, .56), wood=(1.68, .85, .46), top=(1.3, .945, .62), brick=(1.05, .995, .87), oak=(1.5, .89, .53), iron=(1.035, 1., .9), velvet=(1.14, 1.03, .42), glass=(.97, 1.03, .93), brass=(1.16, 1.0, .74), white=(1.04, .995, .89))
 
 def rays(P, w, h, s):
     u, v = np.meshgrid((np.arange(w) * s + P['x0']), (np.arange(h) * s + P['y0'])); d = np.stack([(u - P['cx']) / P['f'], (v - P['cy']) / P['f'], np.ones_like(u, float)], -1) @ np.array(P['R']); return d.reshape(-1, 3)
@@ -113,7 +114,11 @@ def main(hj, room, pdir, out):
         z = (regions == 'velvet')[..., None]; d = np.clip((.045 - l) / .03, 0, 1)[..., None]; c = np.where(z, c * (1 - d) + np.array(TT['wood']) * d, c)
         z = np.isin(regions, ('velvet', 'wood'))[..., None]; d = np.clip((l - .32) / .12, 0, 1)[..., None]; c = np.where(z, c * (1 - d) + np.array(TT['wall']) * d, c)   # bits of wall at the edge of a cut-out
         c = cv2.GaussianBlur(c, (0, 0), 1.5); y = c @ np.array([.2126, .7152, .0722], np.float32); return np.clip(l[..., None] * c / y[..., None], 0, 1)
-    for a in Q.get('areas', []): m = np.zeros((Hh, W), np.uint8); cv2.fillPoly(m, [px(a['poly'])], 1); rb = np.where(m > 0, a['mat'], rb)
+    for a in Q.get('areas', []): 
+        m = np.zeros((Hh, W), np.uint8)
+        for e4 in a.get('ellipses', []): t4 = np.linspace(0, 2 * np.pi, 40); cv2.fillPoly(m, [px(np.c_[e4[0] + e4[2] * np.cos(t4), e4[1] + e4[3] * np.sin(t4)])], 1)      # plates and cups
+        if 'poly' in a: cv2.fillPoly(m, [px(a['poly'])], 1)
+        rb = np.where(m > 0, a['mat'], rb)
     dark = np.zeros((Hh, W), np.uint8)
     for q in Q.get('dark_wood', []): cv2.fillPoly(dark, [px(q)], 1)
     enc = lambda a: (np.clip(a, 0, 1)**(1 / 2.2) * 255 + .5).astype(np.uint8)[..., ::-1]
