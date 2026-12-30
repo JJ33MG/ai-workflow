@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nordlight Rally</title>
+<style>
+@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:700;src:url(fonts/barlow-condensed-latin-700-italic.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-display:block}
+:root{--ink:#0b1a24;--cream:#f8f1e2;--coral:#f2553d;--teal:#1d8a92;--ice:#bfe9f2;--gold:#ffc94d;--silver:#dfe7ee;--bronze:#e39a63;--u:clamp(12px,2.1vmin + 4px,20px);--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#223a52;color:var(--cream);font:600 var(--u)/1.2 "Barlow Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.big{font-style:italic;font-weight:700;letter-spacing:-.01em}
+.sh{text-shadow:0 1px 2px rgba(6,16,26,.55),0 0 18px rgba(6,16,26,.45)}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s}
+.race #hud{opacity:1}
+#line{position:absolute;left:0;right:0;top:0;height:4px;background:rgba(8,20,30,.35)}
+#line i{position:absolute;top:0;left:0;height:4px;background:var(--cream);width:0}
+#line b{position:absolute;top:-1px;width:6px;height:6px;margin-left:-3px;background:var(--coral);transform:rotate(45deg)}
+#line b.g{background:var(--ice)}
+#pos{position:absolute;left:var(--sl);top:calc(var(--st) + 4px);line-height:.82}
+#pos .big{font-size:4.4em}#pos small{font:italic 700 1.7em "Barlow Condensed";opacity:.75;margin-left:.1em}
+#clock{position:absolute;right:calc(var(--sr) + 98px);top:calc(var(--st) + 4px);text-align:right}
+#clock .big{font-size:2.1em;font-variant-numeric:tabular-nums;line-height:1}
+#delta{display:inline-block;margin-top:.25em;padding:.08em .5em;font:italic 700 1.25em/1.2 "Barlow Condensed";background:rgba(8,20,30,.55);transform:skewX(-8deg);opacity:0;transition:opacity .2s;font-variant-numeric:tabular-nums}
+#delta.up{background:var(--teal)}#delta.down{background:var(--coral)}#delta.on{opacity:1}
+#note{position:absolute;left:50%;top:calc(var(--st) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:.5em;opacity:0;transition:opacity .15s}
+#note.on{opacity:1}
+#note svg{width:3.3em;height:3.3em;filter:drop-shadow(0 2px 5px rgba(6,16,26,.55))}
+#note .big{font-size:2.3em;line-height:1}
+#speed{position:absolute;right:var(--sr);bottom:var(--sb);text-align:right;line-height:.8}
+#speed .big{font-size:5em;font-variant-numeric:tabular-nums}
+#speed small{font:italic 700 1.35em "Barlow Condensed";opacity:.8;margin-left:.2em}
+#rev{display:flex;gap:3px;justify-content:flex-end;margin-bottom:.75em}
+#rev i{width:.5em;height:1.05em;background:rgba(248,241,226,.24);transform:skewX(-14deg)}
+#rev i.on{background:var(--cream)}#rev i.on.h{background:var(--gold)}#rev i.on.r{background:var(--coral)}
+#call{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:7.5em;line-height:1;opacity:0}
+#call.pop{animation:pop .75s cubic-bezier(.2,.9,.3,1) both}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
+#flash{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:italic 700 1.9em/1 "Barlow Condensed";white-space:nowrap;opacity:0;transition:opacity .2s}
+#flash.on{opacity:1}
+#touch{position:absolute;inset:auto 0 calc(var(--sb) + 5.6em) 0;display:none;justify-content:space-between;padding:0 calc(var(--sl) + 6px)}
+.touch #touch{display:flex}
+#touch svg{width:4.6em;height:4.6em;opacity:.5;transition:opacity .1s}#touch svg.on{opacity:1}
+@media (orientation:landscape){#touch{bottom:calc(var(--sb) + 26vh)}}
+#btns{position:fixed;right:var(--sr);top:calc(var(--st) + 4px);display:flex;gap:8px;z-index:3}
+#btns button{width:41px;height:41px;border:0;padding:9px;background:rgba(8,20,30,.45);color:var(--cream);cursor:pointer;border-radius:4px}
+#btns button:focus-visible,.go:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#btns svg{display:block;width:100%;height:100%}
+body:not(.race):not(.over) #again{display:none}
+.screen{position:fixed;inset:0;display:none;z-index:2;pointer-events:none}
+.title #title,.over #over{display:flex}
+#title{flex-direction:column;justify-content:space-between;padding:calc(var(--st) + 1.2em) var(--sr) calc(var(--sb) + 1.2em) calc(var(--sl) + .8em);background:linear-gradient(90deg,rgba(9,22,34,.62),rgba(9,22,34,.18) 46%,transparent 64%)}
+h1{font:italic 700 clamp(54px,15vmin,150px)/.8 "Barlow Condensed";letter-spacing:-.025em}
+h1 span{display:block;padding-left:.32em}
+h1 em{font-style:inherit;color:var(--coral)}
+#menu{display:flex;flex-direction:column;gap:12px;align-items:flex-start;pointer-events:auto}
+.go{display:flex;align-items:center;gap:.8em;border:0;cursor:pointer;text-align:left;color:var(--cream);font:inherit;padding:.62em 1.5em .66em 1.1em;clip-path:polygon(0 0,100% 0,calc(100% - .8em) 100%,0 100%);min-width:17.5em;background:rgba(9,24,36,.78);transition:transform .12s}
+.go:hover{transform:translateX(6px)}.go:active{transform:translateX(2px)}
+.go.main{background:var(--coral)}
+.go b{display:block;font:italic 700 1.85em/1 "Barlow Condensed"}
+.go span{opacity:.92;font-size:1.02em}
+.go .md{margin-left:auto;padding-left:.8em}
+.md svg{width:2.3em;height:2.3em;display:block}
+#keys{font-size:1.05em;opacity:.92}
+#keys kbd{font:inherit;padding:0 .4em;background:rgba(9,24,36,.6);border-radius:3px}
+#over{align-items:center;justify-content:flex-start;padding:4em var(--sr) 2em calc(var(--sl) + .8em);background:linear-gradient(90deg,rgba(9,22,34,.80),rgba(9,22,34,.35) 50%,transparent 72%)}
+#card{pointer-events:auto;max-width:27em;animation:in .4s cubic-bezier(.2,.9,.3,1) both}
+@keyframes in{from{opacity:0;transform:translateX(-24px)}}
+#card h2{font:italic 700 1.7em/1 "Barlow Condensed";color:var(--ice)}
+#rt{font:italic 700 clamp(56px,13vmin,120px)/.9 "Barlow Condensed";letter-spacing:-.02em;margin:.05em 0 .1em;font-variant-numeric:tabular-nums}
+#rl{font-size:1.4em;margin-bottom:.9em;line-height:1.3}
+#medals{display:flex;gap:1.5em;margin-bottom:1.1em}
+#medals div{display:flex;align-items:center;gap:.5em;opacity:.42;font-size:1.2em;font-variant-numeric:tabular-nums}#medals div.got{opacity:1}
+#medals svg{width:2em;height:2em}
+#card .go{margin-top:10px}
+#load{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--st) + 1.2em) 22px calc(var(--sb) + 2em) calc(var(--sl) + .8em);background:linear-gradient(#1a3354,#7d7da6 58%,#f0a37d 82%,#f6d8bd);transition:opacity .5s}
+#load.off{opacity:0;pointer-events:none}
+#bar{height:5px;width:min(420px,70vw);background:rgba(9,22,34,.35);margin-top:1em}#bar i{display:block;height:100%;width:4%;background:var(--cream);transition:width .2s}
+@media (max-aspect-ratio:3/4){#title,#over{background:linear-gradient(rgba(9,22,34,.5),transparent 34%,transparent 52%,rgba(9,22,34,.7))}#over{align-items:flex-end;background:linear-gradient(transparent 20%,rgba(9,22,34,.82) 62%)}.go{min-width:min(21em,84vw)}#note{top:calc(var(--st) + 6.2em)}#call{top:30%}#flash{top:33%}}
+@media (max-height:430px){.go{padding-top:.4em;padding-bottom:.44em}h1{font-size:17vmin}#over{padding-top:1.4em}#card .go b{font-size:1.5em}#rl{margin-bottom:.4em}#medals{margin-bottom:.5em}#call{font-size:5.5em}#card .row{display:flex;gap:10px}#card .go{min-width:0}}
+@media (prefers-reduced-motion:reduce){#card,#call.pop{animation-duration:.01s}#call.pop{animation-duration:.75s}}
+</style>
+</head>
+<body class="title">
+<div id="game"></div>
+<div id="hud">
+  <div id="line"><i></i></div>
+  <div id="pos" class="sh"><span class="big" id="p">5</span><small id="pn">/5</small></div>
+  <div id="note" class="sh"></div>
+  <div id="clock" class="sh"><div class="big" id="time">0:00.00</div><div id="delta"></div></div>
+  <div id="call" class="big sh"></div><div id="flash" class="sh"></div>
+  <div id="touch"><svg viewBox="0 0 48 48" id="tl"><path d="M30 8 12 24l18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg><svg viewBox="0 0 48 48" id="tr"><path d="m18 8 18 16-18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg></div>
+  <div id="speed" class="sh"><div id="rev"></div><span class="big" id="v">0</span><small>km/h</small></div>
+</div>
+<div id="btns"><button id="again" aria-label="Restart (R)" title="Restart (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 5v6h6"/><path d="M5 11a8 8 0 1 1 0 5"/></svg></button><button id="mute" aria-label="Sound on or off (M)" title="Sound (M)"></button></div>
+<div id="title" class="screen"><h1 class="sh">Nordlight<span>Rally</span></h1><div id="menu"></div></div>
+<div id="over" class="screen"><div id="card"></div></div>
+<div id="load"><h1>Nordlight<span>Rally</span></h1><div id="bar"><i></i></div></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

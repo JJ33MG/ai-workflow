@@ -103,5 +103,13 @@
     "status": "testing",
     "added": "2026-12-15",
     "note": "Prototype voor de pc (Steam-idee, geen CrazyGames-spel). Speel het; zet in de instellingen Clip mode aan (of open de link met ?clip=1) voor een video van 30 seconden: strook onder een nep-bureaublad, veel grappige momenten."
+  },
+  {
+    "slug": "snow-rally",
+    "name": "Nordlight Rally",
+    "kind": "Sneeuwrally in 3D: één etappe van 90 seconden tegen 4 rivalen, van avondzon tot noorderlicht (werktitel, computer en gsm)",
+    "status": "testing",
+    "added": "2026-12-30",
+    "note": "Proefversie voor Jarne: speel 3 minuten en zeg of we doorgaan. Pijltjes of WASD, spatie = handrem, R = opnieuw; op de gsm links of rechts vasthouden. Om terug te komen: je eigen beste rit als spookauto, medailles en elke dag een nieuwe etappe."
   }
 ]

@@ -1,0 +1,7 @@
+Nordlight Rally (working title) - credits and licences
+
+Original game: name, stages, cars, drivers' names and numbers made for this game. No real car brands, roads or events.
+Code, all 3D models, all textures (drawn in code: src/textures.js), the sky and all sounds (made live with Web Audio:
+src/audio.js): made for this game. No outside images, models or samples.
+Engine: three.js 0.170.0 (MIT licence), bundled locally.
+Font: Barlow Condensed (SIL Open Font License 1.1, copyright 2017 The Barlow Project Authors), licence in fonts/OFL-barlow-condensed.txt.
