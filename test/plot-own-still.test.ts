@@ -90,6 +90,6 @@ describe("the message", () => {
   it("without an own still the mail is what it was", () => {
     const body = `${FIRST}\n\n${st.standardText("tract")}`;
     expect(build({ variant: "still", own: null, body })).toEqual(build({ variant: "still", own: undefined, body }));
-    expect(build({ variant: "still", own: null, body }).attachments![0].filename).toBe("example-watauga.jpg");
+    expect(build({ variant: "still", own: null, body }).attachments![0].filename).toBe("example-blanco.jpg");
   });
 });

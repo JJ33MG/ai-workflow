@@ -45,8 +45,8 @@ export function orderSource(raw: unknown): OrderSource | undefined {
 
 // What the server says when a field is wrong, in the language of the form.
 const WRONG = {
-  en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order.", photoRights: "Please tick the box that we may use your photos and that the seller agrees." },
-  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
+  en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", state: "Sorry, we do not make videos of parcels in North Carolina at the moment.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order.", photoRights: "Please tick the box that we may use your photos and that the seller agrees." },
+  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", state: "We maken op dit moment geen video's van percelen in North Carolina.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
 };
 /** The Dutch form says `site: "nl"`; the browser's own language (`lang`) never makes an English order Dutch. */
 export const isDutchForm = (body: unknown): boolean => (body as { site?: unknown } | null | undefined)?.site === "nl";
@@ -54,6 +54,8 @@ export const isDutchForm = (body: unknown): boolean => (body as { site?: unknown
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/i;
 
 /** The form as posted; a filled honeypot field `website` is a bot (dropped without telling it). */
+/** Jarne, 30 Dec: "Oké, sla North Carolina over": that state asks a surveyor's licence for maps people can measure from. */
+export const closedState = (country: string, ...where: string[]) => country === "United States" && where.some((w) => /\bnorth carolina\b(?=\s*(?:\d{5}(?:-\d{4})?|,?\s*(?:usa?|united states))?\s*$)/i.test(w) || /[\s,]N\.?C\.?(?=\s*(?:\d{5}(?:-\d{4})?|,?\s*USA?)?\s*$)/.test(w));
 export function validateOrder(body: unknown, houseLive = HOUSE.live): OrderCheck {
   const b = (body ?? {}) as Record<string, unknown>;
   if (str(b.website, 200)) return { ok: false, error: "spam", spam: true };
@@ -66,6 +68,7 @@ export function validateOrder(body: unknown, houseLive = HOUSE.live): OrderCheck
   if (!EMAIL.test(email)) return { ok: false, error: wrong.email };
   if (!address) return { ok: false, error: wrong.address };
   if (!country) return { ok: false, error: wrong.country };
+  if (closedState(country, address, str(b.county, 120))) return { ok: false, error: wrong.state };
   if (!PACKAGES.includes(pkg) || (pkg === HOUSE_PACKAGE && !houseLive)) return { ok: false, error: wrong.package };
   const ticked = (v: unknown) => v === true || v === "true" || v === "on";
   if (!ticked(b.consent)) return { ok: false, error: wrong.consent };

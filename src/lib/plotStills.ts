@@ -82,7 +82,6 @@ export const PLOT_STILLS = {
   blanco: { acres: 15, county: "Blanco County", state: "Texas", height: 314, alt: "3D view of a wooded hillside with its outline drawn in, an example of another property" },
   brewster: { acres: 161.9, county: "Brewster County", state: "Texas", height: 270, alt: "3D view of dry canyon land with its outline drawn in, an example of another property" },
   hale: { acres: 76.8, county: "Hale County", state: "Texas", height: 270, alt: "3D view of flat farmland with its outline drawn in, an example of another property" },
-  watauga: { acres: 20.2, county: "Watauga County", state: "North Carolina", height: 233, alt: "3D view of a wooded mountainside with its outline drawn in, an example of another property" },
   bridger: { acres: 233.4, county: "Gallatin County", state: "Montana", height: 270, alt: "3D view of mountain ranch land with its outline drawn in, an example of another property" },
 } as const;
 export type StillSlug = keyof typeof PLOT_STILLS;
@@ -92,7 +91,6 @@ const BY_STATE: [StillSlug, string][] = [
   ["bridger", "MT ID WY CO UT OR WA AK CA"],
   ["brewster", "NM AZ NV"],
   ["hale", "OK KS NE SD ND IA IL IN MN MO OH DE FL LA MS"],
-  ["watauga", "NC SC VA WV TN KY GA AL PA NY NJ MD MA CT RI VT NH ME MI WI AR HI DC"],
 ];
 /** The example nearest in kind (what the mail says about the land) and in state; Texas and unknown: the wooded hillside. */
 export function stillFor(region: string | null | undefined, words: string): StillSlug {

@@ -15,6 +15,12 @@ import { houseLine, photoGroups } from "../src/dashboard/js/plotflightHouse.js";
 const NOW = Date.parse("2026-12-30T12:00:00Z"), H = 3_600_000, DAY = 24 * H, ago = (ms: number) => new Date(NOW - ms).toISOString();
 const file = (kind: HouseFile["kind"], room = "", at = ago(H), bytes = 1000): HouseFile => ({ id: `f_${randomBytes(8).toString("hex")}`, kind, ...(room ? { room } : {}), type: "jpg", bytes, w: 3000, h: 2000, at });
 const order = (o: Partial<HouseOrder> & Record<string, unknown> = {}) => ({ id: "pf_abc1234", at: ago(2 * H), status: "new", package: "home_inside" as const, name: "Ann Lee", email: "ann@land.test", role: "agent", country: "United States", address: "A quiet street", photoRights: true as const, house: newHouse(), ...o }) as HouseOrder & Parameters<typeof houseReceivedEmail>[0];
+it("takes no parcel in North Carolina (30 Dec: that state asks a surveyor's licence for measured maps)", () => {
+  const f = { name: "Ann", email: "ann@land.test", role: "agent", country: "United States", package: "land", consent: true };
+  for (const x of [{ address: "12 Ridge Rd, Boone, NC 28607" }, { address: "12 Ridge Rd, Boone NC" }, { address: "parcel 2905", county: "Watauga County, North Carolina" }, { address: "Lot 4, north carolina" }]) expect(validateOrder({ ...f, ...x })).toMatchObject({ ok: false, error: expect.stringContaining("North Carolina") });
+  for (const x of [{ address: "9 North Carolina Ave, Austin, TX 78701" }, { address: "NC Smith Rd 4, Blanco, TX" }, { address: "1 Test Rd", county: "Hale County" }]) expect(validateOrder({ ...f, ...x }).ok).toBe(true);
+  expect(validateOrder({ ...f, country: "Netherlands", address: "Kavel NC 12" }).ok).toBe(true);
+});
 const form = { name: "Ann", email: "ann@land.test", role: "agent", country: "United States", address: "1 Test Rd", package: "home_inside", consent: true, photoRights: true };
 const both = [file("room", "Kitchen"), file("room", "Kitchen"), file("room"), file("outside")];
 

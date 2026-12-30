@@ -454,7 +454,7 @@ page('/order', {
   title: `Order a flyover video — ${SITE.name}`,
   desc: `Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours.`,
   priority: 0.9, ld: [webPageLd('/order', 'Order a flyover video', 'Order form for a 3D flyover video of a land parcel or home.'), offerCatalog],
-}, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art('watauga') })}
+}, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art('gillespie') })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
@@ -496,7 +496,7 @@ ${IF(`        <li><b>House film with the inside</b> · you add your photos in th
 // ---------- FREE PREVIEW ----------
 // Exactly what a preview order gives (land_flyover/make_order.py --still-only: one 1920x1080 still with a "PlotFlight
 // preview" watermark and the outline, no facts, no sheet, no video). Never promise more here.
-const PV = art('watauga');
+const PV = art('gillespie');
 const previewFaq = [
   ['Is it really free?', 'Yes. There is no payment, no account and no obligation to order.'],
   ['Does the still show facts about my property?', 'No. It shows the property from above and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.'],
@@ -658,7 +658,7 @@ ${EXAMPLES.map(exCard).join('\n')}
     <p>Want to know what yours would cost, or see it first? <a href="/pricing">All prices are on one page</a>, and a <a href="/free-preview">free still</a> shows your own property from above before you pay.</p>
   </div>
 </section>
-${finalCta(art('watauga'))}`);
+${finalCta(art('gillespie'))}`);
 
 // ---------- HOW IT WORKS ----------
 page('/how-it-works', {
@@ -672,7 +672,7 @@ page('/how-it-works', {
     { '@type': 'HowToStep', name: 'Flight', text: 'We render a 3D flyover with the official boundary and the key facts one at a time, in widescreen and vertical.' },
     { '@type': 'HowToStep', name: 'Delivery', text: 'Within 24 hours of payment you receive both videos and the one-page fact sheet by email.' },
   ] }],
-}, `${phead({ crumbs: [[null, 'How it works']], eyebrow: 'How it works', h1: 'From address to <i>film</i> in a day.', lede: 'A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We work from the public record instead, so nothing has to fly and nobody has to visit.', art: art('watauga') })}
+}, `${phead({ crumbs: [[null, 'How it works']], eyebrow: 'How it works', h1: 'From address to <i>film</i> in a day.', lede: 'A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We work from the public record instead, so nothing has to fly and nobody has to visit.', art: art('gillespie') })}
 <section style="padding-top:30px">
   <div class="wrap">
     <div class="steps four">
@@ -691,7 +691,7 @@ page('/how-it-works', {
       <p>Land is described differently in every country. A buyer in Flanders asks about the flood score and the zoning plan; a buyer in Texas asks about the appraisal district value and the access road. So we build each dossier from the official sources of the country the property is in, and follow its own rules about what a seller should disclose.</p>
       <div class="scroll"><table class="tbl">
         <tr><th>Country</th><th>Where the facts come from</th></tr>
-        <tr><td>United States</td><td>County parcel maps and appraisal or assessor records (statewide layers where they exist, such as TxGIO in Texas or NC OneMap in North Carolina), USGS 3DEP lidar, state orthophotos and USDA NAIP, FEMA flood maps, USDA NRCS soils</td></tr>
+        <tr><td>United States</td><td>County parcel maps and appraisal or assessor records (statewide layers where they exist, such as TxGIO in Texas), USGS 3DEP lidar, state orthophotos and USDA NAIP, FEMA flood maps, USDA NRCS soils</td></tr>
         <tr><td>Belgium (Flanders)</td><td>Geopunt and the Flemish cadastral parcel map, Flemish orthophotos and elevation model, the open flood maps (the official P- and G-score is a separate report, and the sheet says where to get it), the zoning (bestemming), soil and heritage registers</td></tr>
         <tr><td>Netherlands</td><td>Kadaster (BRK) parcels via PDOK, the AHN elevation model, national aerial photos, zoning plans</td></tr>
         <tr><td>France</td><td>The open cadastral plan (cadastre.gouv.fr), IGN aerial photos and elevation, natural-risk information (Géorisques), public sale prices (DVF)</td></tr>
@@ -716,7 +716,7 @@ page('/how-it-works', {
       <p>${COVERAGE.full}</p>
       <ul>
         <li><b>Texas</b> · today, every county with public parcel data</li>
-        <li><b>Other US states</b> · on request; tell us the county</li>
+        <li><b>Other US states</b> · on request; tell us the county. We do not work in North Carolina at the moment</li>
         <li><b>Flanders and the Netherlands</b> · today, with metric sizes and the official local terms</li>
         <li><b>Other European countries</b> · on request, where an open cadastre exists (France, Spain, Denmark, Austria). <a href="/land-video/europe">What differs per country</a></li>
       </ul>
@@ -724,7 +724,7 @@ page('/how-it-works', {
     </aside>
   </div>
 </section>
-${kinds({ after: art('watauga') })}
+${kinds({ after: art('crescent') })}
 ${finalCta(art('gillespie'))}`);
 
 // ---------- FAQ ----------
@@ -732,7 +732,7 @@ page('/faq', {
   title: `FAQ — ${SITE.name} drone-free flyover videos`,
   desc: 'How fast, how exact, which countries, what the fact sheet contains, and what happens if the video is not right. Answers about PlotFlight parcel flyover videos.',
   priority: 0.7, ld: [faqLd(FAQ)],
-}, `${phead({ crumbs: [[null, 'FAQ']], eyebrow: 'FAQ', h1: 'Before you <i>order</i>.', lede: `Straight answers, including the limits. Missing something? Email <span style="user-select:all">${SITE.email}</span>.`, art: art('watauga') })}
+}, `${phead({ crumbs: [[null, 'FAQ']], eyebrow: 'FAQ', h1: 'Before you <i>order</i>.', lede: `Straight answers, including the limits. Missing something? Email <span style="user-select:all">${SITE.email}</span>.`, art: art('crescent') })}
 <section style="padding-top:20px">
   <div class="wrap faqgrid">
     <div><div class="eyebrow">Questions</div><p style="color:var(--sand-2);margin-top:14px;max-width:320px">The short version: within 24 hours, from official data, every fact with its source, pay only after we confirm, and a redo or your money back.</p><div class="btns"><a class="btn" href="/order?package=land">Order a land video</a>${previewBtn}</div></div>
@@ -1001,7 +1001,7 @@ if (houseLive) {
 }
 
 // ---------- 404 ----------
-page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page does not exist.', noindex: true }, `${phead({ eyebrow: '404', h1: 'Off the <i>map</i>.', lede: 'This page does not exist. Try the home page, the example videos or the order form.', art: art('watauga') })}
+page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page does not exist.', noindex: true }, `${phead({ eyebrow: '404', h1: 'Off the <i>map</i>.', lede: 'This page does not exist. Try the home page, the example videos or the order form.', art: art('gillespie') })}
 <section class="tight"><div class="wrap"><div class="btns"><a class="btn" href="/">Home</a><a class="btn ghost" href="/examples">Examples</a><a class="btn ghost" href="/order">Order</a></div></div></section>`);
 
 // ---------- the guides and the Europe pages ----------

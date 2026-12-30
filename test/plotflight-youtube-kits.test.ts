@@ -6,13 +6,13 @@ import { textRules } from "../src/lib/videoCheck.js";
 import { ASKS } from "../src/lib/brainTodo.js";
 import { BUSINESSES } from "../src/businesses.js";
 // @ts-expect-error plain module of the site's build
-import { EXAMPLES } from "../productions/plotflight_site/build/config.mjs";
+import { ALL_EXAMPLES } from "../productions/plotflight_site/build/config.mjs";
 
 const DIR = "productions/plotflight_youtube/";
 type Kit = { order: number; id: string; example: string; form: string; title: string; videoUrl: string | null; seconds: number; ytTitle: string; ytDescription: string; ytTags: string; thumb: string | null; thumbWords: string | null; note: string; status: string; words?: number; script?: { say: string; show: string }[] };
 const kits = JSON.parse(readFileSync(`${DIR}kits.json`, "utf8")) as { channel: { description: string; links: { url: string }[] }; plan: { uploads: string[] }[]; uploads: Kit[] };
 type Ex = { slug: string; type: string; seconds: number; wide: string; tall: string; terrain: string; title: string; facts: string[][]; acres: number; size?: string };
-const ex = (s: string) => (EXAMPLES as Ex[]).find((e) => e.slug === s)!;
+const ex = (s: string) => (ALL_EXAMPLES as Ex[]).find((e) => e.slug === s)!;
 const raw = (s: string) => JSON.parse(readFileSync(`productions/plotflight_site/build/facts/${s}.json`, "utf8"));
 const numbers = (t: string) => (t.replace(/https?:\/\/\S+/g, "").match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replace(/,/g, "")));
 
@@ -31,7 +31,8 @@ describe("PlotFlight's YouTube kits", () => {
     expect(kits.plan.flatMap((w) => w.uploads)).toEqual(kits.uploads.map((u) => u.id));
     expect(new Set(kits.uploads.map((u) => u.ytTitle)).size).toBe(20);
     const count = (f: (u: Kit) => boolean) => kits.uploads.filter(f).length;
-    expect([count((u) => u.form === "wide"), count((u) => u.form === "short" && u.status === "ready"), count((u) => u.status === "to render")]).toEqual([12, 3, 5]);
+    expect([count((u) => u.form === "wide"), count((u) => u.form === "short" && u.status === "ready"), count((u) => u.status === "to render")]).toEqual([12, 3, 4]);
+    expect(kits.uploads.filter((u) => u.status === "skipped").map((u) => u.id)).toEqual(["watauga-wide", "photos-watauga"]);   // North Carolina (Jarne, 30 Dec)
   });
   it.each(kits.uploads)("$order $id: true, clear and allowed", (u) => {
     const e = ex(u.example), wide = u.form === "wide";

@@ -118,7 +118,7 @@ export const ALL_EXAMPLES = [
     ],
   },
   {
-    slug: 'watauga', live: true, order: 'nc_watauga_mountain', type: 'land', kind: 'Mountain woodland', focus: [0.5, 0.47], where: 'Watauga County', region: 'North Carolina', acres: 20.2, title: '20.2 acres of <i>mountainside</i>',
+    slug: 'watauga', live: false, order: 'nc_watauga_mountain', type: 'land', kind: 'Mountain woodland', focus: [0.5, 0.47], where: 'Watauga County', region: 'North Carolina', acres: 20.2, title: '20.2 acres of <i>mountainside</i>',
     terrain: 'A vacant, steep and wooded mountainside between 4,200 and 4,750 ft, about 14 miles by road from Boone, with two mapped streams. The aerial photo is from October 2022.', // use_desc, elev_ft, near.town.drive_mi 14.1, streams.count 2, imagery.date
     wide: FILM('078c33b5b086696c'), tall: FILM('5b367cb0a82a9a5f'), seconds: 66, made: '2026-12-26',
     sheet: '/sample-sheet-watauga.pdf',

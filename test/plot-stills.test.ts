@@ -36,7 +36,7 @@ describe("the examples", () => {
     for (const s of ["gregg", "tieltwinge", "llano", "crescent", "gillespie"]) expect(Object.keys(st.PLOT_STILLS)).not.toContain(s);
   });
   it("picks the nearest in state and kind", () => {
-    expect(st.stillFor("NC", "")).toBe("watauga");
+    expect(st.stillFor("GA", "")).toBe("blanco");
     expect(st.stillFor("TX", "a wooded tract")).toBe("blanco");
     expect(st.stillFor("TX", "a desert canyon near Terlingua")).toBe("brewster");
     expect(st.stillFor("CO", "")).toBe("bridger");

@@ -245,7 +245,7 @@ Ook niet vóór de Google-test voor grond stopt (uiterlijk 17 januari). Die blij
 | Campagne | `pf-homes-us-video`, soort Demand Gen, alleen YouTube (tussen video's en Shorts) |
 | Bieden | Zo veel mogelijk kliks |
 | Budget | **€8 per dag, 21 dagen, totaalbudget €168.** Google mikt erop dat totaal niet te overschrijden [Google: al]; ons script stopt zelf bij €160 |
-| Gebied | Texas, Florida, North Carolina (hele staten: daar hebben we voorbeelden) |
+| Gebied | Texas, Florida (hele staten: daar hebben we voorbeelden) |
 | Leeftijd, geslacht | Alles aan |
 | Doelgroep | Mensen die dit zochten op Google (lijst hieronder). Automatisch uitbreiden: uit |
 | Versies | A en B naast elkaar, elk een eigen groep |

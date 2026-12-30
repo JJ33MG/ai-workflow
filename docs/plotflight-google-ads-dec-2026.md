@@ -11,7 +11,7 @@ script haalt ze op uit `plotflight.com/ads-plan.json`. Op 6 januari kijken we op
 ## Kort
 
 - **Wat:** advertenties boven de zoekresultaten van Google, alleen als iemand zoekt naar een video of marketing voor een stuk grond.
-- **Voor wie:** mensen die grond verkopen (makelaars, eigenaars, beleggers) in Texas, North Carolina, Florida en Montana.
+- **Voor wie:** mensen die grond verkopen (makelaars, eigenaars, beleggers) in Texas, Florida en Montana.
 - **Geld:** gemiddeld €8 per dag, 21 dagen, samen hooguit **€168**.
 - **Klik gaat naar:** plotflight.com/vacant-land-marketing-video.
 - **We tellen:** hoeveel mensen een bestelling of een gratis beeld aanvragen. Op het dashboard (PlotFlight → Bestellingen, kolom **Bron**) staat vanaf nu bij elke aanvraag van welke advertentie en welk zoekwoord ze komt.
@@ -34,7 +34,7 @@ script haalt ze op uit `plotflight.com/ads-plan.json`. Op 6 januari kijken we op
 | AI Max, tekstaanpassing, uitbreiding van de link | **Alles uit** |
 | Brede zoekwoorden (broad match) | **Uit.** Alleen "woordgroep" (phrase) en [exact] |
 | Automatisch toegepaste aanbevelingen | **Alles uit** |
-| Locaties | Texas, North Carolina, Florida, Montana (hele staten, nooit postcodes) |
+| Locaties | Texas, Florida, Montana (hele staten, nooit postcodes) |
 | Locatie-optie | **Presence**: alleen mensen die er zijn of er vaak zijn, niet mensen met interesse |
 | Taal | Engels |
 | Leeftijd, geslacht, ouders | Niets uitsluiten of kiezen (Google's huisvestingsregels voor de VS) |
@@ -110,7 +110,7 @@ Email Within 24h of Payment
 Widescreen and Vertical
 Road Frontage, Slope, Flood
 A Redo or Your Money Back
-Texas, NC, Florida, Montana
+Texas, Florida and Montana
 See Real Parcel Examples
 ```
 
@@ -187,7 +187,7 @@ Get One Free Still First
 Email Within 24h of Payment
 Vertical Version for Reels
 A Redo or Your Money Back
-Texas, NC, Florida, Montana
+Texas, Florida and Montana
 ```
 
 ### Beschrijvingen
@@ -253,7 +253,7 @@ Fact Sheet Included
 Get One Free Still First
 Pay Once We Confirm It
 A Redo or Your Money Back
-Texas, NC, Florida, Montana
+Texas, Florida and Montana
 ```
 
 ### Beschrijvingen
@@ -300,6 +300,7 @@ Op campagneniveau, als woordgroep. Google sluit meervouden niet vanzelf uit, daa
 "house"
 "houses"
 "home"
+"north carolina"
 "homes"
 "apartment"
 "apartments"
@@ -391,7 +392,7 @@ bundels, het gratis beeld en de eerlijke vergelijking met een drone.
 Aangepast op 28 dec:
 
 - De knop "Order" koos vooraf de bundel van $390, terwijl de advertentie $99 zegt. Nu kiest hij het perceel van $99.
-- De pagina noemde alleen Texas als Amerikaanse staat. Nu staat er ook dat we voorbeelden maakten in Florida, North Carolina en Montana.
+- De pagina noemde alleen Texas als Amerikaanse staat. Nu staat er ook dat we voorbeelden maakten in Florida en Montana.
 - De film van het perceel in Blanco (Texas) speelt nu bovenaan, met de feiten ernaast en de knop voor $99.
 
 Wat nog niet ideaal is:

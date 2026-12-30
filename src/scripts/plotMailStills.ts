@@ -9,7 +9,6 @@ const OUT = `${ROOT}src/plotflight/mail`;
 /** left, top, width, height in the 3200 px master. */
 const CROPS: Record<string, [number, number, number, number]> = {
   blanco: [345, 368, 2005, 1312],
-  watauga: [924, 330, 2079, 1010],
   bridger: [529, 248, 2256, 1269],
   brewster: [388, 212, 2256, 1269],
   hale: [600, 248, 2256, 1269],

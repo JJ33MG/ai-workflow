@@ -8,6 +8,7 @@ var PLAN = {
   "\"house\"",
   "\"houses\"",
   "\"home\"",
+  "\"north carolina\"",
   "\"homes\"",
   "\"apartment\"",
   "\"apartments\"",
@@ -91,7 +92,7 @@ var PLAN = {
     "Widescreen and Vertical",
     "Road Frontage, Slope, Flood",
     "A Redo or Your Money Back",
-    "Texas, NC, Florida, Montana",
+    "Texas, Florida and Montana",
     "See Real Parcel Examples"
    ],
    "descriptions": [
@@ -131,7 +132,7 @@ var PLAN = {
     "Email Within 24h of Payment",
     "Vertical Version for Reels",
     "A Redo or Your Money Back",
-    "Texas, NC, Florida, Montana"
+    "Texas, Florida and Montana"
    ],
    "descriptions": [
     "Buyers ask where the lines run, how steep it is and which road reaches it. Show them.",
@@ -168,7 +169,7 @@ var PLAN = {
     "Get One Free Still First",
     "Pay Once We Confirm It",
     "A Redo or Your Money Back",
-    "Texas, NC, Florida, Montana"
+    "Texas, Florida and Montana"
    ],
    "descriptions": [
     "A drone shoot usually takes days or weeks to schedule. We work from official map data.",

@@ -99,7 +99,7 @@ ${table(['Question', 'Where to look'], [
     card: 'What to write, what to show and how to follow up, for a lot with nothing on it to photograph.',
     eyebrow: 'Guide · agents, investors, owners', h1: 'How to market <i>vacant land</i>.',
     lede: 'A house sells itself in ten photos. An empty lot does not. Good land marketing gives the buyer a picture of the place and the facts to trust it, before anyone drives out.',
-    art: 'bridger', film: 'crescent', final: 'watauga',
+    art: 'bridger', film: 'crescent', final: 'gillespie',
     body: () => `<h2>Decide who would <i>want this land</i></h2>
 <p>Forty acres with a creek can be a hunting place, a family's weekend spot, grazing for the neighbor or a site for one house. Pick the one or two buyers who fit best and write for them. The hunter wants to know about cover, water and access in the wet season. The person who wants to build asks about slope, septic and power. The neighbor asks only where the line is and what it costs.</p>
 <h2>Write a title that <i>says something</i></h2>
@@ -155,7 +155,7 @@ ${table(['Question', 'Where to look'], [
     card: 'What it costs, which rules a pilot follows, and when a drone is the better choice than what we make.',
     eyebrow: 'Guide · cost and choice', h1: 'Drone photography <i>for land</i>.',
     lede: 'We make videos of land without a drone, so read this knowing that. For some properties a drone is the better buy, and this page says which.',
-    art: 'watauga', film: 'bridger', final: 'hale',
+    art: 'gillespie', film: 'bridger', final: 'hale',
     body: () => `<h2>What it <i>costs</i></h2>
 <p>There is no fixed price list for land. Published prices for real estate give an idea. ${a('airpix', 'Air Pixels')} puts drone photos of an ordinary listing at $150 to $375 in 2026, and $250 to $550 with a video. ${a('dronexl', 'DroneXL')} cites a count of published rates with a median of $150 for aerial video added to another shoot and $230 for aerial video on its own.</p>
 <p>Those are prices for a home in reach of a town. For land, ask what is added for travel, for a large tract and for a second trip if the weather turns. Compare what you get, too: raw clips and an edited film are different things, and an outline of the parcel is often extra or not offered.</p>
@@ -212,7 +212,7 @@ ${table(['', 'Drone', 'Flyover from map data'], [
     card: 'Three ways to show where the land starts and stops, how exact each is, and what to write under it.',
     eyebrow: 'Guide · boundaries', h1: 'How to show <i>property lines</i>.',
     lede: 'The first thing a land buyer looks for is the edge. You can show it well in a picture, as long as you say what kind of line it is.',
-    art: 'brewster', film: 'blanco', final: 'watauga',
+    art: 'brewster', film: 'blanco', final: 'gillespie',
     body: () => `<h2>First, know <i>which line</i> you have</h2>
 <p>There are two kinds, and they get mixed up all the time.</p>
 <ul>
@@ -470,7 +470,7 @@ ${finalCta(g.final)}`);
     ${aside('Want to see your land?', '<li><b>Free still</b> · your own parcel from above, watermarked, no payment</li>', '<p><a href="/examples">Watch the examples</a></p>')}
   </div>
 </section>
-${finalCta('watauga')}`);
+${finalCta('gillespie')}`);
 
   for (const e of EUROPE) {
     const path = `/land-video/${e.slug}`, faq = fill(e.faq), top = e.slug === 'europe';

@@ -4,7 +4,7 @@ export const LISTING = (o: { acres?: string; title?: string; extra?: string; sta
 <nav><a href="/">Home</a><a href="/listings/">Listings</a><a href="/sold/">Sold</a><a href="https://www.youtube.com/@pinebrookland">YouTube</a></nav>
 <span class="badge">${o.status ?? "New Listing"}</span>
 <h1>${o.title ?? "34.62 Acres on Wakelon Road"}</h1>
-<p>Offered at $189,000. This tract offers ${o.acres ?? "34.62"} acres on Wakelon Road in Whites Crossroads, Bertie County, NC 27924.</p>
+<p>Offered at $189,000. This tract offers ${o.acres ?? "34.62"} acres on Wakelon Road in Whites Crossroads, Bertie County, GA 31724.</p>
 <p>It includes 835 feet of frontage on a paved, state-maintained road, along with an interior road.</p>
 <p>There are 33.6 acres of loblolly pine planted in 2019. Owner: Jordan Perry.</p>
 <table><tr><td>Tax ID</td><td>6838-60-8632</td></tr></table>${o.map ?? '<a href="/files/c193.kml">Download KML</a>'}

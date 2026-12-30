@@ -227,11 +227,11 @@ describe("the examples gallery on the built site", () => {
     const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
     const videos = main.match(/<video\b[^>]*>/g) ?? [];
     expect(videos.length).toBe((main.match(/<section class="ex\b/g) ?? []).length);
-    expect(videos.length).toBe(13); // twelve flyovers and the house film
+    expect(videos.length).toBe(12); // eleven flyovers and the house film
     for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
-    expect(new Set(media.filter((u) => u.endsWith(".mp4"))).size).toBe(12 * 2 + 1); // wide + tall per flyover, each its own file; the house film's tall one is on its own page
+    expect(new Set(media.filter((u) => u.endsWith(".mp4"))).size).toBe(11 * 2 + 1); // wide + tall per flyover, each its own file; the house film's tall one is on its own page
     expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(12 - 2); // one sheet per parcel; the two homes have none (their address)
     for (const u of media) {
       if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
@@ -398,7 +398,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(strip[0], "the first picture under the hero is another property").not.toBe(cfg.HERO);
   });
   it("counts in words match what is shown", () => {
-    expect(cfg.EXAMPLES.length).toBe(12);
+    expect(cfg.EXAMPLES.length).toBe(11);
     const n = cfg.EXAMPLES.length, word = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][n];
     const ex = pages["/examples"];
     expect((ex.match(/<section class="ex\b/g) ?? []).length).toBe(n + 1); // and the house film
@@ -477,7 +477,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       if (f.frontage_end?.length) expect(row[2], e.slug).toMatch(/^At the end of/);
       if (e.live && f.frontage_m >= 2) allowed.add(row[1].replace("≈ ", ""));
     }
-    expect([...allowed].sort()).toEqual(["1,290 ft", "15 ft", "2,470 ft", "235 m", "25 m", "315 m", "55 ft", "630 ft", "730 ft", "970 ft"]);
+    expect([...allowed].sort()).toEqual(["1,290 ft", "15 ft", "2,470 ft", "235 m", "25 m", "315 m", "55 ft", "730 ft", "970 ft"]);
     let seen = 0;
     for (const [path, html] of Object.entries(pages)) {
       const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -485,7 +485,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(text.replace(/Shoreline ≈ 830 ft|830 ft of shoreline/g, ""), path).not.toMatch(/\b(?:820|830|1,130|1,420|110|100) ft\b/);              // the old figures
     }
     expect(seen).toBeGreaterThanOrEqual(8);
-    expect(pages["/land-video/north-carolina"]).toContain("630 ft of frontage along Meat Camp Road");
+    expect(pages["/land-video/north-carolina"], "Jarne, 30 Dec: skip North Carolina").toBeUndefined();
     for (const p of ["/", "/example"]) expect(pages[p], p).toMatch(/Road frontage<\/div><div class="v">≈ 730 ft/);
   });
   it("the other figures of every example match its facts too, and the copies match the orders where those are here", async () => {
@@ -522,7 +522,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   });
   it("an example that is off is named nowhere on the site, and its films cannot be deleted as unused", () => {
     const off = cfg.ALL_EXAMPLES.filter((e) => !e.live);
-    expect(off.map((e) => e.slug)).toEqual([]);  // Europe is on since 26 Dec (the owner's yes); an example switched off later is still checked below
+    expect(off.map((e) => e.slug)).toEqual(["watauga"]);  // North Carolina (Jarne, 30 Dec)  // Europe is on since 26 Dec (the owner's yes); an example switched off later is still checked below
     const keep = readFileSync("src/lib/uploadedVideos.ts", "utf8");
     const site = Object.values(pages).join("\n") + readFileSync(`${SITE}/sitemap.xml`, "utf8");
     const files = readdirSync(SITE, { recursive: true }).map(String).join("\n");
@@ -560,8 +560,8 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(home + ex).not.toMatch(/haldertstraat|houwaart|grote motte|24044B/i);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
-  it("North Carolina, Florida and Montana each show their own example, with film and sheet, and say how many we made", () => {
-    for (const [path, region] of [["north-carolina", "North Carolina"], ["florida", "Florida"], ["montana", "Montana"]]) {
+  it("Florida and Montana each show their own example, with film and sheet, and say how many we made", () => {
+    for (const [path, region] of [["florida", "Florida"], ["montana", "Montana"]]) {
       const html = pages[`/land-video/${path}`];
       const e = cfg.EXAMPLES.find((x) => x.region === region)!;
       const block = html.slice(html.indexOf('id="state-example"'), html.indexOf("</section>", html.indexOf('id="state-example"')));

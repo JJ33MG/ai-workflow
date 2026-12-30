@@ -41,7 +41,7 @@ describe("which listing", () => {
   });
   it("a current land listing with acres and map data passes; a channel link and a sold neighbour do not count", () => {
     const r = judge();
-    expect(r).toMatchObject({ ok: true, listing: { url: URL1, title: "34.62 Acres on Wakelon Road", state: "NC", parcel: "kaartgegevens op de pagina" } });
+    expect(r).toMatchObject({ ok: true, listing: { url: URL1, title: "34.62 Acres on Wakelon Road", state: "GA", parcel: "kaartgegevens op de pagina" } });
     if (r.ok) { expect(r.listing.acres).toContain(34.62); expect(r.listing.text).not.toMatch(/88 acres/); }
   });
   it("every drop reason", () => {
@@ -62,6 +62,8 @@ describe("which listing", () => {
   it("the parcel: map data on the page, or a state whose parcels we can look up", () => {
     const bare = (where: string) => judgeListing(`<h1>40 acres of timber</h1><p>For sale at $90,000 in ${where}.</p>`, URL1, "GA");
     expect(why(bare("Macon, GA"))).toBe(DROP.parcel);
+    expect(why(bare("Boone, NC 28607"))).toBe(DROP.closed);
+    expect(why(judgeListing("<h1>40 acres of timber</h1><p>For sale $90,000. GPS 36.21671, -81.67455</p>", URL1, "NC"))).toBe(DROP.closed);
     expect(bare("Woodville, TX").ok).toBe(true);
     expect(bare("Fort Garland, Colorado").ok).toBe(true);
     expect(judgeListing("<h1>40 acres of timber</h1><p>For sale $90,000, Macon, GA. GPS 32.84071, -83.63240</p>", URL1, "GA").ok).toBe(true);

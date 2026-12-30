@@ -4,7 +4,7 @@ import { PRICING, COVERAGE, EXAMPLES, money, perVideo, byId } from './config.mjs
 const LAND = byId('land'), HOME = byId('home'), PLAN = PRICING.plan;
 const lowPer = perVideo(PRICING.bundles[PRICING.bundles.length - 1]);
 const highPer = perVideo(PRICING.bundles[0]);
-// The US states we have a live example from ('Texas, Florida, North Carolina and Montana'); a European region has a comma.
+// The US states we have a live example from ('Texas, Florida and Montana'); a European region has a comma.
 const usMade = [...new Set(EXAMPLES.filter((e) => !e.region.includes(',')).map((e) => e.region))].join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 const commonUS = [
@@ -53,7 +53,7 @@ export const STATES = [
     extra: `<h2>Flood zones in the desert</h2><p>Dry washes can flood fast. The FEMA flood zone for the parcel is on the sheet when FEMA has mapped the area; where it has not, the sheet says "not mapped" rather than leaving it out.</p>`,
   },
   {
-    slug: 'tennessee', art: 'watauga', final: 'blanco', name: 'Tennessee', // backdrop: mountain woodland (the North Carolina example)
+    slug: 'tennessee', art: 'gillespie', final: 'blanco', name: 'Tennessee',
     desc: 'Drone-free 3D flyover video of Tennessee land on USGS lidar terrain, with flood zone and soil. We check your county\'s parcel data first, before you pay.',
     h1: 'Tennessee land, <i>every ridge and hollow</i>.',
     lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
@@ -66,25 +66,6 @@ export const STATES = [
       ...commonUS,
     ],
     shows: ['The valley or ridge the parcel sits on, with the nearest town', 'The boundary on lidar terrain, so slope and creek bottoms are visible', 'Acreage, elevation range, road frontage and distance to town', 'Flood zone and septic suitability on the sheet, which matter on rural lots without sewer'],
-  },
-  {
-    slug: 'north-carolina', art: 'watauga', example: 'watauga', final: 'blanco', name: 'North Carolina', // its own example, film and sheet
-    desc: 'Drone-free 3D flyover video of North Carolina land: statewide parcels, lidar terrain and FEMA flood zones. With a real 20.2-acre example in Watauga County.',
-    h1: 'North Carolina land, <i>mountains to coast</i>.',
-    lede: 'A mountain lot with a view, Piedmont acreage near a growing town, or land near the sounds: a 3D flyover with the official boundary and the facts, from North Carolina public data.',
-    intro: `<p>North Carolina has one of the most complete public parcel datasets in the country. NC OneMap combines the parcel maps of all 100 counties and the Eastern Band of Cherokee Indians into one statewide layer with standardized attributes. The counties remain the authoritative source, and the sheet names the county behind each figure.</p>
-<p>Our own <a href="#state-example">North Carolina example</a> is a steep, wooded mountainside of 20.2 acres in Watauga County, between 4,200 and 4,750 ft. The film shows about 630 ft of frontage along Meat Camp Road, two mapped streams, and that only about 0.2 acres slope less than 15%.</p>
-<p>The state is three landscapes in one. In the mountains the video shows elevation and slope; in the Piedmont the road access and the distance to town; near the coast the flood zone. The state also runs its own Flood Risk Information System (fris.nc.gov), worth a second look near water.</p>`,
-    sources: [
-      ['Parcel boundary and ID', 'NC OneMap parcels (all 100 counties), compiled from the county records'],
-      ['Tax value', 'The county\'s assessed value, via NC OneMap parcels'],
-      ['Streams', 'NC Stream Mapping Program via NC OneMap, for the western counties it covers'],
-      ['Aerial photo', 'USDA NAIP (60 cm, October 2022 in our Watauga County example) or NC OneMap orthoimagery'],
-      ...commonUS.filter(([k]) => k !== 'Roads and distances'),
-      ['Roads and distances', 'State road centerlines (NC 911 Board) via NC OneMap; distance to town on Overture Maps roads'],
-    ],
-    shows: ['The region, from the ridgelines to the nearest town', 'The boundary on the terrain, with the slope and any mapped streams visible', 'Acreage, elevation, road access and distance to town on screen', 'Flood, soil and tax facts on the sheet, each with its source'],
-    cov: 'we have made one North Carolina parcel so far, the Watauga County example on this page. Orders here are checked first: we look up the county\'s public parcel data for your lot, and you only pay if we can make it.',
   },
   {
     slug: 'florida', art: 'crescent', example: 'crescent', final: 'llano', name: 'Florida', // its own example, film and sheet
@@ -106,7 +87,7 @@ export const STATES = [
     cov: 'we have made one Florida parcel so far, the Putnam County example on this page. Orders here are checked first: we look up the public parcel data for your lot, and you only pay if we can make it.',
   },
   {
-    slug: 'montana', art: 'bridger', example: 'bridger', final: 'watauga', name: 'Montana', // its own example, film and sheet
+    slug: 'montana', art: 'bridger', example: 'bridger', final: 'crescent', name: 'Montana', // its own example, film and sheet
     desc: 'Drone-free 3D flyover video of Montana ranch and mountain land from the state cadastral map and USGS lidar. With a real 233.4-acre example in Gallatin County.',
     h1: 'Montana land, <i>ridge to road</i>.',
     lede: 'Ranch ground, foothills or a mountain tract many buyers will first see on a screen: a 3D flyover shows the whole property at once, with the official boundary and the facts, from Montana public data.',
@@ -163,7 +144,7 @@ export const LANDINGS = [
     serviceName: 'Drone-free aerial property video',
     eyebrow: 'Drone video alternative', h1: 'The aerial view, <i>without the wait</i>.',
     lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours.',
-    art: 'watauga',
+    art: 'gillespie',
     body: `<h2>Why drone shoots take time</h2>
 <p>A drone video needs a pilot on site, so it depends on the pilot's calendar and travel time, especially for rural land. It needs suitable weather: wind and rain move the date. And in some places it needs permission: in the US commercial drone pilots need an FAA Part 107 certificate and some airspace (near airports, for example) needs authorization; in Europe the EASA drone rules and local restrictions apply. None of that is unreasonable, but together it usually means days or weeks before you have footage.</p>
 <h2>How a flyover is different</h2>

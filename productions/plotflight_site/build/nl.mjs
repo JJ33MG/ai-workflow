@@ -49,7 +49,7 @@ const EXNL = {
       ['Bestemming', 'Agrarisch', 'Op 99% van het perceel, volgens het bestemmingsplan (nu deel van het omgevingsplan) · Kadaster, via PDOK']] },
 };
 // Three from elsewhere in the strip, with their own caption in Dutch.
-const ELSEWHERE = { crescent: ['Grond aan een meer', 'Putnam County, Florida'], watauga: ['Bos in de bergen', 'Watauga County, North Carolina'], blanco: ['Beboste heuvelflank', 'Blanco County, Texas'] };
+const ELSEWHERE = { crescent: ['Grond aan een meer', 'Putnam County, Florida'], bridger: ['Berggrond', 'Gallatin County, Montana'], blanco: ['Beboste heuvelflank', 'Blanco County, Texas'] };
 
 const FAQ = [
   ['Hoe snel heb ik de video?', 'Binnen 24 uur na uw betaling, per mail. U betaalt pas nadat we uw perceel nagekeken hebben; dat duurt enkele uren. Een drone laten komen duurt meestal dagen of weken, door het weer, de afspraak met de piloot en soms een toelating om te vliegen.'],
@@ -126,7 +126,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
 
   // ---------- start ----------
   const row = (id, name, small, price, label = 'Bestel') => `<div class="pr"><span>${name}<small>${small}</small></span><span class="p"><b>${price}</b><a class="go" href="${order(id)}">${label}</a></span></div>`;
-  const strip = ['beemster', 'tieltwinge', 'crescent', 'zwalm', 'watauga', 'blanco'];
+  const strip = ['beemster', 'tieltwinge', 'crescent', 'zwalm', 'bridger', 'blanco'];
   const tile = (s) => { const [kind, place, href] = EXNL[s] ? [EXNL[s].kind, `${EXNL[s].size} · ${EXNL[s].place}`, `/nl#${s}`] : [ELSEWHERE[s][0], ELSEWHERE[s][1], `/examples#${s}`];
     return `<a href="${href}">${exImg(s, { sizes: '(max-width:760px) 72vw, 34vw', alt: EXNL[s] ? altOf(s) : `Luchtbeeld in 3D: ${kind.toLowerCase()} in ${place}`, extra: ` style="object-position:50% ${Math.round((EX[s].focus?.[1] ?? 0.5) * 100)}%"` })}<span class="capn"><b>${kind}</b>${place}</span></a>`; };
   page('/nl', {

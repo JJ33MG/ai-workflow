@@ -54,7 +54,7 @@ YOU GET
 - If a fact is not public, the sheet says so
 
 BEFORE YOU ORDER
-Send me the county and the parcel number (APN) or address in a message. I check that the public data for your parcel is good enough. I have made examples in Texas, North Carolina, Florida and Montana; other states on request.
+Send me the county and the parcel number (APN) or address in a message. I check that the public data for your parcel is good enough. I have made examples in Texas, Florida and Montana; other states on request.
 
 GOOD FOR
 Land agents, land investors and owners selling vacant land, acreage, ranch land or lots.
@@ -85,7 +85,7 @@ Q: Is the boundary exact?
 A: It is the official mapped outline from the county or state parcel data. It is not a legal survey, and it can differ from the deed.
 
 Q: Can you do my state?
-A: I have made examples in Texas, North Carolina, Florida and Montana. For other places, send me the county and parcel number first and I will check.
+A: I have made examples in Texas, Florida and Montana. For other places, send me the county and parcel number first and I will check.
 
 Q: How recent is the aerial photo?
 A: It is the best public photo I can use for your area. It can be a few years old, and the date is on the fact sheet.

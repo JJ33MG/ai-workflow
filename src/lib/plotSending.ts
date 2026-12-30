@@ -16,6 +16,7 @@ import {
   type DraftMail, GAP, HOURS, KINDS, type OutreachSettings, buildPlotMessage, cleanDetails, countryGate, mailIssues, outreachSettings,
   postalAddressIssue, prospectZone, quoteOnPage, readInbound, sendingDay, visibleText, warmupCap, warmupDay,
 } from "./plotOutreach.js";
+import { CLOSED_STATES } from "./plotListing.js";
 import { NOUNS, caption, checkOwnStill, ownCaption, plotVariant, standardText, stillFor, swapStandard } from "./plotStills.js";
 import { safeFetch } from "./safeFetch.js";
 
@@ -175,6 +176,7 @@ export async function addProspect(b: Record<string, unknown>): Promise<Result<{ 
   if (!/^https:\/\//i.test(p.reasonUrl) || p.reason.length < 10) return no(400, "reason (minstens 10 tekens) en reasonUrl (https) zijn nodig: waarom dit bedrijf");
   const bad = addressIssue(p);
   if (bad) return no(400, bad);
+  if (p.country === "US" && CLOSED_STATES.includes(p.region ?? "")) return no(400, "North Carolina slaan we over (Jarne, 30 dec)");
   const timeZone = prospectZone(p.country, p.region, text(b.timeZone, 60) || null);
   if (!timeZone) return no(400, "tijdzone onbekend: geef region (2 letters, VS) of timeZone (bv. America/Chicago)");
   if (await isSuppressed(p.email)) return no(409, "dit adres heeft zich afgemeld of is geblokkeerd");

@@ -82,12 +82,14 @@ export const DROP = {
   name: "naam wijst niet op grond", shared: "geen eigen site (portaal of netwerk)", robots: "robots.txt laat ons niet toe", down: "site antwoordt niet", blocked: "site weigert onze lezer",
   houses: "vooral huizen, geen kavel gevonden", refuses: "wil geen ongevraagde mails", address: "geen zichtbaar adres op eigen domein", suppressed: "afgemeld of al bekend adres", mail: "adres ontvangt geen mail",
   noListing: "geen kavelpagina gevonden", overview: "alleen een overzichtspagina, geen pagina per kavel", acres: "kavel zonder acres (minstens 2)", sold: "kavel verkocht of in optie", lease: "te huur, niet te koop",
-  sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", proof: "eerste alinea niet te bewijzen",
+  sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", closed: "ligt in een staat die we overslaan", proof: "eerste alinea niet te bewijzen",
 } as const;
 export type DropReason = (typeof DROP)[keyof typeof DROP];
 
 /** States whose parcel outlines we can look up ourselves. */
-export const DRAWABLE_STATES = ["TX", "NC", "FL", "MT", "CO"];
+export const DRAWABLE_STATES = ["TX", "FL", "MT", "CO"];
+/** No mail about land here (Jarne, 30 Dec): North Carolina asks a surveyor's licence for measured maps. */
+export const CLOSED_STATES = ["NC"];
 export const MIN_ACRES = 2;
 const STATE_ANY = [...Object.values(US_STATES)].sort((a, b) => b.length - a.length).concat(Object.keys(US_STATES)).join("|");
 const STATE_AT = new RegExp(`(?:,|\\bCounty)\\s+(${STATE_ANY})\\b(?!\\s+County)`);
@@ -131,6 +133,7 @@ export function judgeListing(html: string, url: string, region: string | null): 
   if (VIDEO_CODE.test(html) || VIDEO_WORDS.test(text)) return no(DROP.video);
   const named = STATE_AT.exec(`${title}\n${text}`)?.[1], state = named ? stateCode(named) : region;
   const mapped = /\.km[lz]\b/i.test(main) || /-?\d{2}\.\d{4,}\s*°?\s*,\s*-?\d{2,3}\.\d{4,}/.test(text) || /\b(APN|PIN|tax id|geo id|property id|parcel\s*(id|number|no\.?|#))\W{0,8}(?=[\w.-]*\d)[\w.-]{5,}/i.test(text);
+  if (state && CLOSED_STATES.includes(state)) return no(DROP.closed);
   if (!mapped && !(state && DRAWABLE_STATES.includes(state))) return no(DROP.parcel);
   return { ok: true, listing: { url, title, acres: own, main, text, state, parcel: mapped ? "kaartgegevens op de pagina" : `percelen van ${US_STATES[state!]} zijn openbaar` } };
 }

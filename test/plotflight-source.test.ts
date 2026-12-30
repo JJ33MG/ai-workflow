@@ -75,10 +75,10 @@ describe("PlotFlight source label on the site", () => {
     const p = readFileSync(`${SITE}/privacy/index.html`, "utf8");
     expect(p).toMatch(/one of our ads/); expect(p).toContain("sets no cookies"); expect(p).not.toContain("Only what you type");
   });
-  it("the ads' landing page orders the $99 land video and names the four states of the ads", () => {
+  it("the ads' landing page orders the $99 land video and names the three states of the ads", () => {
     const html = readFileSync(`${SITE}/vacant-land-marketing-video/index.html`, "utf8");
     const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-    expect(main).toContain("made examples in Texas, Florida, North Carolina and Montana");
+    expect(main).toContain("made examples in Texas, Florida and Montana");
     expect(main).toContain('href="/order?package=land"'); expect(main).not.toContain("package=agency10");
     expect(main).toContain("$99");
   });

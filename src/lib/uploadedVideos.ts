@@ -17,6 +17,7 @@ export const PREPARED_FILMS = [
   "7df0f1f7dd26069f.mp4", "2a6fc8741f7c6748.mp4", // beemster
   "b1e0ad16181150d0.mp4", "4c833dcb06526a19.mp4", // zwalm
   "fcffafcb8d1f2da1.mp4", "e4e03be932f99586.mp4", // tieltwinge
+  "078c33b5b086696c.mp4", "5b367cb0a82a9a5f.mp4", // watauga, off the site since 30 Dec
 ];
 
 /** The sites and pages the Brain serves (all in the Docker image). */
