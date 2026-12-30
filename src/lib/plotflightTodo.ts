@@ -64,8 +64,12 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
     // 28 Dec: Jarne approved a Google Search test of €8 a day; the account needs the mailbox (its login, and answers to customers).
     // 28 Dec: Jarne switched the campaign on; the Brain cannot read Google Ads, so the clicks come from his screenshot.
     { id: "pf-google-ads", manual: true, priority: "deze-week", impact: 3, doc: "plotflight-ads", link: "https://ads.google.com/aw/campaigns",
-      title: "PlotFlight: stuur Claude op donderdag 31 december één schermafdruk van je Google-campagne (2 min)",
+      title: "PlotFlight: stuur Claude op woensdag 6 januari één schermafdruk van je Google-campagne (2 min)",
       detail: "De proef loopt sinds 28 dec: €8 per dag, hooguit €168, uiterlijk tot en met 17 januari. De aanvragen ziet de Brain zelf, de klikken en kosten niet. Vraagt Google om je identiteit te bevestigen, doe dat dan meteen: anders kunnen de advertenties stilvallen." },
+    // 30 Dec: Google was never told about the site (Bing was); without this we cannot see whether Google shows it at all.
+    { id: "pf-gsc", manual: true, priority: "dringend", impact: 3, link: "https://search.google.com/search-console/welcome",
+      title: "PlotFlight: meld plotflight.com aan bij Google Search Console (5 min, gratis)",
+      detail: "Zo vindt Google onze pagina's sneller en zien we op welke woorden mensen ons vinden. 1) Open de link en log in met hello@plotflight.com. 2) Kies links Domain (Domein), typ plotflight.com en klik Continue. 3) Vraagt Google om een TXT-record, stuur die tekst naar Claude (het is geen geheim): Claude zet hem erin en jij klikt daarna op Verify. 4) Open links Sitemaps, plak https://plotflight.com/sitemap.xml en klik Submit." },
     // 29 Dec: the gig is live (Jarne made it); Claude reads the inbox once the Fiverr connector is signed in.
     { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 3, link: "https://claude.ai/customize/connectors",
       title: "PlotFlight: log de Fiverr-koppeling van Claude in met je PlotFlight-account en zet meldingen aan in de Fiverr-app (5 min)",

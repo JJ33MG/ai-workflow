@@ -15,9 +15,9 @@ const pricesOk = (t: string) => { for (const m of t.matchAll(/\$\d+/g)) expect(P
 
 describe("Google Search ads document", () => {
   const heads = blocks(ads, "Koppen"), descs = blocks(ads, "Beschrijvingen"), keys = blocks(ads, "Zoekwoorden");
-  it("has three groups: 5-18 phrase or exact keywords, 10-15 headlines of 30, 4 descriptions of 90", () => {
+  it("has three groups: 5-40 phrase or exact keywords, 10-15 headlines of 30, 4 descriptions of 90", () => {
     expect([heads.length, descs.length, keys.length]).toEqual([3, 3, 3]);
-    for (const k of keys) { expect(k.length).toBeGreaterThanOrEqual(5); expect(k.length).toBeLessThanOrEqual(18); for (const x of k) expect(x).toMatch(/^("[^"]+"|\[[^\]]+\])$/); }
+    for (const k of keys) { expect(k.length).toBeGreaterThanOrEqual(5); expect(k.length).toBeLessThanOrEqual(40); for (const x of k) expect(x).toMatch(/^("[^"]+"|\[[^\]]+\])$/); }
     for (const h of heads) { expect(h.length).toBeGreaterThanOrEqual(10); expect(h.length).toBeLessThanOrEqual(15); expect(new Set(h).size).toBe(h.length); for (const x of h) { expect(x.length, x).toBeLessThanOrEqual(30); expect(x).not.toContain("!"); } }
     for (const d of descs) { expect(d).toHaveLength(4); for (const x of d) expect(x.length, x).toBeLessThanOrEqual(90); }
     expect(new Set(keys.flat()).size).toBe(keys.flat().length);
@@ -60,7 +60,7 @@ describe("ads-plan.json, what the script in Google Ads reads", () => {
     expect(same(plan)).toEqual(same(built));
   });
   it("bids on land only, never on homes", () => {
-    for (const k of plan.groups.flatMap((g: { keywords: string[] }) => g.keywords)) { expect(k).toMatch(/land|acreage|ranch|farm|parcel|property line/); expect(k).not.toMatch(/home|house|real estate/); }
+    for (const k of plan.groups.flatMap((g: { keywords: string[] }) => g.keywords)) { expect(k).toMatch(/land|acreage|ranch|farm|parcel|property|vacant lot/); expect(k).not.toMatch(/home|house|real estate/); }
   });
 });
 

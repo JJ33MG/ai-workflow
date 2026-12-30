@@ -115,7 +115,10 @@
   "0e11240280aff057": "YouTube and Instagram only show something special (Jarne, 30 Dec: \"voor YouTube en Instagram moeten we dan ech",
   "5fefda528d26a51a": "YouTube and Instagram: a mix, with something special in it (Jarne, 30 Dec: \"voor YouTube en Instagram moeten w",
   "7113402a7f1545e3": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit",
-  "f975c202ac4322b8": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter "
+  "f975c202ac4322b8": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter ",
+  "b76b68574b206f74": "Games: know exactly why, or make a new one (Jarne, 30 Dec, on CrazyGames refusing Plank to Paradise with 15/20",
+  "6f7322fd8d2acfa7": "Found on Google, in Europe too (Jarne, 30 Dec: \"veel meer zoekwoorden waarop dat wij kunnen teruggevonden word",
+  "2a2c05d81d5e7bb5": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter "
  },
  "vervallen": [
   {
@@ -141,6 +144,12 @@
    "regel": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter ",
    "datum": "2026-12-30",
    "reden": "ads-plan.json bestaat nu"
+  },
+  {
+   "hash": "f975c202ac4322b8",
+   "regel": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter ",
+   "datum": "2026-12-30",
+   "reden": "Jarne 30 dec: Google, Europa en spelletjes"
   }
  ]
 }

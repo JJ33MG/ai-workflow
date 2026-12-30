@@ -5,7 +5,7 @@
 advertenties klaar. Het stopt de campagne rond €160 of na 21 dagen, zolang het op "elk uur" staat (door Jarne te bevestigen).
 
 **Bijgestuurd op 30 december:** in 3 dagen 2 vertoningen, 1 klik en €1,32. De woorden waren zo precies dat bijna niemand ze
-intikt. Er kwamen 24 bredere woorden over grond bij (geen huizen); teksten, budget, staten en stopregels bleven gelijk. Het
+intikt. Er kwamen in twee stappen 61 bredere woorden over grond bij (Jarne: "veel meer zoekwoorden waarop dat wij kunnen teruggevonden worden") en 11 uitsluitingen, zoals belasting en veiling (geen huizen); teksten, budget, staten en stopregels bleven gelijk. Het
 script haalt ze op uit `plotflight.com/ads-plan.json`. Op 6 januari kijken we opnieuw.
 
 ## Kort
@@ -81,6 +81,15 @@ Getoond pad: `Land-Video` / `From-Map-Data`
 "farm listing video"
 "virtual tour of land"
 "land virtual tour"
+"land video"
+"video of my land"
+"aerial video of my property"
+"farm land video"
+"acreage flyover video"
+"3d land video"
+"3d video of land"
+"video to sell land"
+"land listing photos"
 [video for land listing]
 [land for sale video]
 ```
@@ -139,6 +148,24 @@ Getoond pad: `Land-Marketing` / `Video`
 "advertise land for sale"
 "where to list land for sale"
 "ranch marketing"
+"sell land by owner"
+"sell vacant land by owner"
+"best way to sell land"
+"how to sell a vacant lot"
+"how to sell acreage"
+"how to sell a ranch"
+"how to sell farm land"
+"sell land online"
+"sell vacant land online"
+"list my land for sale"
+"websites to sell land"
+"where to advertise land for sale"
+"land marketing ideas"
+"land marketing strategies"
+"land advertising"
+"farm and ranch marketing"
+"marketing for land agents"
+"marketing for land investors"
 [market land for sale]
 [marketing land for sale]
 ```
@@ -197,6 +224,16 @@ Getoond pad: `Land-Video` / `No-Drone`
 "aerial land photography"
 "drone footage of land"
 "drone for land for sale"
+"drone video of property"
+"drone pictures of property lines"
+"drone property lines"
+"land photography"
+"ranch drone photography"
+"acreage drone photography"
+"farm land drone photography"
+"cost of drone photography for land"
+"aerial photos of my property"
+"aerial video of property"
 [drone video of property lines]
 ```
 
@@ -315,6 +352,18 @@ Op campagneniveau, als woordgroep. Google sluit meervouden niet vanzelf uit, daa
 "cheap land"
 "wedding"
 "roof"
+"tax"
+"taxes"
+"capital gains"
+"calculator"
+"auction"
+"auctions"
+"deed"
+"deeds"
+"how to buy"
+"inspection"
+"inspections"
+"repair"
 ```
 
 Na 3 dagen, en daarna twee keer per week, kijken we op welke echte zoekopdrachten geklikt werd en vullen we deze lijst aan.
