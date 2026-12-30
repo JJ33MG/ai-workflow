@@ -108,7 +108,7 @@ export const ALL_EXAMPLES = [
   {
     slug: 'crescent', live: true, order: 'fl_crescent_lake', type: 'land', kind: 'Lakefront acreage', focus: [0.45, 0.45], where: 'Putnam County', region: 'Florida', acres: 15.8, title: '15.8 acres on <i>Crescent Lake</i>',
     terrain: 'Vacant, mostly level land on Crescent Lake in Crescent City, about 0.6 miles by road from its center, with a highway on one side and the water on the other. The aerial photo is from January 2023.', // buildings_on_lot 0, slope, near.town.drive_mi 0.6, imagery.date
-    wide: FILM('85731966759b7af2'), tall: FILM('8f9ab3d1d1af96b3'), seconds: 64, made: '2026-12-27',
+    wide: FILM('84e248297c26e47b'), tall: FILM('9e7097a52ecef9ae'), seconds: 64, made: '2026-12-27',
     sheet: '/sample-sheet-crescent.pdf',
     facts: [
       ['Size', '15.8 acres', 'By the mapped outline; 14.60 acres on the tax roll · Putnam County Property Appraiser via Florida Department of Revenue'], // gis_acres 15.85, legal_acres 14.6
@@ -170,7 +170,7 @@ export const ALL_EXAMPLES = [
   {
     slug: 'llano', live: true, order: 'llano_10931', type: 'land', kind: 'Lake waterfront', focus: [0.49, 0.38], where: 'Llano County', region: 'Texas', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
     terrain: 'A vacant waterfront peninsula on Lake Lyndon B. Johnson, about 1.5 miles by road from Sunrise Beach Village City Hall. Mostly gentle ground, and nearly two thirds of it in a FEMA flood zone.', // imp_value 0, near.water.named, city, near.town.drive_mi 1.5, measured to spot
-    wide: FILM('1d0ec21bcb0b77da'), tall: FILM('37c301fd9fd66855'), seconds: 46, made: '2026-12-26',
+    wide: FILM('825c4377ed9a978e'), tall: FILM('d4051d9ceaad72f3'), seconds: 46, made: '2026-12-26',
     sheet: '/sample-sheet-llano.pdf',
     facts: [
       ['Size', '2.2 acres', `GIS outline; deeded acreage not published · ${SRC.size('Llano')}`],                // gis_acres 2.22, legal_acres 0
@@ -275,7 +275,7 @@ export const PRICING = {
   // Land first: the land parcel video is the lead product.
   private: [
     { id: 'land', name: 'Land parcel video', price: 99, detail: 'Official boundary on lidar terrain, access road, with the full fact sheet' },
-    { id: 'home', name: 'Home neighbourhood video', price: 49, detail: 'Your home in its street and surroundings from the aerial photo, with the fact sheet' },
+    { id: 'home', name: 'Home neighborhood video', price: 49, detail: 'Your home in its street and surroundings from the aerial photo, with the fact sheet' },
     ...(houseLive ? [{ id: 'home_inside', name: 'House film, outside and inside', price: HOUSE.price, detail: `The land and its facts from above, the house in 3D, then up to ${HOUSE.maxRooms} rooms from your own photos. Within ${HOUSE.hours} hours of payment, once all photos are in` }] : []),
   ],
   // Add-on for single orders only (home, land).

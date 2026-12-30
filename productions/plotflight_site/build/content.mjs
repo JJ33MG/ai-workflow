@@ -202,12 +202,12 @@ export const LANDINGS = [
   {
     slug: 'real-estate-flyover-video', nav: 'Real estate flyover', pkg: 'home',
     title: 'Real estate flyover video for home listings — PlotFlight',
-    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street and the key facts, from official map data. ' + money(HOME.price) + ' per home, by email within 24 hours.',
-    serviceName: 'Real estate neighbourhood flyover video',
+    desc: 'A 3D neighborhood flyover for a home listing: the house in its street and the key facts, from official map data. ' + money(HOME.price) + ' per home, by email within 24 hours.',
+    serviceName: 'Real estate neighborhood flyover video',
     eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
     lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in under a minute.',
     art: 'llano', // a lot beside homes on a lake; the home example (type 'home' in config.mjs) gets its own block on this page
-    body: `<h2>What a neighbourhood flyover shows</h2>
+    body: `<h2>What a neighborhood flyover shows</h2>
 <p>The video opens over the area, moves in on the home and shows it from several sides, with the key facts one at a time: lot size, street frontage, terrain, flood zone and the nearest school. The fact sheet adds what the public registers say about the plot, such as flood zone and zoning, each with its source.</p>
 <h2>For agents: a flyover for every listing</h2>
 <p>Booking a drone for every listing is slow and expensive: a drone shoot usually takes days or weeks to schedule. With a flyover from official map data, the video can be ready before the listing goes live. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) and bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} carry your logo; bundles bring the price to ${lowPer}–${highPer} per property.</p>
@@ -218,7 +218,7 @@ export const LANDINGS = [
 <p>${COVERAGE.full}</p>
 <p>For land, the flyover shows the most: the boundary, the slope and the road. See the <a href="/land-listing-video">land listing video</a>.</p>`,
     faq: [
-      ['Does it work for apartments?', 'It shows the building in its neighbourhood. Because buildings are part of the aerial photo, it does not single out one flat inside a block; tell us in the notes and we will say what is possible.'],
+      ['Does it work for apartments?', 'It shows the building in its neighborhood. Because buildings are part of the aerial photo, it does not single out one flat inside a block; tell us in the notes and we will say what is possible.'],
       ['How do I send many listings?', `Take the ${PLAN.name} and send an address whenever a listing comes in (${PLAN.count} a ${PLAN.per}), or order a bundle and list the addresses in the notes.`],
     ],
   },

@@ -445,7 +445,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     for (const p of ["/", "/pricing"]) {
       const card = pages[p].slice(pages[p].indexOf('<div class="pc dense">'), pages[p].indexOf("Agencies &amp; investors"));
       expect(card, p).toContain(`data-ex="${h.slug}"`);                       // the private card's picture is the home
-      expect(card, p).toMatch(/Home neighbourhood video<small>[^<]*<a href="\/real-estate-flyover-video#home-example">see a home example<\/a>/);
+      expect(card, p).toMatch(/Home neighborhood video<small>[^<]*<a href="\/real-estate-flyover-video#home-example">see a home example<\/a>/);
     }
     const [, strip] = blocksOf(pages["/"]);
     expect(strip.slice(0, 6), "the home is in the strip's first row").toContain(h.slug);

@@ -104,7 +104,7 @@ type OrderLike = PlotOrder & { id: string };
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const first = (name: string) => name.split(/\s+/)[0] || "there";
-const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video", home_inside: "House film, outside and inside", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview still", custom: "Custom order" };
+const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighborhood video", home_inside: "House film, outside and inside", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview still", custom: "Custom order" };
 const KIT_TEXT = "the listing kit (5 stills, a 15-second teaser and a square version)";
 const labelOf = (o: PlotOrder) => PACKAGE_LABEL[o.package] + (o.kit ? " with " + KIT_TEXT : "");
 

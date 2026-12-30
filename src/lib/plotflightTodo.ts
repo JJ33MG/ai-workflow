@@ -13,7 +13,7 @@ import { mailboxProof } from "./plotSending.js";
 export const BUSINESS_ID = "plotflight";
 
 const LINK_LABEL: Record<string, string> = {
-  home: "Home neighbourhood video, $49", home_kit: "Home video + listing kit, $78", land: "Land parcel video, $99", land_kit: "Land video + listing kit, $128",
+  home: "Home neighborhood video, $49", home_kit: "Home video + listing kit, $78", land: "Land parcel video, $99", land_kit: "Land video + listing kit, $128",
   bundle10: "10 videos, $390", bundle25: "25 videos, $790", plan5: "Agency plan, $149 per month (terugkerend abonnement)",
 };
 
