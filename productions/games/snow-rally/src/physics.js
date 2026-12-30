@@ -17,7 +17,7 @@ export const STYLE = { corner: 1, straight: 1, slide: 1, brake: 1, jump: 1, line
 export function makeCar(T, s, d, spec = null) {
   const p = T.pos(s, d);
   return { spec: { ...SPEC, ...spec }, x: p.x, z: p.z, y: T.height(s, d, p.x, p.z, 0), h: p.h, vx: 0, vz: 0, vy: 0, yaw: 0, steer: 0, s, d, slip: 0, speed: 0, vf: 0, ice: 0, air: false, airTime: 0, landed: 0, wall: 0, bump: 0, spin: 0, gear: 1, rpm: 0.2, roll: 0, pitch: 0, comp: 0, throttle: 0, braking: 0,
-    stun: 0, down: 0, tum: 0, tumRate: 0, safe: 0, stuck: 0, event: null, land: null, respawned: false, crashes: 0, hits: 0, scrapes: 0, airTotal: 0, airBest: 0 };
+    stun: 0, down: 0, tum: 0, tumRate: 0, safe: 0, stuck: 0, noWay: 0, wayS: s, event: null, land: null, respawned: false, crashes: 0, hits: 0, scrapes: 0, airTotal: 0, airBest: 0 };
 }
 
 // ---------------------------------------------------------------- crashes
@@ -234,7 +234,9 @@ export function stepCar(c, input, T, dt = STEP) {
   // (or bouncing on top of something: hanging in the air without moving on)
   c.stuck = Math.hypot(c.vx, c.vz) < 1.6 && (c.air ? c.airTime > 1.2 : input.gas > 0.3) ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
   if (lost) { c.event = { grade: "crash", kind: pit?.floor === "lava" || T.pool ? "lava" : T.sea && c.y < T.sea.y ? "sea" : "fall", n: 20, x: c.x, z: c.z }; c.crashes++; respawn(c, T); c.speed = c.vf; return; }
-  if (far || c.stuck > 1.6) { respawn(c, T); return; }
+  // rocking against a bank: five seconds of trying without three metres of progress
+  if (Math.abs(c.s - c.wayS) > 3) { c.wayS = c.s; c.noWay = 0; } else if (input.gas > 0.3 || input.brake > 0.3) c.noWay += dt;
+  if (far || c.stuck > 1.6 || c.noWay > 5) { c.noWay = 0; respawn(c, T); return; }
   c.comp *= 1 - 5 * dt; c.bump *= 1 - 4 * dt;
   c.vf = vf; c.speed = Math.hypot(c.vx, c.vz);
   // gears are only for the ears and the rev bar

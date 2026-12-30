@@ -20,6 +20,7 @@ import { mean, solo } from "../productions/games/snow-rally/tools/garage.mjs";
 
 type Spec = Record<string, number>;
 const KEYS: string[] = G.CARS.map((c: { key: string }) => c.key), WORLDS: string[] = G.WORLD_KEYS, fresh = G.newGarage();
+const OLD_BRAKKA = { vmax: 0.985, accel: 0.99, brake: 1.15, grip: 0.99, ice: 1.2, rough: 1, hand: 1, turn: 0.96, mass: 1.1 }; // as it was when it hung
 const everything = () => G.award(fresh, { medals: 36 }).garage;
 
 describe("snow rally garage: cars and numbers", () => {
@@ -27,6 +28,11 @@ describe("snow rally garage: cars and numbers", () => {
     for (const w of [null, ...WORLDS]) expect(G.specOf(fresh, w)).toEqual(SPEC);
     expect(G.liveryOf(fresh)).toMatchObject({ paint: "#00979b", second: "#00979b", stripe: "#f4502f", rim: "#f8efdc", trim: "#0c3f49", num: "27", name: "NORDLIGHT" });
     expect(shapeOf("pikko")).toBeUndefined();
+  });
+  it("never leaves a car rocking against a bank: these two runs once hung until the time limit", async () => {
+    // @ts-expect-error plain JavaScript module of the game, no types
+    const { solo } = await import("../productions/games/snow-rally/tools/garage.mjs");
+    for (const [k, car, seed] of [["gorge", "brakka", 41], ["aurora", "vindra", 10]] as const) { const T = makeTrack(courseOf(k)), r = solo(T, { ...G.specOf(fresh, T.world ?? "snow", car), ...(car === "brakka" ? OLD_BRAKKA : {}) }, "beginner", seed); expect(r.done, k).toBe(true); }
   });
   it("no car is better than another in everything", () => {
     const all = (k: string) => WORLDS.flatMap((w) => { const { mass: _m, ...s } = G.specOf(fresh, w, k) as Spec; return Object.values(s); });

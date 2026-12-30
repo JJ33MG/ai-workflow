@@ -10,7 +10,7 @@ export const SAFE = { vmax: [0.95, 1.08], accel: [0.88, 1.15], brake: [0.85, 1.2
 /** `medals`: how many medals open it (every course and level has one). The first one is today's car: all 1, never to change. */
 export const CARS = [
   { key: "pikko", name: "Pikko", kind: "Hatch", line: "No weak spot. At home everywhere.", medals: 0, spec: {}, on: {}, paint: "teal", num: 27 },
-  { key: "brakka", name: "Brakka", kind: "Saloon", line: "Bites into snow, stops early.", medals: 2, spec: { vmax: 0.985, accel: 1.0, brake: 1.15, ice: 1.2, turn: 0.96, mass: 1.1 }, on: { snow: 1.055, desert: 0.995, volcano: 0.99 }, paint: "red", num: 8 },
+  { key: "brakka", name: "Brakka", kind: "Saloon", line: "Bites into snow, stops early.", medals: 2, spec: { vmax: 0.99, accel: 1.05, brake: 1.15, ice: 1.2, turn: 0.96, mass: 1.1 }, on: { snow: 1.055, desert: 0.995, volcano: 0.99 }, paint: "red", num: 8 },
   { key: "skarv", name: "Skarv", kind: "Buggy", line: "Jumps off the line. Loves sand.", medals: 5, spec: { vmax: 0.96, accel: 1.075, brake: 0.92, hand: 1.12, turn: 1.04, rough: 1.15, mass: 0.85 }, on: { desert: 1.03, snow: 0.97, autumn: 0.96, volcano: 0.985 }, paint: "yellow", num: 41 },
   { key: "langfar", name: "Langfar", kind: "Wagon", line: "Long and calm. Made for mud.", medals: 9, spec: { accel: 0.985, turn: 0.95, ice: 1.15, hand: 0.92, mass: 1.1 }, on: { autumn: 1.06, desert: 0.99 }, paint: "green", num: 12 },
   { key: "bjarg", name: "Bjarg", kind: "Pickup", line: "Heavy. Cuts corners over ash and rock.", medals: 14, spec: { vmax: 0.98, brake: 0.95, rough: 1.3, turn: 0.95, mass: 1.2 }, on: { volcano: 1.07, snow: 0.985 }, paint: "orange", num: 63 },
