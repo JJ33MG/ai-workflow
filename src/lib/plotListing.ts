@@ -111,6 +111,7 @@ const BADGE = /<(?!(?:a|option|li|label|button)\b)[a-z][^>]*>\s*(sold|pending|sa
 const isSold = (title: string, text: string, main: string, before: string, html: string) =>
   /\b(sold|pending|under contract|under option|contingent|off[- ]market|auction)\b/i.test(title) || /\bSOLD\b/.test(text)
   || /\b(sale pending|pending sale|under contract|under option|no longer available|off[- ]market|has (been )?sold|recently sold)\b|\bstatus\W{0,12}(sold|pending|contingent|closed|inactive|expired|withdrawn|leased)\b/i.test(text)
+  || /\bhighest bidder\b|\b(land |online |public |farm |farmland )?auction (date|terms|will be|is scheduled|ends|closes|starts|begins)\b/i.test(text) // over before our film arrives
   || BADGE.test(before) || BADGE.test(main) || /\b(class|alt)\s*=\s*["'][^"']*\b(sold|under-contract|sale-pending)\b/i.test(main) || /schema\.org\/(SoldOut|OutOfStock|Discontinued)/i.test(html);
 /** Anything on the page that is or plays a video; a link to the firm's YouTube channel is none. */
 const VIDEO_CODE = /youtube(-nocookie)?\.com\/(embed|watch|shorts|live|v\/|iframe_api)|youtu\.be\/|player\.vimeo|vimeo\.com\/(video\/)?\d|<video\b|\.(mp4|webm|mov|m3u8)\b|matterport|wistia|\bdata-(video|youtube|vimeo)[\w-]*\s*=\s*["'][^"']+["']|["']video[_-]?(url|id|src|link)["']\s*:\s*["'][^"']+["']/i;

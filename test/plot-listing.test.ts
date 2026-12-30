@@ -48,6 +48,9 @@ describe("which listing", () => {
     expect(why(judge({ status: "SOLD" }))).toBe(DROP.sold);
     expect(why(judge({ status: "Under Contract" }))).toBe(DROP.sold);
     expect(why(judge({ extra: "<p>Status: Pending</p>" }))).toBe(DROP.sold);
+    // An auction is over before our mail and film arrive (30 Dec: a 135-acre auction farm got a draft).
+    for (const t of ["Sold as one Tract to the highest bidder", "The auction will be held January 8 at 10 AM", "Auction date: Jan 8"]) expect(why(judge({ extra: `<p>${t}</p>` })), t).toBe(DROP.sold);
+    expect(judge({ extra: "<p>Ten minutes from the Millville livestock auction barn</p>" }).ok).toBe(true);
     expect(why(judge({ extra: '<script type="application/ld+json">{"availability":"https://schema.org/SoldOut"}</script>' }))).toBe(DROP.sold);
     for (const v of ['<iframe src="https://www.youtube.com/embed/abc"></iframe>', '<a href="https://youtu.be/abc">x</a>', '<iframe data-src="https://player.vimeo.com/video/1"></iframe>', "<video src='/a.mp4'></video>",
       '<iframe src="https://my.matterport.com/show/?m=1"></iframe>', "<p>Watch the drone video</p>", "<button>Video Tour</button>", '<script>{"videoUrl":"https://cdn.test/x"}</script>'])
