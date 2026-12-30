@@ -1,0 +1,423 @@
+# mood|pause|text|pictures|what happens on screen
+== O Opening
+tense|.3|Four rulers. Four terrible endings.|L-STAGE,Q-FACE,B-FACE,C-FACE,W-FACE|Four portraits drop out of the dark one by one, eyes shut; candles flare
+punch|.35|This one was hidden behind dead fish.|Q-a2|Carriage and fish cart, guard holds his nose
+dry|.35|This one went into vinegar.|B-BARREL|Emperor's crown pokes out of a barrel; a drip
+tense|.3|This one had far too many doctors.|C-BED,DOC|King in bed; doctors' heads pop up all around him
+punch|.45|And this one did not fit in his own grave.|W-TOMB|Big king on a slab, small hole below; mason holds up a measuring stick
+ask|.5|So whose ending was worse?|L-STAGE|All four open one eye and look at each other
+plain|.25|Pick one now. Say it out loud.|L-STAGE,HANDS|A pointing hand slides along the four portraits
+dry|.45|You will change your mind. Probably twice.|L-STAGE|Hand slips to the next portrait, then the next
+plain|.25|Here are the rules.|L-STAGE,PROP-CARDS|Three blank cards fly in
+plain|.2|Every ruler gets three cards.|PROP-CARDS|Cards land under each portrait
+plain|.2|Card one. How silly was it?|PROP-CARDS|Jester hat icon, dial 0-10
+plain|.2|Card two. How slow was it?|PROP-CARDS|Snail icon, dial 0-10
+tense|.3|Card three. What happened to the body after?|PROP-CARDS|Coffin icon, dial 0-10
+hush|.35|That last card stays face down until the end.|PROP-CARDS|Card three flips over and is nailed shut
+punch|.5|And it can change everything.|PROP-CARDS|The nailed card shakes by itself
+== Q Qin Shi Huang
+build|.35|Our first ruler is Qin Shi Huang.|Q-c2|He rises behind his map, torches flare; name plate
+plain|.3|He became king as a boy.|Q-CAST,P-THRONE|Same robe, far too large, small king swinging his legs on the throne
+build|.25|Then he conquered every rival kingdom.|Q-c2|Arm sweeps the wooden kings off the map
+punch|.45|He was the first man to rule all of China.|Q-c2|Whole map turns one colour, his grin
+plain|.25|So he needed a bigger title.|Q-CAST,P-THRONE|Servant swaps a small crown for a huge one
+dry|.45|King was no longer enough. He became First Emperor.|Q-CAST,P-THRONE|Crown so heavy his head tips
+plain|.3|He gave the whole country one money and one way of writing.|P-STREET,TOWN|Many odd coins melt into one round coin
+tense|.35|And he burned the books he did not like.|P-PALACE,SOL|Pile of scrolls on fire, scholar watches from behind a pillar
+hush|.45|So this was not a man you disagreed with.|Q-FACE,COURT|He looks round the room; every head nods at once
+build|.3|He planned a dynasty of ten thousand generations.|P-THRONE,Q-FACE|Endless row of identical emperors behind him
+dry|.6|Remember that number.|P-THRONE|Row fades until only three are left
+tense|.3|But many people wanted him dead.|P-PALACE,Q-CAST|Eyes blink open in every shadow of the hall
+plain|.25|One visitor brought him a map as a gift.|P-MAPROOM,COURT|Bowing visitor unrolls a scroll
+punch|.4|There was a dagger rolled up inside.|P-MAPROOM,HANDS|Blade slides out at the last turn; emperor's eyes grow
+plain|.25|The ancient records tell of a giant with an iron weight.|P-ROAD,SOL|Strongman lifts a huge metal cone behind a bush
+build|.25|He smashed the emperor's carriage to pieces.|P-ROAD,PROP-CART|Cone flies, carriage breaks into planks
+dry|.55|It was the wrong carriage. He had brought a spare.|Q-a2|Second identical carriage rolls into view, curtain twitches
+plain|.3|So assassins could not beat him.|P-ROAD,Q-FACE|He smirks from the window
+tense|.55|But one enemy never needed a dagger. Death.|Q-mirror|Mirror: skeleton in his robe waves
+hush|.35|The First Emperor was terrified of dying.|Q-mirror|He hides behind the mirror, one eye out
+build|.3|So he decided simply not to do it.|Q-FACE,P-THRONE|He crosses the word off a list with a brush (drawn skull crossed out)
+plain|.3|The ancient records say a magician came to him.|P-THRONE,COURT|Magician in tall hat bows deep
+build|.3|He knew of islands where nobody ever dies.|P-HARBOUR|Magician's hands draw misty islands in smoke
+dry|.45|He only needed ships, a crew and a lot of money.|P-HARBOUR,PROP-CHEST|Chest after chest carried past; magician counts
+build|.25|So the emperor gave him a whole fleet.|Q-ships|Ships leave, emperor points
+punch|.3|It came back with nothing.|P-HARBOUR|Ship returns; sailor turns out an empty pocket
+plain|.25|The magician had a good excuse.|P-THRONE,COURT|Magician raises one finger
+punch|.4|A giant fish was blocking the way.|P-HARBOUR,PROP-FISH|He spreads his arms; huge fish shadow rises behind him
+dry|.55|And the emperor believed him.|Q-FACE|Long nod
+build|.3|He sent archers to kill a giant fish.|P-HARBOUR,SOL|Archers fire from the pier, fish shadow sinks
+plain|.35|Then the magician sailed away again. For good.|Q-ships|Magician waves; ship shrinks to a dot
+dry|.55|Well, he was a magician. He disappeared.|P-HARBOUR|He bows on deck; puff of smoke; only his empty hat is left
+plain|.25|But there were others with another idea.|Q-alch|Alchemist lifts his head from the smoke
+hush|.35|Pills, for a man who wants to live forever.|Q-alch|Silver pills drop one by one in the tray
+plain|.3|The idea sounded logical, in those days.|Q-alch|Alchemist writes, nods wisely
+plain|.3|Some metals never rust. They never grow old.|PROP-THERMO|Shiny silver drop next to a rusty nail
+build|.35|So if you eat them, you will not grow old either.|Q-alch,Q-swallow|Emperor flexes, turns to polished metal for a moment
+punch|.45|That is like eating a stone to become a mountain.|P-MOUNTAIN,Q-CAST|He bites on a stone; cut: he stands in the sea as a stone mountain, snow on his hat, gulls
+hush|.3|Many people think they contained mercury.|Q-alch|Ladle pours silver metal, close
+plain|.35|That is the silver metal in old thermometers.|PROP-THERMO|Old thermometer, 2 seconds, label MERCURY; then silver drops roll over the table
+punch|.45|It is beautiful. And it is poison.|PROP-THERMO|He admires himself in a big silver drop; the mirror image becomes a skull; the fly drops
+plain|.3|We do not know what killed him.|Q-swallow|Pill held before open mouth, frozen
+dry|.6|But a diet of poison may not have helped.|Q-swallow|AI CLIP: he swallows, goes green
+tense|.35|Then came his fifth great tour of the empire.|Q-a2,P-ROAD|Long line of carriages under a white-hot sun
+hush|.3|It was the summer of two hundred and ten B C.|P-ROAD|Heat shimmers, wheel turns
+hush|.45|Far from home, he fell ill.|Q-heat|He fans himself, sweat runs, eyelids sink
+tense|.35|Nobody dared to talk about death near him.|Q-heat,COURT|Minister's mouth covered by three hands
+dry|.45|So nobody asked who should be next.|Q-heat|Ministers look at the ceiling, whistling
+hush|.8|And then, at forty-nine, the immortal man died.|Q-heat|AI CLIP: he folds slowly to the side, crown slips
+tense|.35|Now his ministers had a problem.|Q-ministers|Two heads push through the curtains; stare
+plain|.25|The palace was about two months away.|P-MAPROOM,PROP-CART|Tiny carriage on a very long dotted line
+tense|.3|If people heard the news, there could be a revolt.|P-STREET,TOWN|Crowd turns, torches lit one by one
+punch|.35|So they kept the biggest secret in the world.|Q-ministers|They pull the curtains shut
+dry|.5|Only a handful of people knew.|Q-CAST|Five fingers, five nervous faces
+plain|.25|An old chronicle says dinner still came, every day.|Q-dinner|AI CLIP: servant bows deep with steaming bowl, sleeve takes it
+dry|.45|Every day, the plate came back empty.|Q-dinner,Q-CAST|Empty bowl and bones go back; the round eunuch licks his lips and burps; the servant stares
+tense|.35|But inside that carriage lay something dangerous.|Q-b_inside,PROP-LETTER|Scroll with a red seal slides from the dead man's sleeve
+plain|.3|It was a letter. His very last order.|PROP-LETTER,HANDS|Hand picks it up
+plain|.35|It called his eldest son back for the funeral.|Q-FUSU,PROP-LETTER|Serious young man in armour, far away at the wall
+tense|.35|The ministers did not like the eldest son.|Q-CAST|Two men shake their heads slowly
+punch|.45|So they never sent it.|PROP-LETTER,HANDS|Scroll goes into the candle flame
+hush|.35|The ancient records say they wrote a new one.|Q-CAST,PROP-LETTER|Brush moves, tongue out, dead hand's seal pressed on
+hush|.45|In the emperor's name, it told that son to die.|PROP-LETTER,Q-FUSU|Letter's shadow falls over him
+tense|.35|A general warned him. Ask your father first!|Q-FUSU,SOL|General grabs his arm, points at the seal
+hush|.7|But who dares to question the First Emperor? He obeyed.|Q-FUSU|Empty armour on its stand, wind; no joke
+plain|.35|A dead man had just given an order. And it worked.|Q-b_inside|Slow push in on the dead face
+build|.4|His youngest son would get the throne instead.|Q-HUHAI,P-THRONE|Spoiled young man tries the throne for size
+plain|.25|Officials came with questions for the emperor.|Q-dinner,COURT|Official bows at the shut curtain with a scroll
+dry|.55|And somehow, the dead man always had an answer.|Q-b_inside,HANDS|The round eunuch pops up behind the sofa and talks for him; the dead mouth flaps along
+hush|.4|But this was summer.|P-ROAD|Sun grows, everything turns orange
+tense|.4|And a secret like that begins to smell.|Q-k3|Green cloud creeps out under the curtain
+plain|.3|Why? We all have tiny living things in our belly.|PROP-BUGS|Through the emperor's robe into his belly: a little court of germs in minister's hats
+plain|.3|When we die, they keep on eating.|PROP-BUGS|Close: the germs eat with chopsticks
+punch|.45|They make gas. And that gas stinks.|PROP-BUGS|Green bubbles rise; label GAS
+plain|.25|The guards noticed. The horses noticed.|Q-a2|Guard's nose; horse turns its head away
+punch|.35|So the ministers found a solution. Fish.|Q-CAST,PROP-FISH|Minister lifts one finger, then one fish
+plain|.25|They loaded carts full of old, smelly fish.|PROP-CART,PROP-FISH|Fish rain into the cart
+build|.35|Now everything smelled. So nobody could tell.|Q-a2|AI CLIP: convoy rolls, guard walks pinching his nose
+dry|.75|A man who hunted a magic fish, hidden behind fish.|Q-a2,PROP-FISH|At sea: a fish jumps in front of him; cut: that fish in the cart winks
+hush|.35|For weeks they travelled like this.|Q-night|Night road, two lanterns, flies
+tense|.35|Everyone smelled it. Nobody dared to ask.|Q-l2|AI CLIP: four officials walk, eyes sliding to the carriage, hands to noses
+plain|.3|At last they reached the capital.|P-PALACE|Gates open, crowd bows, nose pegs drop
+punch|.4|Only then was the emperor officially dead.|P-PALACE,COURT|Drum beat; banner turns black
+plain|.25|He was buried with thousands of clay soldiers.|Q-clay|Clay army, torchlight passes over faces
+dry|.45|A huge army. A little late.|Q-clay|One clay soldier's eyes move to the coffin
+tense|.35|And his tomb has never been opened.|P-HILL|Green hill, tiny archaeologists at its foot
+plain|.35|The ancient records describe rivers of mercury inside.|P-TOMBMAP|Cutaway of the hill, silver rivers run through a tiny China
+punch|.35|And crossbows, aimed at every visitor.|P-TOMBMAP,PROP-BOW|Row of crossbows turns towards us
+hush|.35|Scientists measured the ground above it.|EXPED,P-HILL|Man in white coat holds a meter to the grass
+punch|.5|There is far too much mercury in it.|EXPED,PROP-THERMO|Needle jumps to the end, he backs away
+dry|.65|Even dead, he still does not like visitors.|P-TOMBMAP|One crossbow follows a butterfly
+plain|.3|And his dynasty of ten thousand generations?|P-THRONE|Endless row of emperors returns
+plain|.3|The new emperor was young, and easy to fool.|Q-HUHAI,P-THRONE|He yawns on the throne
+tense|.3|The old chronicle says his minister showed him a deer.|Q-CAST,PROP-DEER|Round eunuch leads in a deer
+dry|.5|Look, he said. What a lovely horse.|Q-CAST,PROP-DEER|Deer looks behind itself
+plain|.3|The emperor laughed. Is that not a deer?|Q-HUHAI|He points at the antlers
+hush|.35|But the whole court looked at the floor.|COURT|Row of eyes goes down
+punch|.5|And some of them said: horse.|COURT,PROP-DEER|Hands go up one by one; deer sighs
+tense|.45|That is how scared they were of the minister.|Q-CAST|His smile; huge shadow on the wall
+punch|.8|It fell apart about three years after the fish.|P-THRONE|Row falls like dominoes; empty throne spins
+plain|.25|Time for his cards.|L-STAGE,Q-FACE|His portrait close; three cards are dealt beside it
+punch|.4|Silly. Seven out of ten.|PROP-CARDS|The fish convoy plays in a frame; jester card turns: 7
+plain|.35|Slow. Four out of ten.|PROP-CARDS|His hot carriage ride plays in a frame; snail card turns: 4
+dry|.45|The dying was quick. The travelling was not.|Q-night|Carriage crawls past a snail
+build|.35|That makes eleven points. Can anybody beat that?|L-STAGE|7 and 4 run together: 11 POINTS; the last card grows, shakes, stays nailed
+tense|.6|Well. He used fish. The next man got vinegar.|B-BARREL|Barrel rolls into frame and stops
+== B Frederick Barbarossa
+build|.35|Our second ruler is Frederick Barbarossa.|B-HERO|On horseback on a ridge, banner, red beard blowing
+plain|.35|Barbarossa means red beard.|B-FACE|Beard fills the screen
+dry|.5|The name grew on him.|B-FACE,TOWN|His beard grows out of the frame
+build|.35|For thirty-five years he was emperor in Europe.|B-BODY,P-THRONE|Wars and treaties fly past; beard gets longer and greyer
+plain|.25|He was sixty-six when he left for one last war.|B-BODY,P-CASTLE|Servants push him up onto his horse
+tense|.35|He wanted to march to Jerusalem.|P-MAPROOM,HANDS|Finger draws a line right across the map
+plain|.3|He had made this trip before, as a young man.|B-YOUNG,P-ROAD|Same rider, bright red short beard
+tense|.35|That time, a flood hit the camp in the night.|P-TENT,P-RIVER|Rain, tents float away
+plain|.35|He lived, because he was sleeping on a hill.|B-YOUNG,P-TENT|He looks out of his tent, high and dry
+hush|.7|So water had missed him once. Remember that.|P-RIVER|River seen from above; a wave turns like an eye
+plain|.25|Two other kings would take the easy way, by ship.|P-HARBOUR,SOL|Two kings on deck with cups
+punch|.45|Barbarossa chose to walk.|B-BODY,P-ROAD|He rides past with his nose in the air
+build|.3|He took about fifteen thousand men.|SOL,P-ROAD|Column of soldiers without end
+plain|.3|On the way, one village asked them to pay a toll.|P-RIVER,TOWN|Villager holds up a hand and a small bowl
+dry|.6|He burned the village. He did not like waiting in line.|B-FACE,P-RIVER|Smoke behind him, bowl still in the villager's hand
+tense|.3|For two weeks they had almost nothing to eat.|P-ROAD,SOL|Empty pot turned over; a soldier eyes his boot
+dry|.5|Some of them ate horse meat. The horses walked a bit faster.|SOL,PROP-HORSE|Horse sees the cooking pot and overtakes everyone
+tense|.35|They were attacked day after day.|SOL,P-FIELD|Shields up, arrows land all around him
+plain|.3|The enemy even offered him a deal.|SOL,P-FIELD|Messenger with a white flag
+plain|.3|Pay us three hundred pounds of gold, and pass.|PROP-CHEST,SOL|Scale with a mountain of gold
+dry|.5|Barbarossa said he preferred to use iron.|B-FACE|He lays his sword on the scale; it sinks
+punch|.4|And the old man kept winning.|B-BODY,P-FIELD|He knocks an arrow from his beard
+build|.3|In May he even captured a great city.|P-CITY,SOL|Banner rises over the walls
+build|.35|His son stormed the walls. He fought the army outside.|B-SON,B-HERO|Split picture: young beard on a ladder, old beard on a horse
+plain|.3|Far away, the great Saladin heard about it.|P-TENT,SALADIN|Ruler in turban lowers his cup
+tense|.4|He was so worried that he sent troops north.|SALADIN,P-MAPROOM|He moves half his wooden soldiers up the map
+build|.45|After that, nobody seemed able to stop him.|B-HERO|He rides straight at us, slow
+tense|.75|Three weeks later, he met water again.|B-RIVER|Music stops; calm little river, one duck
+hush|.35|It was the tenth of June, and terribly hot.|B-RIVER,B-ILL|Sweat drips from his helmet, sun blazes
+plain|.25|The army was squeezed along a narrow path.|P-RIVER,SOL|Soldiers stuck like a cork
+tense|.45|And you know how he felt about waiting.|B-FACE|Fingers drum on the saddle
+hush|.4|What happened next? The witnesses do not agree.|P-RIVER,SOL|Three soldiers raise three fingers, all talk at once
+plain|.3|Some say he wanted to cool down with a swim.|B-RIVER,B-BODY|Version 1, sepia frame: he tests the water with a toe
+plain|.3|Some say he tried to swim to the other side.|B-RIVER,B-BODY|Version 2: beard parts the water
+plain|.35|Others say his horse slipped and threw him.|B-RIVER,PROP-HORSE|Version 3: AI CLIP: horse slips, rider goes in with a splash
+hush|.35|But every story ends the same way.|B-RIVER|Three frames slide together
+punch|.9|The river won.|B-RIVER|Only his crown floats by; duck looks at it
+hush|.55|It had waited almost forty-three years.|P-RIVER,B-YOUNG|The wave from the first flood rolls into this one
+dry|.6|He had beaten armies. He was stopped by water.|B-RIVER,SOL|Soldiers stand with hats off, crown bobs away
+dry|.5|For Saladin, the war was going swimmingly.|SALADIN|Saladin puts his toy soldiers back in the box; a small fish swims past
+tense|.35|His soldiers were heartbroken.|SOL,P-TENT|Men sit in the dusk, heads down
+plain|.25|Thousands of them simply went home.|P-HARBOUR,SOL|Men climb on ships
+plain|.35|His son Frederick took command.|B-SON,P-TENT|Young man, same beard but short, puts on a crown too large
+build|.35|And he made his dead father a promise.|B-SON,P-TENT|Hand on the covered body
+tense|.35|Dad was still going to Jerusalem.|P-MAPROOM,B-SON|Finger draws the rest of the line
+ask|.45|You have to admire that. But think about it.|B-SON|He smiles, then his smile slowly drops
+hush|.4|But this was also summer.|P-ROAD|Same sun as in Qin's story; snail and fly reappear
+ask|.45|So how do you keep an emperor fresh?|B-SON,SERV|Son and cook look at each other
+plain|.3|There was no ice. There was no train.|P-ROAD,B-SON|Sun; son looks at his feet; long road
+plain|.35|And Jerusalem was still hundreds of miles away.|P-MAPROOM|Line on the map gets longer while he looks at it
+punch|.5|They tried vinegar.|B-BARREL|Barrel, lid, one glug
+plain|.3|It is not as stupid as it sounds.|PROP-KITCHEN|Row of jars in a kitchen
+plain|.3|Remember those tiny living things that eat the dead?|PROP-BUGS|The same germs with forks look up; label GERMS
+plain|.35|Vinegar is sour, and they hate sour.|PROP-BUGS|Drop falls, germs pull a face and leave
+dry|.55|So it works very well for small cucumbers.|B-BARREL,PROP-KITCHEN|Jar of gherkins beside the barrel; same crown on one
+punch|.55|But an emperor is no cucumber. Now they were in a pickle.|B-BARREL|Lid rattles; soldiers step back in one line
+hush|.35|In the city of Antioch, they had to give up.|P-CITY,B-SON|Barrel on a cart stops at the gate
+tense|.35|The flesh was separated from the bones.|P-KITCHEN,CLERGY|Closed kitchen door, steam underneath; monk hangs a do-not-enter board
+dry|.6|I will spare you the recipe.|P-KITCHEN,SERV|Cook quietly closes a cookbook
+plain|.3|His flesh was buried right there, in a church.|P-CHURCH|Small coffin one, candle
+plain|.3|His heart and organs stayed in another city.|P-CHURCH,PROP-CHEST|Small coffin two; map pin two
+build|.4|And his bones went into a bag.|B-SON,PROP-BAG|Son lifts a sack; crown on top
+dry|.6|One emperor. Now available in three places.|P-MAPROOM,PROP-BAG|Map with three pins and three little crowns
+tense|.35|So the son marched on, with a bag of father.|B-SON,P-ROAD|He walks, bag bumps on his back
+hush|.35|But sickness hit the army. Then it hit him.|B-SON,P-TENT|Son sinks down; bag beside his bed
+punch|.45|The bones never reached Jerusalem.|P-MAPROOM|Line on the map stops short
+plain|.35|They were left behind in the city of Tyre.|P-CHURCH,PROP-BAG|Bag laid on a stone shelf
+tense|.35|Then, a century later, that city was destroyed.|P-CITY|Walls break, dust cloud covers the church
+build|.35|In the eighteen seventies, Germany went to look for him.|EXPED,P-CITY|Men with moustaches, shovels and a very serious plan
+plain|.3|They dug. They measured. They wrote a report.|EXPED|Paper pile grows higher than the men
+punch|.65|They found an empty shelf.|P-CHURCH,EXPED|Lamp swings over a bare stone shelf; a moth
+hush|.4|At home, people told a kinder story.|P-MOUNTAIN|Mountain by night, ravens circle
+hush|.35|The emperor is not dead. He sleeps under a mountain.|B-SLEEP|He sleeps at a stone table deep underground
+build|.4|And his red beard grows right through the table.|B-SLEEP|Beard grows through the wood and curls over the floor
+dry|.75|Eight hundred years asleep, and not one barber. Poor Barbarossa.|B-SLEEP|Beard fills the cave; a tiny pair of scissors gives up
+plain|.25|Time for his cards.|L-STAGE,B-FACE|His portrait lights up, dripping
+punch|.4|Silly. Seven out of ten.|PROP-CARDS|Jester card: 7
+punch|.4|Slow. Only one.|PROP-CARDS|Snail card: 1; snail falls over
+dry|.5|A river never walks. It runs.|B-RIVER|The river runs past the snail on the card
+== V Verdict of duel 1
+build|.35|Eight points for vinegar. Eleven points for fish.|L-STAGE,Q-FACE,B-FACE|Two totals side by side; 11 glows
+plain|.35|So the fish is in front.|L-STAGE|Qin's portrait moves up; fish lands on it
+tense|.4|But look at Barbarossa's hidden card.|PROP-CARDS|Vinegar drips from behind the nailed card
+hush|.6|So the fish is not off the hook. Not yet.|PROP-CARDS,PROP-FISH|A fish hook comes down beside the fish card; the fish swallows hard
+ask|.45|Whose ending was worse so far? Write it down.|L-STAGE,HANDS|Hand with a quill hovers between two boxes
+tense|.4|Because the next king did not die alone.|C-BED,DOC|Door opens; shadows of many tall hats
+dry|.7|He was helped.|DOC|A bag of instruments snaps open
+== C Charles II
+build|.35|Our third ruler is Charles the Second of England.|C-HERO|Huge black wig, spaniels, party behind him
+tense|.35|As a young man, he was hunted like a fox.|C-YOUNG,P-GARDEN|Runs through a wood, dogs and torches behind
+plain|.25|His father had lost a war, and his head.|P-PALACE,PROP-CROWN|Crown rolls down a step and stops (nothing else shown)
+build|.3|Soldiers searched the country for him.|SOL,P-STREET|Soldiers turn over barrels
+plain|.3|There was a thousand pounds on his head.|PROP-CHEST,C-YOUNG|Shiny chest; label 1000
+build|.35|Once, he spent a whole day up in an oak tree.|C-TREE|He clings to a branch, leaves in his hair
+tense|.35|The soldiers walked around right below him.|C-TREE,SOL|Helmet passes under his boot
+dry|.55|Nobody looked up. His Highness had never been so high.|C-TREE,SOL|Acorn drops on a helmet; soldier shrugs
+plain|.35|A priest hid him in a secret hole in a house.|C-YOUNG,C-PRIEST|Floor board lifts, two faces in the dark
+hush|.6|Remember that priest.|C-PRIEST|Priest puts a finger on his lips; frame freezes
+plain|.35|After that, he travelled dressed as a servant.|C-YOUNG,P-ROAD|Muddy coat, hat too small, holds a lady's horse
+tense|.3|He later told this story himself. His horse lost a shoe.|PROP-HORSE,P-STREET|Horse looks at its hoof
+plain|.3|So the king himself took it to a blacksmith.|C-YOUNG,SMITH|Huge smith with a hammer bends over
+hush|.35|Any news, he asked, about that Charles Stuart?|C-YOUNG,SMITH|He pulls the hat lower; wanted poster hangs behind him
+plain|.35|Not caught yet, said the smith.|SMITH|Hammer comes down; sparks
+punch|.45|Then Charles said: that man deserves to be hanged!|C-YOUNG,SMITH|He bangs his own fist on the table
+dry|.65|The smith told him he was an honest man.|C-YOUNG,SMITH|Handshake; poster and face side by side
+punch|.35|Years later, Charles came back as king.|C-HERO|Curtain opens, confetti, wig lands on his head
+build|.35|And he made up for lost time.|C-HERO,COURT|Dancing, dogs on the sofa, cups
+dry|.55|He had at least twelve children. None with his wife.|C-HERO,COURT|Queen counts children walking past; runs out of fingers
+plain|.3|But his great love was science.|C-LAB|He leans over glowing flasks with goggles
+plain|.3|He loved telescopes, clocks and strange experiments.|C-LAB,C-CLOCK|He looks through a telescope at us; eye huge
+plain|.25|He had a laboratory near his own bedroom.|C-LAB|Night cap, candle, tiptoe to the flasks
+tense|.35|And guess which metal he liked to heat.|C-LAB,HANDS|Gloved hand lifts a cloth
+punch|.6|Mercury. Yes. That one again.|C-LAB,PROP-THERMO|Silver metal bubbles; Qin's skeleton waves from the flask
+hush|.35|Some think it damaged his kidneys. It is not proven.|C-LAB|Steam curls around him; question mark in smoke
+plain|.3|He also bought the recipe for a famous medicine.|C-LAB,PROP-CHEST|Sack of coins for a tiny paper
+tense|.35|It was made with powdered human skull.|PROP-SKULL,HANDS|Pestle and mortar; skull looks worried
+dry|.65|Put a pin in that as well.|PROP-SKULL|A pin lands on the skull's forehead
+tense|.35|Then came a Monday morning in February.|C-BEDROOM|Grey dawn, clock ticks, dogs lift their heads
+plain|.3|The king got up. His words made no sense.|C-BODY,C-BEDROOM|He talks; tangled scribbles come from his mouth
+hush|.4|And then he fell down.|C-BODY,C-BEDROOM|AI CLIP: he crumples in front of the mirror; wig stays in the air a moment
+tense|.35|A doctor happened to be in the room.|DOC,C-BEDROOM|One doctor turns to us
+build|.35|He acted at once. He opened the king's arm.|DOC,PROP-BOWL|Seen from behind: bowl, no wound shown
+hush|.35|In those days, doctors blamed bad fluids in the body.|PROP-BODYMAP|Simple drawing of a man filled with coloured liquid; label BAD FLUIDS
+plain|.3|Too much of one, they thought, made you ill.|PROP-BODYMAP|Level rises to his nose, he looks surprised
+punch|.45|So to help you, they let it out. As much as possible.|PROP-BODYMAP|A tap opens; level falls; he turns pale
+build|.35|And the king woke up! It had worked!|C-BED,DOC|King's eyes open, doctors cheer
+dry|.65|Or he woke up anyway. Nobody checked.|C-BED,DOC|One doctor raises a hand; the others lower it
+plain|.3|The doctor was promised a thousand pounds.|DOC,PROP-CHEST|The same chest 1000 slides in
+dry|.65|He never got a penny.|DOC,PROP-CHEST|Chest slides out again; he keeps his hand open
+tense|.35|Now more doctors came running.|DOC,P-PALACE|Stampede of tall hats in the corridor
+build|.35|And every one of them had an idea.|DOC,C-BED|Idea candles light above the hats
+plain|.25|First they took more blood.|C-BED,PROP-BOWL|Counter: TREATMENT 2; king paler
+plain|.25|Then they gave him something to make him sick.|C-BED,PROP-BOWL|Counter 3; he eyes the bucket
+plain|.3|Then something for the other end.|C-BED,DOC|Counter 4; doctor hides a big syringe behind his back
+dry|.55|To be sure he was completely empty.|C-BED|He is thin as paper under the blanket
+plain|.25|They shaved his head.|C-BED,HANDS|Counter 5; tiny tuft; wig looks on from its stand
+tense|.35|They put burning plasters on it.|C-BED,DOC|Counter 6; steam from his head, cat-like yelp face
+plain|.3|They gave him a stone from a goat's stomach.|PROP-GOAT,HANDS|Counter 7; goat looks offended
+dry|.6|The goat was not a doctor either.|PROP-GOAT|Goat in a tall hat
+ask|.55|Would you like to feel better, or see another doctor?|C-BED,DOC|King looks to the door; it opens; more hats
+hush|.35|And when nothing helped, they brought the drops.|DOC,HANDS|Tiny bottle on a velvet cushion
+punch|.4|The human skull. His own favourite recipe.|PROP-SKULL,C-FACE|Skull with the pin returns; king closes his eyes
+plain|.4|Forty drops, according to one account.|PROP-SKULL,HANDS|Drops fall, counter runs to 40
+tense|.35|This went on for four days.|C-BED|Window: sun, moon, sun, moon
+hush|.35|Today, doctors think his kidneys were failing.|PROP-BODYMAP|Same drawing; two kidneys light up; label KIDNEYS
+plain|.35|Kidneys clean your blood. They need water to do it.|PROP-BODYMAP|Drops run in, dirt runs out
+plain|.3|Without them, the dirt stays inside.|PROP-BODYMAP|Little grey clouds pile up
+punch|.35|And his doctors kept taking the water out.|PROP-BODYMAP,DOC|Hats turn the tap; the kidneys dry out
+dry|.65|So the cure may have been helping the illness.|DOC,C-BED|Doctors shake hands with a skeleton in a tall hat
+hush|.4|By Thursday evening, everyone knew he was dying.|C-BED,COURT|Candles, courtiers silent, dogs at the bed
+tense|.35|His brother cleared the room.|C-BROTHER,C-BEDROOM|Crowd shuffles out, door shuts
+hush|.35|A side door opened. An old priest came in.|C-PRIEST,C-BEDROOM|Old man, lantern
+hush|.6|It was the same priest. Thirty-three years later.|C-PRIEST,C-YOUNG|Cut between the two faces in the dark hole and now
+build|.4|He had once saved the king's life.|C-PRIEST,C-YOUNG|Young hand is pulled into the hole
+hush|.7|Now he came to save his soul.|C-PRIEST,C-BED|Old hand holds old hand
+plain|.3|The king stayed polite until the end.|C-FACE|Tired smile
+dry|.65|He even apologised for taking so long to die.|C-BED,COURT|Courtiers shake their heads: no no, take your time
+plain|.3|And he asked his brother to look after his mistresses.|C-BROTHER,C-FACE|Brother gets out a list; it unrolls across the floor
+hush|.45|Do not let poor Nelly starve, he said.|C-NELL|Actress with an orange stands at the back, hat in hand
+plain|.4|And for once, a royal promise was kept.|C-NELL,C-BROTHER|Brother pays; her pile of bills is stamped
+hush|.4|On his last morning, he asked for the curtains.|C-BEDROOM,SERV|Curtains part, sunrise fills the room
+hush|.45|He wanted to see the sun come up once more.|C-BED,C-BEDROOM|Gold light over his face; no joke, music thin
+plain|.4|And he reminded them to wind his clock.|C-CLOCK,HANDS|Key turns, clock ticks on
+hush|1.0|The clock kept going. The king did not.|C-CLOCK|Ticking; hand with ring lies still
+plain|.25|Time for his cards.|L-STAGE,C-FACE|His portrait lights up, wig slightly crooked
+punch|.35|Silly. Eight out of ten.|PROP-CARDS|Jester card: 8
+dry|.45|Take two points, four times a day. Doctor's orders.|DOC|The 8 becomes four spoons with 2 points each; doctors nod
+plain|.35|Slow. Six out of ten.|PROP-CARDS|Snail card: 6
+punch|.45|Fourteen points! We have a new leader.|L-STAGE,C-FACE,Q-FACE|Charles rises past Qin; fish falls off
+dry|.55|At least his funeral was quiet.|P-CHURCH|Small neat funeral, everyone behaves
+tense|.7|The last man cannot say the same.|W-TOMB|Church doors burst open, people run towards us
+== W William the Conqueror
+build|.35|Our fourth ruler is William the Conqueror.|W-HERO|Ship's bow, helmet, storm, England ahead
+build|.35|In ten sixty-six, he sailed to England and took it.|W-HERO,SOL|Lifts the island off the map like a cake
+plain|.3|Before that, people called him William the Bastard.|W-FACE,TOWN|People whisper; he hears every word
+dry|.55|After that, they were more careful.|W-FACE,TOWN|The same people wave politely
+plain|.3|He was crowned on Christmas Day.|P-CHURCH,W-BODY|Crown comes down slowly
+tense|.35|Inside the church, the crowd cheered.|P-CHURCH,TOWN|Open mouths, arms up
+plain|.3|Outside, his guards thought it was a riot.|SOL,P-STREET|Guards look at each other, panic
+punch|.45|So they set fire to the houses.|P-STREET|Roofs glow through the church window
+dry|.6|Merry Christmas, England.|P-CHURCH,W-FACE|He sits trembling under the crown, smoke behind him
+hush|.45|Fire at his coronation. Remember that too.|P-STREET|Flame turns into a candle
+tense|.35|He ruled hard. In the north, he burned whole villages.|P-FIELD,SOL|Smoke on the horizon, empty fields, silence
+hush|.55|Thousands of people died of hunger. No joke here.|P-FIELD|Snow on an empty farm; no music
+plain|.3|William wanted to know what he owned.|W-BODY,P-MAPROOM|He pats a pile of maps
+build|.35|So his men wrote down almost all of England.|TOWN,COURT|Clerks measure a field, a barn, a pig
+dry|.45|Every field. Every mill. Even the pigs.|TOWN,PROP-PIG|Pig holds its breath and gets a number
+tense|.6|He never checked one small piece of land in France.|P-FIELD,W-TOMB|Little green field, a church shadow falls over it
+plain|.35|Twenty years later, William was old and very heavy.|W-ILL,P-THRONE|Chair creaks, cup on belly
+tense|.35|A medieval monk says the French king made a joke.|FRKING,CLERGY|Monk writes; French king giggles behind his hand
+punch|.45|He asked if William was having a baby.|FRKING,W-FACE|William's face goes red from the chin up
+dry|.6|William did not laugh. He took an army.|W-BODY,SOL|He gets on the horse; horse sighs
+tense|.35|He attacked a French town and burned it.|W-MANTES|Rides in with a proud face, town glows behind (no people hurt shown)
+plain|.3|Some said that his horse jumped over a ditch.|W-MANTES,PROP-HORSE|Horse looks at the ditch, at William, at the ditch
+hush|.35|A saddle has a hard knob at the front.|PROP-SADDLE|Simple drawing of a saddle, knob blinks
+tense|.4|The horse stopped. William did not.|W-MANTES,PROP-HORSE|AI CLIP: big rider is thrown forward against the knob; stars
+dry|.65|He had won a kingdom. He lost to a saddle.|PROP-SADDLE,W-FACE|Saddle on a tiny winner's step
+hush|.35|He was carried to the city of Rouen, in great pain.|W-ILL,P-BEDROOM|Litter sinks under his weight
+tense|.35|For weeks he lay there and got worse.|W-ILL,P-BEDROOM|Window: moons go by
+plain|.3|Rich men sat around his bed and waited.|COURT,P-BEDROOM|Row of fingers tapping on knees
+plain|.3|Before he died, he had to divide everything.|W-ILL,PROP-CARDS2|Three boxes: a castle, a crown, a chest
+plain|.3|His eldest son got Normandy.|W-SONS|Eldest is not there: an empty chair with a flag
+plain|.3|His second son got England.|W-SONS|Second son is already halfway out of the door
+plain|.35|And Henry, the youngest, got no land at all.|W-SONS|Youngest holds open an empty hand
+punch|.4|He got silver. Five thousand pounds of it.|W-SONS,PROP-CHEST|Chest lands on his toes
+dry|.6|One chronicle says he had it weighed first.|W-SONS,PROP-CHEST|He puts it on a scale next to the bed; father looks on
+hush|.7|Early one September morning, the king died.|W-ILL,P-BEDROOM|Candle goes out by itself, bell far away
+ask|.45|And what did his loyal friends do?|COURT|All look at each other, eyes to the door
+punch|.45|They jumped on their horses and left!|COURT,PROP-HORSE|Room empty in one second, dust
+plain|.3|Each one ran home to guard his own castle.|P-CASTLE,COURT|Drawbridge slams shut
+tense|.35|So only the servants were left.|SERV,P-BEDROOM|Servants look at each other. Then at the silver
+plain|.3|An old chronicle says they took the weapons.|SERV,PROP-CHEST|Swords carried past
+plain|.25|Then the clothes. Then the sheets.|SERV,PROP-CHEST|Robes, linen, blanket pulled off (king covered by the bed's shadow)
+dry|.75|They left the king. He was too heavy to steal.|W-ILL,P-BEDROOM|Bare room; big foot sticks out behind the bed
+punch|.4|That is problem number one. Nobody stayed.|W-COUNT|Stamp on screen: 1
+hush|.35|The most powerful man in the land lay on the floor.|P-BEDROOM|Wide, empty, one mouse
+build|.35|The old chronicle says one ordinary knight felt ashamed.|W-KNIGHT|Plain knight takes his hat off at the door
+plain|.35|He paid for the funeral journey himself.|W-KNIGHT,PROP-BAG|Turns out his small purse
+plain|.35|They took the king by boat, down the river Seine.|P-RIVER,W-KNIGHT|Small boat, very low in the water
+tense|.35|In the city of Caen, a great procession waited.|P-STREET,CLERGY|Monks, candles, slow drum
+punch|.45|And then, says the same chronicle, the town caught fire.|P-STREET|A roof lights up behind the monks
+dry|.55|You remember the coronation.|P-STREET,W-FACE|Same flame picture as Christmas; portrait rolls its eyes
+plain|.3|Everybody ran off to fight the flames.|TOWN,P-STREET|Buckets, wigs of smoke
+punch|.45|Problem number two. Nobody at the funeral.|W-COUNT|Stamp: 2; one monk sings alone
+tense|.35|Finally the king reached his own church.|P-CHURCH|Coffin comes in, candles, quiet
+plain|.3|The bishop asked everyone to forgive him.|P-CHURCH,CLERGY|Bishop opens his arms
+build|.4|And, says the chronicle, a man stood up. No!|TOWN,P-CHURCH|One hand shoots up; all heads turn
+tense|.35|This church, he said, stands on my father's land.|TOWN,P-CHURCH|He points at the floor
+punch|.45|And that dead man stole it.|TOWN,P-CHURCH|Finger moves to the coffin
+dry|.6|The king had counted every pig in England.|PROP-PIG,P-CHURCH|Pig with its number looks in at the door
+punch|.55|He forgot to pay for his own grave.|P-CHURCH,W-TOMB|Bill lands on the coffin
+plain|.35|They checked. The man was right.|CLERGY,TOWN|Monks whisper, nod, look at the ceiling
+plain|.35|So they stopped the funeral, and paid him.|CLERGY,TOWN|Monks pat their empty pockets
+dry|.55|Perhaps that is why young Henry had brought silver.|W-SONS,PROP-CHEST|He opens the chest, sighs, counts out coins
+punch|.45|Problem number three. A dead man with a debt.|W-COUNT|Stamp: 3
+tense|.35|Now only one simple thing was left to do.|P-CHURCH|All turn to the grave
+hush|.55|Put the king in the hole.|W-TOMB|Mason looks at hole. At king. At hole
+hush|.4|The chronicle says the stone coffin was too small.|W-TOMB|Measuring stick: big gap, label TOO SHORT
+hush|.35|And remember, it had been a warm journey.|W-TOMB,CLERGY|A single fly; monks sniff
+tense|.35|The tiny living things had been busy for days.|PROP-BUGS|Germs with full bellies in a very round balloon
+plain|.4|They had made gas. A lot of gas.|PROP-BUGS|Balloon creaks; label GAS
+tense|.4|They tried to push him in.|CLERGY,W-TOMB|Monks lean, sleeves up, all seen from behind
+build|.5|They pushed a little harder.|CLERGY,W-TOMB|Shaking hats, music climbs, a candle trembles
+punch|.8|And the king burst.|P-CHURCH|Outside view: birds fly off the tower, windows cough green
+dry|.65|I will show you the people instead.|TOWN,P-CHURCH|AI CLIP: doors fly open, crowd pours out holding noses
+plain|.3|They burned incense. They burned more incense.|CLERGY,P-CHURCH|Cloud of white against cloud of green; green wins
+dry|.55|What they needed was a cart of fish.|PROP-FISH,Q-a2|Qin's cart rolls through the church; Qin nods
+punch|.45|Problem number four. I think that one is clear.|W-COUNT|Stamp: 4, green
+hush|.35|The priests finished as fast as they could.|CLERGY|Prayer at triple speed, door slams
+tense|.35|But it was still not over.|W-TOMB|Quiet grave; footsteps
+plain|.35|More than four hundred years later, they opened his tomb.|W-TOMB,CLERGY|Slab moves aside, lantern light
+build|.35|And there he was, still in one piece.|W-TOMB|Shadow of a crowned shape; monks gasp
+dry|.5|They looked, and closed it again. An open and shut case.|W-TOMB,CLERGY|Lid opens, faces look in, lid shuts
+plain|.35|Forty years after that, a mob broke in.|W-TOMB,SOL|Hammers' shadows, slab cracks
+punch|.45|His bones were scattered and lost.|W-TOMB|Bones fly out like birds
+plain|.35|All except one. A single thigh bone.|PROP-BONE|One bone on a cushion
+dry|.65|England's great conqueror. Now fits in a drawer.|PROP-BONE|Drawer closes
+build|.45|And now, in twenty twenty-seven, they want to open it again.|EXPED,W-TOMB|People in white coats kneel at the slab
+dry|.65|Be kind. He has only half a leg to stand on.|PROP-BONE|One thigh bone tries to stand up, wobbles
+plain|.25|Time for his cards.|L-STAGE,W-FACE|His portrait lights up; frame creaks
+plain|.35|Silly. Five out of ten.|PROP-CARDS|Jester card: 5
+plain|.35|Slow. Eight out of ten.|PROP-CARDS|Snail card: 8
+tense|.5|That makes thirteen. One point behind Charles!|L-STAGE,C-FACE,W-FACE|14 against 13; Charles straightens his wig
+== F Final
+build|.35|So here is the table before the last card.|L-STAGE|Order: Charles 14, William 13, Qin 11, Barbarossa 8
+plain|.3|Charles is winning. If winning is the word.|C-FACE,L-STAGE|He gives a careful wave
+hush|.45|But four cards are still face down.|PROP-CARDS|Four nailed cards, all shaking
+plain|.3|Think about what these four had in common.|L-STAGE|Four portraits lean forward
+plain|.3|One could not stop time. One could not wait.|Q-mirror,B-FACE|Skeleton waves; fingers drum on the saddle
+plain|.4|One had too much help. And one had none at all.|C-BED,P-BEDROOM|Crowded room next to an empty room
+ask|.55|What happened to the body after? Last chance to switch.|L-STAGE,HANDS|Hand with quill crosses out, writes again
+tense|.35|First, Charles.|C-FACE,PROP-CARDS|Nail pops out
+plain|.35|He got a quiet funeral, in a famous church.|P-CHURCH|Neat funeral again
+dry|.55|One point. How disappointing.|PROP-CARDS|Card: 1; total 15
+tense|.35|Next is Barbarossa.|B-FACE,PROP-CARDS|Nail pops, vinegar squirts
+plain|.3|There was vinegar, and a bag. Three cities, and an empty shelf.|B-BARREL,PROP-BAG|Four quick pictures
+punch|.5|Nine points! He jumps from last place to first!|L-STAGE,B-FACE|Total 17; portrait shoots up
+tense|.35|Then the man with the fish.|Q-FACE,PROP-CARDS|Nail pops, a fish slides out
+plain|.35|He spent weeks in a hot carriage, still at work.|Q-dinner|Bowl goes in, sleeve comes out
+punch|.5|Eight points. And that makes nineteen!|L-STAGE,Q-FACE|Total 19; passes Barbarossa
+build|.45|The First Emperor is first again.|L-STAGE,Q-FACE|He grins; skeleton in the mirror claps
+tense|.4|But there is one card left.|PROP-CARDS,W-FACE|Everything goes dark except one card
+hush|.4|He was robbed, and left on the floor.|P-BEDROOM|Quick picture with stamp 1
+hush|.35|He was chased by fire, and stopped by a bill.|P-STREET,P-CHURCH|Stamps 2 and 3
+hush|.4|His grave was too small. His tomb was smashed.|W-TOMB|Stamp 4, then a fifth stamp
+tense|.8|And all that is left of him is one bone.|PROP-BONE|Drawer opens slowly; long pause; drum
+punch|.6|Ten out of ten!|PROP-CARDS|Card slams: 10
+build|.45|Twenty-three points. The winner is William the Conqueror!|L-STAGE,W-HERO|Confetti; portrait rises; frame breaks because it is too small
+dry|.6|He conquered everything. Except his own coffin.|L-STAGE,W-TOMB|Trophy does not fit on the shelf
+plain|.35|But that is only my score.|L-STAGE|Narrator's cards fall over
+plain|.3|Maybe you still feel sorry for Charles.|C-CLOCK|Clock ticks, sunrise
+plain|.35|Or maybe you can still smell the fish.|Q-a2|Guard walks past, looks at us
+ask|.5|So whose ending was worse? Tell me in the comments.|L-STAGE,HANDS|Four portraits, four empty boxes; hand offers the quill
+plain|.3|Did you pick the same one as at the start?|L-STAGE,HANDS|Hand returns to first portrait
+dry|.6|I told you that you would change your mind.|L-STAGE|Portrait winks
+tense|.35|Next time, we have two kings called Alexander.|T-ALEX|Two crowned silhouettes back to back
+plain|.3|One was the greatest conqueror in the world.|T-ALEX|Left silhouette lights up
+punch|.9|The other one met a monkey.|T-ALEX|Right silhouette turns; a small tail rises behind him

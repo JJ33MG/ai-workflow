@@ -1,0 +1,439 @@
+# 4 Rulers. Whose Ending Was Worse?
+Script of episode 1. Time = place in the narration. Every spoken line has its own picture idea in SHOTLIST.csv.
+
+
+## 0:00 Opening
+
+- `0:00` Four rulers. Four terrible endings.
+- `0:02` This one was hidden behind dead fish.
+- `0:06` This one went into vinegar. *(dry)*
+- `0:08` This one had far too many doctors.
+- `0:11` And this one did not fit in his own grave.
+- `0:14` So whose ending was worse?
+- `0:16` Pick one now. Say it out loud.
+- `0:19` You will change your mind. Probably twice. *(dry)*
+- `0:22` Here are the rules.
+- `0:24` Every ruler gets three cards.
+- `0:26` Card one. How silly was it?
+- `0:28` Card two. How slow was it?
+- `0:31` Card three. What happened to the body after?
+- `0:34` That last card stays face down until the end.
+- `0:37` And it can change everything.
+
+## 0:40 Qin Shi Huang
+
+- `0:40` Our first ruler is Qin Shi Huang.
+- `0:43` He became king as a boy.
+- `0:46` Then he conquered every rival kingdom.
+- `0:48` He was the first man to rule all of China.
+- `0:52` So he needed a bigger title.
+- `0:54` King was no longer enough. He became First Emperor. *(dry)*
+- `0:58` He gave the whole country one money and one way of writing.
+- `1:02` And he burned the books he did not like.
+- `1:05` So this was not a man you disagreed with.
+- `1:09` He planned a dynasty of ten thousand generations.
+- `1:12` Remember that number. *(dry)*
+- `1:15` But many people wanted him dead.
+- `1:18` One visitor brought him a map as a gift.
+- `1:20` There was a dagger rolled up inside.
+- `1:24` The ancient records tell of a giant with an iron weight.
+- `1:27` He smashed the emperor's carriage to pieces.
+- `1:30` It was the wrong carriage. He had brought a spare. *(dry)*
+- `1:34` So assassins could not beat him.
+- `1:37` But one enemy never needed a dagger. Death.
+- `1:41` The First Emperor was terrified of dying.
+- `1:44` So he decided simply not to do it.
+- `1:47` The ancient records say a magician came to him.
+- `1:50` He knew of islands where nobody ever dies.
+- `1:54` He only needed ships, a crew and a lot of money. *(dry)*
+- `1:58` So the emperor gave him a whole fleet.
+- `2:01` It came back with nothing.
+- `2:03` The magician had a good excuse.
+- `2:05` A giant fish was blocking the way.
+- `2:08` And the emperor believed him. *(dry)*
+- `2:11` He sent archers to kill a giant fish.
+- `2:14` Then the magician sailed away again. For good.
+- `2:17` Well, he was a magician. He disappeared. *(dry)*
+- `2:21` But there were others with another idea.
+- `2:24` Pills, for a man who wants to live forever.
+- `2:27` The idea sounded logical, in those days.
+- `2:30` Some metals never rust. They never grow old.
+- `2:34` So if you eat them, you will not grow old either.
+- `2:37` That is like eating a stone to become a mountain.
+- `2:41` Many people think they contained mercury.
+- `2:44` That is the silver metal in old thermometers.
+- `2:48` It is beautiful. And it is poison.
+- `2:51` We do not know what killed him.
+- `2:54` But a diet of poison may not have helped. *(dry)*
+- `2:57` Then came his fifth great tour of the empire.
+- `3:01` It was the summer of two hundred and ten B C.
+- `3:04` Far from home, he fell ill.
+- `3:07` Nobody dared to talk about death near him.
+- `3:11` So nobody asked who should be next. *(dry)*
+- `3:14` And then, at forty-nine, the immortal man died.
+- `3:18` Now his ministers had a problem.
+- `3:21` The palace was about two months away.
+- `3:24` If people heard the news, there could be a revolt.
+- `3:27` So they kept the biggest secret in the world.
+- `3:31` Only a handful of people knew. *(dry)*
+- `3:34` An old chronicle says dinner still came, every day.
+- `3:37` Every day, the plate came back empty. *(dry)*
+- `3:40` But inside that carriage lay something dangerous.
+- `3:44` It was a letter. His very last order.
+- `3:47` It called his eldest son back for the funeral.
+- `3:50` The ministers did not like the eldest son.
+- `3:53` So they never sent it.
+- `3:55` The ancient records say they wrote a new one.
+- `3:59` In the emperor's name, it told that son to die.
+- `4:02` A general warned him. Ask your father first!
+- `4:06` But who dares to question the First Emperor? He obeyed.
+- `4:10` A dead man had just given an order. And it worked.
+- `4:14` His youngest son would get the throne instead.
+- `4:17` Officials came with questions for the emperor.
+- `4:20` And somehow, the dead man always had an answer. *(dry)*
+- `4:24` But this was summer.
+- `4:26` And a secret like that begins to smell.
+- `4:29` Why? We all have tiny living things in our belly.
+- `4:33` When we die, they keep on eating.
+- `4:35` They make gas. And that gas stinks.
+- `4:38` The guards noticed. The horses noticed.
+- `4:41` So the ministers found a solution. Fish.
+- `4:45` They loaded carts full of old, smelly fish.
+- `4:48` Now everything smelled. So nobody could tell.
+- `4:51` A man who hunted a magic fish, hidden behind fish. *(dry)*
+- `4:56` For weeks they travelled like this.
+- `4:59` Everyone smelled it. Nobody dared to ask.
+- `5:02` At last they reached the capital.
+- `5:04` Only then was the emperor officially dead.
+- `5:08` He was buried with thousands of clay soldiers.
+- `5:11` A huge army. A little late. *(dry)*
+- `5:14` And his tomb has never been opened.
+- `5:17` The ancient records describe rivers of mercury inside.
+- `5:21` And crossbows, aimed at every visitor.
+- `5:24` Scientists measured the ground above it.
+- `5:27` There is far too much mercury in it.
+- `5:31` Even dead, he still does not like visitors. *(dry)*
+- `5:34` And his dynasty of ten thousand generations?
+- `5:38` The new emperor was young, and easy to fool.
+- `5:41` The old chronicle says his minister showed him a deer.
+- `5:45` Look, he said. What a lovely horse. *(dry)*
+- `5:48` The emperor laughed. Is that not a deer?
+- `5:51` But the whole court looked at the floor.
+- `5:53` And some of them said: horse.
+- `5:56` That is how scared they were of the minister.
+- `5:59` It fell apart about three years after the fish.
+- `6:04` Time for his cards.
+- `6:06` Silly. Seven out of ten.
+- `6:08` Slow. Four out of ten.
+- `6:11` The dying was quick. The travelling was not. *(dry)*
+- `6:14` That makes eleven points. Can anybody beat that?
+- `6:18` Well. He used fish. The next man got vinegar.
+
+## 6:22 Frederick Barbarossa
+
+- `6:22` Our second ruler is Frederick Barbarossa.
+- `6:25` Barbarossa means red beard.
+- `6:28` The name grew on him. *(dry)*
+- `6:30` For thirty-five years he was emperor in Europe.
+- `6:34` He was sixty-six when he left for one last war.
+- `6:37` He wanted to march to Jerusalem.
+- `6:40` He had made this trip before, as a young man.
+- `6:43` That time, a flood hit the camp in the night.
+- `6:46` He lived, because he was sleeping on a hill.
+- `6:49` So water had missed him once. Remember that.
+- `6:53` Two other kings would take the easy way, by ship.
+- `6:57` Barbarossa chose to walk.
+- `6:59` He took about fifteen thousand men.
+- `7:02` On the way, one village asked them to pay a toll.
+- `7:05` He burned the village. He did not like waiting in line. *(dry)*
+- `7:10` For two weeks they had almost nothing to eat.
+- `7:13` Some of them ate horse meat. The horses walked a bit faster. *(dry)*
+- `7:18` They were attacked day after day.
+- `7:20` The enemy even offered him a deal.
+- `7:23` Pay us three hundred pounds of gold, and pass.
+- `7:26` Barbarossa said he preferred to use iron. *(dry)*
+- `7:30` And the old man kept winning.
+- `7:33` In May he even captured a great city.
+- `7:36` His son stormed the walls. He fought the army outside.
+- `7:40` Far away, the great Saladin heard about it.
+- `7:43` He was so worried that he sent troops north.
+- `7:46` After that, nobody seemed able to stop him.
+- `7:49` Three weeks later, he met water again.
+- `7:53` It was the tenth of June, and terribly hot.
+- `7:56` The army was squeezed along a narrow path.
+- `7:59` And you know how he felt about waiting.
+- `8:02` What happened next? The witnesses do not agree.
+- `8:06` Some say he wanted to cool down with a swim.
+- `8:09` Some say he tried to swim to the other side.
+- `8:12` Others say his horse slipped and threw him.
+- `8:15` But every story ends the same way.
+- `8:18` The river won.
+- `8:21` It had waited almost forty-three years.
+- `8:24` He had beaten armies. He was stopped by water. *(dry)*
+- `8:28` For Saladin, the war was going swimmingly. *(dry)*
+- `8:32` His soldiers were heartbroken.
+- `8:35` Thousands of them simply went home.
+- `8:37` His son Frederick took command.
+- `8:40` And he made his dead father a promise.
+- `8:43` Dad was still going to Jerusalem.
+- `8:45` You have to admire that. But think about it.
+- `8:49` But this was also summer.
+- `8:51` So how do you keep an emperor fresh?
+- `8:54` There was no ice. There was no train.
+- `8:57` And Jerusalem was still hundreds of miles away.
+- `9:00` They tried vinegar.
+- `9:03` It is not as stupid as it sounds.
+- `9:05` Remember those tiny living things that eat the dead?
+- `9:09` Vinegar is sour, and they hate sour.
+- `9:12` So it works very well for small cucumbers. *(dry)*
+- `9:15` But an emperor is no cucumber. Now they were in a pickle.
+- `9:20` In the city of Antioch, they had to give up.
+- `9:23` The flesh was separated from the bones.
+- `9:26` I will spare you the recipe. *(dry)*
+- `9:29` His flesh was buried right there, in a church.
+- `9:32` His heart and organs stayed in another city.
+- `9:35` And his bones went into a bag.
+- `9:38` One emperor. Now available in three places. *(dry)*
+- `9:42` So the son marched on, with a bag of father.
+- `9:45` But sickness hit the army. Then it hit him.
+- `9:49` The bones never reached Jerusalem.
+- `9:52` They were left behind in the city of Tyre.
+- `9:55` Then, a century later, that city was destroyed.
+- `9:59` In the eighteen seventies, Germany went to look for him.
+- `10:03` They dug. They measured. They wrote a report.
+- `10:06` They found an empty shelf.
+- `10:09` At home, people told a kinder story.
+- `10:12` The emperor is not dead. He sleeps under a mountain.
+- `10:16` And his red beard grows right through the table.
+- `10:19` Eight hundred years asleep, and not one barber. Poor Barbarossa. *(dry)*
+- `10:25` Time for his cards.
+- `10:27` Silly. Seven out of ten.
+- `10:29` Slow. Only one.
+- `10:31` A river never walks. It runs. *(dry)*
+
+## 10:34 Verdict of duel 1
+
+- `10:35` Eight points for vinegar. Eleven points for fish.
+- `10:38` So the fish is in front.
+- `10:41` But look at Barbarossa's hidden card.
+- `10:44` So the fish is not off the hook. Not yet.
+- `10:47` Whose ending was worse so far? Write it down.
+- `10:51` Because the next king did not die alone.
+- `10:54` He was helped. *(dry)*
+
+## 10:56 Charles II
+
+- `10:57` Our third ruler is Charles the Second of England.
+- `11:00` As a young man, he was hunted like a fox.
+- `11:04` His father had lost a war, and his head.
+- `11:06` Soldiers searched the country for him.
+- `11:09` There was a thousand pounds on his head.
+- `11:12` Once, he spent a whole day up in an oak tree.
+- `11:15` The soldiers walked around right below him.
+- `11:18` Nobody looked up. His Highness had never been so high. *(dry)*
+- `11:23` A priest hid him in a secret hole in a house.
+- `11:26` Remember that priest.
+- `11:29` After that, he travelled dressed as a servant.
+- `11:32` He later told this story himself. His horse lost a shoe.
+- `11:36` So the king himself took it to a blacksmith.
+- `11:39` Any news, he asked, about that Charles Stuart?
+- `11:43` Not caught yet, said the smith.
+- `11:45` Then Charles said: that man deserves to be hanged!
+- `11:50` The smith told him he was an honest man. *(dry)*
+- `11:53` Years later, Charles came back as king.
+- `11:57` And he made up for lost time.
+- `11:59` He had at least twelve children. None with his wife. *(dry)*
+- `12:03` But his great love was science.
+- `12:05` He loved telescopes, clocks and strange experiments.
+- `12:09` He had a laboratory near his own bedroom.
+- `12:12` And guess which metal he liked to heat.
+- `12:15` Mercury. Yes. That one again.
+- `12:18` Some think it damaged his kidneys. It is not proven.
+- `12:22` He also bought the recipe for a famous medicine.
+- `12:25` It was made with powdered human skull.
+- `12:28` Put a pin in that as well. *(dry)*
+- `12:31` Then came a Monday morning in February.
+- `12:35` The king got up. His words made no sense.
+- `12:38` And then he fell down.
+- `12:40` A doctor happened to be in the room.
+- `12:43` He acted at once. He opened the king's arm.
+- `12:46` In those days, doctors blamed bad fluids in the body.
+- `12:51` Too much of one, they thought, made you ill.
+- `12:54` So to help you, they let it out. As much as possible.
+- `12:58` And the king woke up! It had worked!
+- `13:01` Or he woke up anyway. Nobody checked. *(dry)*
+- `13:04` The doctor was promised a thousand pounds.
+- `13:07` He never got a penny. *(dry)*
+- `13:10` Now more doctors came running.
+- `13:12` And every one of them had an idea.
+- `13:15` First they took more blood.
+- `13:17` Then they gave him something to make him sick.
+- `13:20` Then something for the other end.
+- `13:23` To be sure he was completely empty. *(dry)*
+- `13:26` They shaved his head.
+- `13:28` They put burning plasters on it.
+- `13:30` They gave him a stone from a goat's stomach.
+- `13:33` The goat was not a doctor either. *(dry)*
+- `13:36` Would you like to feel better, or see another doctor?
+- `13:40` And when nothing helped, they brought the drops.
+- `13:43` The human skull. His own favourite recipe.
+- `13:47` Forty drops, according to one account.
+- `13:51` This went on for four days.
+- `13:53` Today, doctors think his kidneys were failing.
+- `13:56` Kidneys clean your blood. They need water to do it.
+- `14:00` Without them, the dirt stays inside.
+- `14:03` And his doctors kept taking the water out.
+- `14:06` So the cure may have been helping the illness. *(dry)*
+- `14:10` By Thursday evening, everyone knew he was dying.
+- `14:14` His brother cleared the room.
+- `14:16` A side door opened. An old priest came in.
+- `14:20` It was the same priest. Thirty-three years later.
+- `14:25` He had once saved the king's life.
+- `14:27` Now he came to save his soul.
+- `14:30` The king stayed polite until the end.
+- `14:33` He even apologised for taking so long to die. *(dry)*
+- `14:37` And he asked his brother to look after his mistresses.
+- `14:41` Do not let poor Nelly starve, he said.
+- `14:44` And for once, a royal promise was kept.
+- `14:47` On his last morning, he asked for the curtains.
+- `14:51` He wanted to see the sun come up once more.
+- `14:54` And he reminded them to wind his clock.
+- `14:57` The clock kept going. The king did not.
+- `15:01` Time for his cards.
+- `15:03` Silly. Eight out of ten.
+- `15:05` Take two points, four times a day. Doctor's orders. *(dry)*
+- `15:10` Slow. Six out of ten.
+- `15:12` Fourteen points! We have a new leader.
+- `15:15` At least his funeral was quiet. *(dry)*
+- `15:18` The last man cannot say the same.
+
+## 15:21 William the Conqueror
+
+- `15:21` Our fourth ruler is William the Conqueror.
+- `15:24` In ten sixty-six, he sailed to England and took it.
+- `15:28` Before that, people called him William the Bastard.
+- `15:32` After that, they were more careful. *(dry)*
+- `15:34` He was crowned on Christmas Day.
+- `15:37` Inside the church, the crowd cheered.
+- `15:40` Outside, his guards thought it was a riot.
+- `15:43` So they set fire to the houses.
+- `15:46` Merry Christmas, England. *(dry)*
+- `15:49` Fire at his coronation. Remember that too.
+- `15:52` He ruled hard. In the north, he burned whole villages.
+- `15:56` Thousands of people died of hunger. No joke here.
+- `16:01` William wanted to know what he owned.
+- `16:03` So his men wrote down almost all of England.
+- `16:06` Every field. Every mill. Even the pigs. *(dry)*
+- `16:10` He never checked one small piece of land in France.
+- `16:14` Twenty years later, William was old and very heavy.
+- `16:17` A medieval monk says the French king made a joke.
+- `16:21` He asked if William was having a baby.
+- `16:25` William did not laugh. He took an army. *(dry)*
+- `16:29` He attacked a French town and burned it.
+- `16:32` Some said that his horse jumped over a ditch.
+- `16:35` A saddle has a hard knob at the front.
+- `16:38` The horse stopped. William did not.
+- `16:41` He had won a kingdom. He lost to a saddle. *(dry)*
+- `16:45` He was carried to the city of Rouen, in great pain.
+- `16:48` For weeks he lay there and got worse.
+- `16:51` Rich men sat around his bed and waited.
+- `16:55` Before he died, he had to divide everything.
+- `16:58` His eldest son got Normandy.
+- `17:00` His second son got England.
+- `17:03` And Henry, the youngest, got no land at all.
+- `17:06` He got silver. Five thousand pounds of it.
+- `17:10` One chronicle says he had it weighed first. *(dry)*
+- `17:14` Early one September morning, the king died.
+- `17:18` And what did his loyal friends do?
+- `17:20` They jumped on their horses and left!
+- `17:24` Each one ran home to guard his own castle.
+- `17:27` So only the servants were left.
+- `17:29` An old chronicle says they took the weapons.
+- `17:33` Then the clothes. Then the sheets.
+- `17:35` They left the king. He was too heavy to steal. *(dry)*
+- `17:39` That is problem number one. Nobody stayed.
+- `17:42` The most powerful man in the land lay on the floor.
+- `17:46` The old chronicle says one ordinary knight felt ashamed.
+- `17:50` He paid for the funeral journey himself.
+- `17:53` They took the king by boat, down the river Seine.
+- `17:57` In the city of Caen, a great procession waited.
+- `18:00` And then, says the same chronicle, the town caught fire.
+- `18:05` You remember the coronation. *(dry)*
+- `18:07` Everybody ran off to fight the flames.
+- `18:11` Problem number two. Nobody at the funeral.
+- `18:14` Finally the king reached his own church.
+- `18:17` The bishop asked everyone to forgive him.
+- `18:20` And, says the chronicle, a man stood up. No!
+- `18:24` This church, he said, stands on my father's land.
+- `18:27` And that dead man stole it.
+- `18:30` The king had counted every pig in England. *(dry)*
+- `18:34` He forgot to pay for his own grave.
+- `18:37` They checked. The man was right.
+- `18:39` So they stopped the funeral, and paid him.
+- `18:42` Perhaps that is why young Henry had brought silver. *(dry)*
+- `18:46` Problem number three. A dead man with a debt.
+- `18:50` Now only one simple thing was left to do.
+- `18:53` Put the king in the hole.
+- `18:56` The chronicle says the stone coffin was too small.
+- `19:00` And remember, it had been a warm journey.
+- `19:03` The tiny living things had been busy for days.
+- `19:07` They had made gas. A lot of gas.
+- `19:10` They tried to push him in.
+- `19:12` They pushed a little harder.
+- `19:14` And the king burst.
+- `19:17` I will show you the people instead. *(dry)*
+- `19:20` They burned incense. They burned more incense.
+- `19:23` What they needed was a cart of fish. *(dry)*
+- `19:26` Problem number four. I think that one is clear.
+- `19:30` The priests finished as fast as they could.
+- `19:33` But it was still not over.
+- `19:35` More than four hundred years later, they opened his tomb.
+- `19:39` And there he was, still in one piece.
+- `19:42` They looked, and closed it again. An open and shut case. *(dry)*
+- `19:47` Forty years after that, a mob broke in.
+- `19:50` His bones were scattered and lost.
+- `19:53` All except one. A single thigh bone.
+- `19:57` England's great conqueror. Now fits in a drawer. *(dry)*
+- `20:01` And now, in twenty twenty-seven, they want to open it again.
+- `20:05` Be kind. He has only half a leg to stand on. *(dry)*
+- `20:09` Time for his cards.
+- `20:11` Silly. Five out of ten.
+- `20:13` Slow. Eight out of ten.
+- `20:15` That makes thirteen. One point behind Charles!
+
+## 20:19 Final
+
+- `20:19` So here is the table before the last card.
+- `20:22` Charles is winning. If winning is the word.
+- `20:26` But four cards are still face down.
+- `20:29` Think about what these four had in common.
+- `20:32` One could not stop time. One could not wait.
+- `20:35` One had too much help. And one had none at all.
+- `20:39` What happened to the body after? Last chance to switch.
+- `20:43` First, Charles.
+- `20:44` He got a quiet funeral, in a famous church.
+- `20:48` One point. How disappointing. *(dry)*
+- `20:51` Next is Barbarossa.
+- `20:53` There was vinegar, and a bag. Three cities, and an empty shelf.
+- `20:58` Nine points! He jumps from last place to first!
+- `21:02` Then the man with the fish.
+- `21:04` He spent weeks in a hot carriage, still at work.
+- `21:08` Eight points. And that makes nineteen!
+- `21:11` The First Emperor is first again.
+- `21:14` But there is one card left.
+- `21:17` He was robbed, and left on the floor.
+- `21:20` He was chased by fire, and stopped by a bill.
+- `21:23` His grave was too small. His tomb was smashed.
+- `21:27` And all that is left of him is one bone.
+- `21:31` Ten out of ten!
+- `21:34` Twenty-three points. The winner is William the Conqueror!
+- `21:38` He conquered everything. Except his own coffin. *(dry)*
+- `21:42` But that is only my score.
+- `21:45` Maybe you still feel sorry for Charles.
+- `21:47` Or maybe you can still smell the fish.
+- `21:50` So whose ending was worse? Tell me in the comments.
+- `21:54` Did you pick the same one as at the start?
+- `21:57` I told you that you would change your mind. *(dry)*
+- `22:01` Next time, we have two kings called Alexander.
+- `22:04` One was the greatest conqueror in the world.
+- `22:07` The other one met a monkey.
