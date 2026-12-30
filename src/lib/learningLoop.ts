@@ -684,6 +684,8 @@ export async function keepExperimenting(agent: LoopAgent, o: {
   if (running >= keep) return { running, started: null };
   const need = keep - running;
   const levers = o.levers ?? leversFor(agent.id);
+  // Nothing it could start: no paid design that would be thrown away.
+  if (!handRoom && levers.every((l) => LEVERS[l].execution === "manual")) return { running, started: null };
   try {
     await assertLoopCap(agent.id, "het ontwerpen van een test", now, deps);
     const lessons = await loopLessons(agent.id);

@@ -239,7 +239,7 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
   // the loop started at most one test, preferring prompt/sources; a page test had no road to the work block. Now: visits
   // and trips per source from RoamGem's /api/stats, three tests at once on different metrics, a page test as an exact
   // proposal after the check whose "done" starts the test's clock, and the experiment (not the retro) measures it.
-  it("RoamGem: starts 3 measured tests on its own numbers; a page-text test goes to the work queue as an exact proposal", async () => {
+  it("RoamGem: starts one measured test at a time on its own numbers (30 Dec); it goes to the work queue as an exact proposal", async () => {
     await setSetting("routify.stats", { generatedAt: NOW.toISOString(), channels: { last7d: { google: { visits: 40, trips: 4 }, instagram: { visits: 25, trips: 2 }, direct: { visits: 35, trips: 14 } } } });
     const t = (lever: string, title: string, metric: string, variant: string, page = "") => ({ lever, title, hypothesis: `Hypothese ${title}`, action: `Actie: ${title}`, variants: [variant], metric, minLiftPct: 20, durationDays: 14,
       lessonKey: `taste-${title.toLowerCase().replace(/\W+/g, "-")}`, lessonRule: `Les ${title}`, page, current: page ? "Plan a trip" : "" });
@@ -255,27 +255,27 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(m).toMatchObject({ search_visits_7d: 40, search_trips_7d: 4, social_visits_7d: 25, social_trips_7d: 2, visit_trip_pct_7d: 20 });
     expect(calls.filter((c) => c.endsWith("_design"))).toHaveLength(1);
     const running = await db.learnExperiment.findMany({ where: { agentId: RG.agentId, status: "running" }, orderBy: { title: "asc" } });
-    expect(running.map((e) => [e.lever, e.execution])).toEqual(expect.arrayContaining([["page_text", "manual"], ["caption", "manual"]]));
-    expect(running.map((e) => e.metric).sort()).toEqual(["search_trips_7d", "social_visits_7d", "visit_trip_pct_7d"]);
+    expect(running.map((e) => [e.lever, e.execution])).toEqual([["page_text", "manual"]]);
+    expect(running.map((e) => e.metric).sort()).toEqual(["visit_trip_pct_7d"]);
     expect(running.every((e) => e.autonomous && e.measureAfter && e.baseline !== undefined)).toBe(true);
     const refused = (r.experiment.refused ?? []).map((x) => x.title);
     expect(refused).toEqual(expect.arrayContaining(["Nog minder kapotte links", "Betaalde reclame opschalen"]));
 
-    // The two page tests are in the work queue as exact proposals after the check; the caption test is not a site change.
+    // The page test is in the work queue as an exact proposal after the check; the next one waits until it is carried out.
     const props = (await M.loadProposals(RG.agentId)).filter((p) => p.experimentId);
     expect(props.map((p) => [p.page, p.status, p.autonomy, p.kind]).sort()).toEqual([
-      ["https://roamgem.com", "approved", "after-check", "content"], ["https://roamgem.com/plan", "approved", "after-check", "content"],
+      ["https://roamgem.com/plan", "approved", "after-check", "content"],
     ]);
     const planner = props.find((p) => p.page === "https://roamgem.com/plan")!;
     expect(planner.proposed).toMatch(/^Your whole road trip in a minute/);
     expect(planner.current).toBe("Plan a trip");
     expect((await M.marketingQueue()).map((q) => q.id)).toEqual(expect.arrayContaining(props.map((p) => p.id)));
 
-    // Re-run: 3 running, no new design, no duplicate proposals.
+    // Re-run: one still waits for a work block, no new design, no duplicate proposals.
     calls.length = 0;
     await M.runSiteDaily(RG, { now: NOW, deps: deps(), fetchFn: roamFetch });
     expect(calls.filter((c) => c.endsWith("_design"))).toHaveLength(0);
-    expect((await M.loadProposals(RG.agentId)).filter((p) => p.experimentId)).toHaveLength(2);
+    expect((await M.loadProposals(RG.agentId)).filter((p) => p.experimentId)).toHaveLength(1);
 
     // The work block marks the proposal done: the experiment's clock starts (applied), and the retro leaves it to the test.
     const exp = running.find((e) => e.id === planner.experimentId)!;
