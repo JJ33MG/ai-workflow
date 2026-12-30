@@ -6,6 +6,7 @@
 import { db } from "../db.js";
 import type { TodoPriority } from "../dashboard/js/todoPriority.js";
 import { businessForChannel } from "./youtube.js";
+import { PHONE_FREE } from "./youtubePhone.js";
 
 export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string; priority?: TodoPriority; impact?: number }
 
@@ -43,7 +44,8 @@ export function thumbnailBlocks(logs: { message: string; at: string }[], now: Da
   return out;
 }
 
-export function verifyTodo(blocks: ThumbBlock[], businessId: string): TodoItem[] {
+export function verifyTodo(blocks: ThumbBlock[], businessId: string, phoneFree: boolean = PHONE_FREE): TodoItem[] {
+  if (!phoneFree) return [];
   return blocks.filter((b) => b.business === businessId).map((b) => ({
     id: `yt-verify-${businessId}`,
     title: b.business === "whatif" ? `YouTube-kanaal ${b.channel} verifiëren met je telefoon: zonder dat weigert YouTube video's boven 15 minuten en onze thumbnails (2 min)`

@@ -38,12 +38,17 @@ describe("Verbeterlijst: posting and checks", () => {
       { message: "Op YouTube (What If): C → u, met thumbnail (vertalen lukte niet; alleen Engels).", at: ago(3) },
       { message: "Op YouTube (What If): D → u, met thumbnail (vertalen lukte niet; alleen Engels).", at: ago(5) },
       { message: "Op YouTube (What If): E → u, met thumbnail.", at: ago(5) },
-    ], NOW);
+    ], NOW, true);
     const thumb = f.find((x) => /thumbnail/i.test(x.key))!;
     expect(thumb).toMatchObject({ autonomy: "jarne", data: { count: 2 } });
     expect(thumb.fix).toMatch(/verifi/i);
     expect(f.find((x) => /vertalen/.test(x.key))).toMatchObject({ autonomy: "zelf" });
     expect(f).toHaveLength(2);
+  });
+
+  it("a refused thumbnail asks nothing while his phone number is at the maximum (Jarne, 30 Dec)", () => {
+    const line = (t: string, h: number) => ({ message: `Op YouTube (RoamGem): ${t} → u (thumbnail lukte niet: Thumbnail weigerde (HTTP 403): forbidden; zet hem met de hand in Studio).`, at: ago(h) });
+    expect(uploadWarningFindings([line("A", 2), line("B", 20)], NOW)).toEqual([]);
   });
 
   it("a learning job failing on cut-off JSON", () => {

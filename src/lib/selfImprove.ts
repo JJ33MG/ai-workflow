@@ -14,6 +14,7 @@
 //   precedent  "Wat zei Jarne al?": keyword scoring (BM25) over his dated CLAUDE.md rules, the werklijst, his decisions on
 //              approvals, ideas, Overleg threads, lessons and the calendar; the top matches with date and quote
 // The DB side (agents/selfImprove.ts) gathers the inputs, stores the items and serves them.
+import { PHONE_FREE } from "./youtubePhone.js";
 import type { Incident } from "./opsLearning.js";
 import { failurePatterns } from "./opsLearning.js";
 import { ISSUE_NL, WEIGHT } from "./siteAudit.js";
@@ -516,7 +517,7 @@ export function vanishedUploadFindings(lib: { title: string; business: string; p
   });
 }
 
-export function uploadWarningFindings(logs: { message: string; at: string }[], now: Date): Finding[] {
+export function uploadWarningFindings(logs: { message: string; at: string }[], now: Date, phoneFree: boolean = PHONE_FREE): Finding[] {
   const by = new Map<string, { what: string; detail: string; n: number }>();
   for (const l of logs) {
     if (hoursSince(l.at, now) > 7 * 24) continue;
@@ -529,7 +530,7 @@ export function uploadWarningFindings(logs: { message: string; at: string }[], n
       by.set(k, g);
     }
   }
-  return [...by.entries()].filter(([, g]) => g.n >= 2).map(([k, g]) => {
+  return [...by.entries()].filter(([, g]) => g.n >= 2 && (phoneFree || !(/thumbnail/.test(g.what) && /HTTP 403/.test(g.detail)))).map(([k, g]) => {
     const thumb403 = /thumbnail/.test(g.what) && /HTTP 403/.test(g.detail);
     return {
       key: `upload:warning:${slug(k)}`, source: "posting" as const, businessId: null,

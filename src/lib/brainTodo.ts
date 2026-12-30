@@ -71,7 +71,6 @@ export const ASKS: (JarneTodoItem & { business: string })[] = [
       + "6. Contactgegevens, e-mail: hello@plotflight.com. "
       + "7. Foto → Wijzigen: avatar.jpg. Bannerafbeelding → Wijzigen: banner.jpg. Je krijgt beide bestanden in de chat. "
       + "8. Klik rechtsboven op Publiceren. De nieuwe naam kan een paar dagen nodig hebben om overal te verschijnen. "
-      + "9. Open youtube.com/verify in hetzelfde kanaal en bevestig je telefoonnummer als YouTube erom vraagt; zonder dat kan een video geen eigen thumbnail krijgen. "
       + "Druk daarna hier op Klaar." },
 ];
 

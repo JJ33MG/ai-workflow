@@ -205,15 +205,20 @@ describe("YouTube: verify the channel when thumbnails come back 403", () => {
     const blocks = thumbnailBlocks(logs, now);
     expect(blocks.map((b) => b.business).sort()).toEqual(["roadgem", "whatif"]);
     expect(blocks.find((b) => b.business === "whatif")!.count).toBe(2);
-    const [item] = verifyTodo(blocks, "roadgem");
+    const [item] = verifyTodo(blocks, "roadgem", true);
     expect(item).toMatchObject({ id: "yt-verify-roadgem", priority: "deze-week", link: "https://www.youtube.com/verify", section: "videos" });
-    expect(verifyTodo(blocks, "black-box-files")).toEqual([]);
+    expect(verifyTodo(blocks, "black-box-files", true)).toEqual([]);
+  });
+  it("asks nothing while his phone number is at YouTube's maximum of two channels (Jarne, 30 Dec)", () => {
+    const blocks = thumbnailBlocks([{ message: up("RoamGem", no), at: ago(5) }], now);
+    expect(blocks).toHaveLength(1);
+    expect(verifyTodo(blocks, "roadgem")).toEqual([]);
   });
   it("closes after a later upload set its thumbnail, or a week without a 403", () => {
     expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(10) }, { message: up("RoamGem", ", met thumbnail"), at: ago(3) }], now)).toEqual([]);
     expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(49) }], now)).toHaveLength(1);
     expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(8 * 24) }], now)).toEqual([]);
-    expect(verifyTodo(thumbnailBlocks([{ message: up("What If", no), at: ago(30) }], now), "whatif")[0]).toMatchObject({ priority: "dringend" });
+    expect(verifyTodo(thumbnailBlocks([{ message: up("What If", no), at: ago(30) }], now), "whatif", true)[0]).toMatchObject({ priority: "dringend" });
   });
 });
 
