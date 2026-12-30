@@ -103,6 +103,17 @@ describe("A/B: which version of the first e-mail a lead gets", () => {
 });
 
 describe("shortFirmName: the name a person would use in a greeting", () => {
+  it("drops a phone number and a legal form glued on, and never leaves just a state or a plain word (30 Dec)", () => {
+    expect(shortFirmName("The Friedman Law Firm, P.A. (561) 394-8235")).toBe("Friedman");
+    expect(shortFirmName("Ibezim Law Offices,p.c.")).toBe("Ibezim");
+    expect(shortFirmName("James J Reddan, Esq Pc")).toBe("James J Reddan");
+    expect(shortFirmName("Alabama Truck Crash Lawyers, P.C.")).toBe("Alabama Truck Crash Lawyers");
+    expect(shortFirmName("Beach Injury Lawyers, LLC")).toBe("Beach Injury Lawyers");
+    expect(shortFirmName("Facchetti Accident & Injury Lawyers of Burbank")).toBe("Facchetti");
+    expect(shortFirmName("Larson & King")).toBe("Larson & King");
+    expect(shortFirmName("The Auto Accident Attorneys Group")).toBe("Auto Accident Attorneys Group");
+    expect(shortFirmName("Attorney Patrick J. Mcgrath")).toBe("Patrick J. Mcgrath");
+  });
   it("drops legal forms, 'The', 'Law Offices of' and tails after a dash", () => {
     expect(shortFirmName("Law Offices of James G. Graver, P.A.")).toBe("James G. Graver");
     expect(shortFirmName("The Law Offices of Scott Sobol")).toBe("Scott Sobol");

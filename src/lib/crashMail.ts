@@ -59,18 +59,24 @@ export function draftVariant(leadId: string): DraftVariant {
   return (h >>> 0) % 2 ? "v2" : "v1";
 }
 
+const LEGAL_FORM = /(?:,\s*|\s+)(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|a\.?p\.?l\.?c\.?|a\.?p\.?c\.?|s\.?c\.?|ltd\.?|inc\.?|esq\.?|llo)\s*$/i;
+/** Alone in a greeting these are no firm's name ("Hi Alabama team"): then the name keeps its other words. */
+const PLACE_OR_WORD = /^(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new (hampshire|jersey|mexico|york)|(north|south) (carolina|dakota)|ohio|oklahoma|oregon|pennsylvania|rhode island|tennessee|texas|utah|vermont|virginia|west virginia|washington|wisconsin|wyoming|beach|coast|city|capital|metro|premier|pinnacle|national|american|auto|car|truck|crash)$/i;
+
 /** The firm's name as a person would say it in a greeting ("Hi Doan team"); never empty. */
 export function shortFirmName(name: string): string {
-  const full = name.trim().replace(/\s*[•·]\s*/g, " ").replace(/\s+/g, " ");
-  const n = full
+  const full = name.trim().replace(/\s*[•·]\s*/g, " ").replace(/\s+/g, " ")
+    .replace(/[,\s]*\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\s*$/, "");   // a phone number in the page title
+  let base = full
     .replace(/\s+[-–—|]\s+.*$/, "")
     .replace(/:\s+.*$/, "")
-    .replace(/,?\s+attorneys? at law\b.*$/i, "")
-    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|a\.?p\.?l\.?c\.?|s\.?c\.?|ltd\.?|inc\.?|esq\.?|llo)\s*$/i, "")
-    .replace(/,?\s+(a\.?p\.?c\.?|p\.?c\.?|p\.?a\.?)\s*$/i, "")
+    .replace(/,?\s+attorneys? at law\b.*$/i, "");
+  while (LEGAL_FORM.test(base)) base = base.replace(LEGAL_FORM, "");
+  const n = base
     .replace(/^the\s+/i, "")
+    .replace(/^attorney\s+/i, "")
     // 29 Dec: nobody writes "Hi Facchetti Accident & Injury Lawyers of Burbank team".
-    .replace(/[,\s]+(?:(?:car|auto|truck|motorcycle|wreck|crash|accident|personal|injury|&|and)\s+)+(?:lawyers?|attorneys?|law(?: firm| group)?)\b.*$/i, "")
+    .replace(/[,\s]+(?:(?:car|auto|truck|motorcycle|wreck|crash|accident|personal|injury|&|and)\s+)+(?:lawyers?|attorneys?|law(?: firm| group)?)\b.*$/i, (cut, at: number, all: string) => (PLACE_OR_WORD.test(all.slice(0, at)) ? cut : ""))
     .replace(/^law offices? of\s+/i, "")
     .replace(/\s+law (firm|group|office|offices)$/i, "")
     .replace(/,\s*attorneys?$/i, "")
