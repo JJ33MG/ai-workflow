@@ -54,7 +54,7 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 - Before work on any YouTube channel read `docs/brein/youtube.md` and the channel's own note: hook in the first 1-3 seconds; title and thumbnail before the script; imitate a strategy, never a video.
 - Before work on What If read `docs/brein/what-if.md`: only the new style (kit2.py and worlds.py); 2 uploads a day at 12:45 and 17:30; one long compilation a week.
 - Before work on The Sticks read `docs/brein/the-sticks.md`: every Short one life lesson from a family moment; only the new kit; one upload a day at 19:45 (rule in the YouTube note).
-- Before work on Bad Endings (the old Black Box channel) read `docs/brein/bad-endings.md`: no animal videos any more; the approved look and voice are the bar; about €3 of AI per episode of 22 minutes or longer.
+- Before work on Bad Endings (the old Black Box channel) read `docs/brein/bad-endings.md`: no animal videos any more; the approved look and voice are the bar; from episode 2 at most €1 of AI per episode of 22 minutes or longer.
 - Before work on the idea lab or an app idea read `docs/brein/ideeen-apps.md`: the idea lab stands still, no automatic paid runs; the bar is never lowered; every app idea passes the playbook first.
 - Before work on investing or paper trading read `docs/brein/beleggen.md`: paper or demo only, real money is his decision; the robo stays on Groei; a trader is judged on days not used to choose them.
 - Before work on the dashboard, numbers or his to-do read `docs/brein/dashboard-todo.md`: real customers only in every number; each block says when it was updated; to-do ranked, plain and proven by the live state.
