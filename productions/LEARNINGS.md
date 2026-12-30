@@ -608,3 +608,4 @@ From 20 real thumbnails of young channels that took off (2-3 elements, 0-5 words
 10. Look at it at 100%: hands, edges, ears, letters, flags, maps.
 11. Everything shown or claimed is in the video, preferably in the first minute; two sources per fact.
 12. Real person = real, openly licensed photo with credit; make 2-3 clearly different versions and compare them.
+- 30 Dec 2026 (stats 03:25 Prague), baseline before the new style: the 11 old-style What If Shorts posted 23-27 Dec, all older than 48 hours, have a median of 335 lifetime views (lowest 224, highest 940: "passenger jet to the Sun"). These are lifetime views, not views at exactly 48 hours, so slightly in favour of the old style. The new style starts 30 Dec 12:45 (Moon falls to Earth); compare the first six at 48 hours each (complete on 3 Jan 17:30 slot), not one video.
