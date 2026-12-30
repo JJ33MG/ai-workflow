@@ -46,7 +46,7 @@ export const PAINTS = [
   { key: "red", name: "Red", paint: "#c9302c", second: "#f1ece0", stripe: "#f1ece0", rim: "#f1ece0" },
   { key: "orange", name: "Orange", paint: "#e8702a", second: "#1b2a38", stripe: "#1b2a38", rim: "#f8efdc" },
   { key: "yellow", name: "Yellow", paint: "#f0b323", second: "#14181e", stripe: "#14181e", rim: "#e9e6de" },
-  { key: "green", name: "Green", paint: "#3f8f43", second: "#f2efe2", stripe: "#f2efe2", rim: "#1c1f22" },
+  { key: "green", name: "Green", paint: "#3f8f43", second: "#f2efe2", stripe: "#f2efe2", rim: "#e9d9a8" },
   { key: "blue", name: "Blue", paint: "#2c62b8", second: null, stripe: "#ffc94d", rim: "#f8efdc" },
   { key: "violet", name: "Violet", paint: "#6b2d8c", second: null, stripe: "#ff8f3f", rim: "#efe7f4" },
   { key: "pink", name: "Pink", paint: "#d9578f", second: "#2b2140", stripe: "#2b2140", rim: "#f8efdc" },
