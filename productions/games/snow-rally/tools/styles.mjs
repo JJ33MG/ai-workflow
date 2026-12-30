@@ -1,0 +1,8 @@
+// What each style number and the slowest and fastest car do, over whole races: node tools/styles.mjs [courses]
+import { makeTrack } from "../src/track.js"; import { courseOf } from "../src/courses.js"; import * as P from "../src/physics.js"; import { race } from "./sim.mjs";
+const avg = (l) => l.reduce((a, x) => a + x, 0) / l.length, S = { corner: 1.08, straight: 1.06, slide: 2, brake: 1.6, jump: 1.15, line: 1, slips: 2, wild: 1, defend: 1, bold: 1, rough: 1.1, start: 0.9, finish: 1.08 };
+for (const k of (process.argv[2] ?? "aurora,train,falls").split(",")) { const T = makeTrack(courseOf(k)), ref = P.referenceRun(T).time;
+  const go = (drivers, spec, lv = "amateur", pl = "average", n = 4) => { const o = []; for (let s = 1; s <= n; s++) { let wide = 0, m = 0; const r = race(T, ref, lv, pl, s, (c, l) => { wide += Math.abs(l[1].d - T.lane(l[1].s).line); m++; }, { drivers, spec }), a = r.list[1]; o.push({ s: a.s, air: a.airBest, cr: a.crashes, hits: a.hits, slide: a.slideMax, blocks: a.blocks, wide: wide / m, t: r.t, place: r.place }); } return Object.fromEntries(Object.keys(o[0]).map((q) => [q, +avg(o.map((x) => x[q])).toFixed(2)])); };
+  console.log(k, "neutral", JSON.stringify(go([], null))); for (const [q, v] of Object.entries(S)) console.log("  ", q, v, JSON.stringify(go([null, { id: "x", style: { [q]: v } }], null)));
+  for (const [n, sp] of [["slow", { vmax: 0.95, accel: 0.88, brake: 0.85, grip: 0.92, ice: 0.8, rough: 0.8, hand: 0.85, turn: 0.9 }], ["fast", { vmax: 1.08, accel: 1.15, brake: 1.2, grip: 1.1, ice: 1.3, rough: 1.3, hand: 1.2, turn: 1.12 }]]) console.log("  car", n, "average/amateur", JSON.stringify(go([], sp, "amateur", "average", 6)), "expert/professional", JSON.stringify(go([], sp, "professional", "expert", 6)));
+}

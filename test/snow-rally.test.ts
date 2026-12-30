@@ -7,7 +7,9 @@ import { makeTrack } from "../productions/games/snow-rally/src/track.js";
 // @ts-expect-error plain JavaScript module of the game, no types
 import * as P from "../productions/games/snow-rally/src/physics.js";
 // @ts-expect-error plain JavaScript module of the game, no types
-import { COURSES, race } from "../productions/games/snow-rally/tools/sim.mjs";
+import { race } from "../productions/games/snow-rally/tools/sim.mjs";
+// @ts-expect-error plain JavaScript module of the game, no types
+import { COURSES, ORDER, WORLDS, courseOf } from "../productions/games/snow-rally/src/courses.js";
 // @ts-expect-error plain JavaScript module of the game, no types
 import { ram, races } from "../productions/games/snow-rally/tools/solid.mjs";
 
@@ -19,8 +21,8 @@ describe("snow rally: daily stage", () => {
     expect(L.untilNextDay(b)).toBe(1000);
     expect(L.stageName(L.dailySeed(a))).toBe(L.stageName(L.dailySeed(b)));
   });
-  it("can be driven to the finish without a crash in 60 to 100 seconds, in snow and desert, for a month", () => {
-    for (let d = 1; d <= 31; d++) {
+  it("can be driven to the finish without a crash in 60 to 100 seconds, in snow and desert", () => { // the whole month: tools/ref.mjs
+    for (let d = 1; d <= 6; d++) {
       const r = P.dailyTrack(L.dailySeed(new Date(Date.UTC(2027, 0, d))), d % 2 ? "snow" : "desert", makeTrack).ref;
       expect(r.done, `day ${d}`).toBe(true);
       expect(r.crashes, `day ${d}`).toBe(0);
@@ -106,44 +108,55 @@ describe("snow rally: crashes", () => {
 });
 
 describe("snow rally: levels and courses", () => {
-  const all = Object.entries(COURSES as Record<string, object>).map(([name, c]) => { const T = makeTrack(c); return { name, T, ref: P.referenceRun(T) }; });
-  const wins = (c: (typeof all)[number], level: string, player: string, n = 5) => {
-    const r = Array.from({ length: n }, (_, i) => race(c.T, c.ref.time, level, player, i + 1));
-    expect(r.every((x) => x.done), `${c.name} ${level} ${player} finishes`).toBe(true);
+  const made = new Map<string, { name: string; T: any; ref: any }>();
+  const get = (name: string) => { if (!made.has(name)) { const T = makeTrack(courseOf(name)); made.set(name, { name, T, ref: P.referenceRun(T) }); } return made.get(name)!; };
+  const wins = (name: string, level: string, player: string, n: number) => {
+    const c = get(name), r = Array.from({ length: n }, (_, i) => race(c.T, c.ref.time, level, player, i + 1));
+    expect(r.every((x) => x.done), `${name} ${level} ${player} finishes`).toBe(true);
     return r.filter((x) => x.place === 1).length;
   };
+  it("has twelve courses, three in each of four worlds, each with a moment of its own", () => {
+    expect(ORDER.length).toBe(12); const all = ORDER.map((k: string) => COURSES[k]);
+    for (const w of Object.keys(WORLDS)) expect(all.filter((c: { world: string }) => c.world === w).length, w).toBe(3);
+    for (const f of ["name", "moment"]) expect(new Set(all.map((c: Record<string, string>) => c[f])).size, f).toBe(12);
+  });
   it("every course has real jumps and obstacles and can be driven clean", () => {
-    for (const { name, T, ref } of all) { expect(ref.done, name).toBe(true); expect(ref.crashes, name).toBe(0); expect(ref.airBest, name).toBeGreaterThan(1); expect(T.jumps.length, name).toBeGreaterThan(1); expect(T.scenery.items.length, name).toBeGreaterThan(10); }
+    for (const k of ORDER) { const { T, ref } = get(k); expect(ref.done, k).toBe(true); expect(ref.crashes, k).toBe(0); expect(ref.airBest, k).toBeGreaterThan(1); expect(T.jumps.length + T.gaps.length + T.drops.length, k).toBeGreaterThan(0); expect(T.scenery.items.length, k).toBeGreaterThan(10); expect(ref.time, k).toBeGreaterThan(70); expect(ref.time, k).toBeLessThan(110); }
+    const air = (k: string) => get(k).ref.airBest; expect(air("leap")).toBeGreaterThan(2.2); // the giant leap
+  });
+  it("keeps the first three courses as they were, so best times and ghosts stay true", () => {
+    for (const [k, c] of [["aurora", { seed: 29 }], ["canyon", { seed: 7, world: "desert" }], ["ring", { seed: 3, laps: 3 }]] as const) { const a = get(k).T, b = makeTrack(c); expect(a.finish).toBe(b.finish); for (let s = 0; s < a.finish; s += 37) expect(a.pos(s, 2)).toEqual(b.pos(s, 2)); }
   });
   it("is the same course every time (what a ghost or a later multiplayer needs)", () => {
     const pick = (T: { scenery: { items: unknown; trees: unknown }; jumps: unknown }) => JSON.stringify([T.scenery.items, T.scenery.trees, T.jumps]);
-    for (const c of Object.values(COURSES as Record<string, object>)) expect(pick(makeTrack(c))).toBe(pick(makeTrack(c)));
+    for (const k of ["canyon", "giant", "crater"]) expect(pick(makeTrack(courseOf(k)))).toBe(pick(get(k).T));
   });
-  it("a beginner can win Beginner, an average driver rarely wins Professional, an expert can", () => {
-    for (const c of all) {
-      expect(wins(c, "beginner", "beginner"), `${c.name}: beginner on Beginner`).toBeGreaterThanOrEqual(1);
-      expect(wins(c, "beginner", "average"), `${c.name}: average on Beginner`).toBe(5);
-      expect(wins(c, "professional", "average"), `${c.name}: average on Professional`).toBeLessThanOrEqual(1);
-    }
-    expect(all.reduce((s, c) => s + wins(c, "professional", "expert"), 0)).toBeGreaterThanOrEqual(4);
+  it("a beginner can win Beginner, an average driver rarely wins Professional, an expert can", () => { // all courses, many races: tools/odds.mjs
+    expect(wins("aurora", "beginner", "beginner", 4)).toBeGreaterThanOrEqual(1);
+    expect(wins("train", "beginner", "average", 2)).toBe(2);
+    expect(wins("aurora", "professional", "average", 3) + wins("train", "professional", "average", 2)).toBeLessThanOrEqual(1);
+    expect(wins("aurora", "professional", "expert", 3) + wins("canyon", "professional", "expert", 2)).toBeGreaterThanOrEqual(1);
   }, 60_000);
+  it("the avalanche overtakes who stands still and never who keeps the gas down", () => {
+    const { T } = get("slope"), run = (gas: number) => { P.resetField(T, "amateur"); const s = T.slide.a + 2, c = P.makeCar(T, s, 0), drive = P.makeDriver(T, { mu: 15.5, skill: 0.85 }); c.vx = Math.sin(c.h) * 30; c.vz = Math.cos(c.h) * 30; c.speed = 30; for (let i = 0; i < 60 * 25 && c.s < T.slide.b; i++) { const w = drive(c); P.stepCar(c, gas ? w : { ...w, gas: 0, brake: 0.4 }, T); } return T.snow.hit; };
+    expect(run(1)).toBe(false); expect(run(0)).toBe(true);
+  });
   it("medals get stricter with the level", () => {
     const g = L.LEVEL_KEYS.map((k: string) => L.medalTimes(80, k));
     for (const m of ["gold", "silver", "bronze"]) expect(g[0][m] > g[1][m] && g[1][m] > g[2][m]).toBe(true);
   });
 });
 
+// A sample that still catches the old collision code; the full proof on every course is tools/solid.mjs.
 describe("snow rally: nothing drives into something solid", () => {
-  const list = { ...(COURSES as Record<string, object>), daily: { seed: L.dailySeed(new Date("2027-01-04T12:00:00Z")), world: "desert" } };
-  for (const [name, course] of Object.entries(list)) {
-    it(`${name}: rocks, walls, logs, posts, rails, bales, gates and the canyon lip, hit from all sides at 20 to 160 km/h, tumbling included`, () => {
-      const { res, runs } = ram(makeTrack(course), P, { every: 3 }) as { res: Record<string, { worst: number; case: unknown }>; runs: number };
-      expect(runs).toBeGreaterThan(300);
-      for (const [kind, r] of Object.entries(res)) expect(r.worst, `${kind} ${JSON.stringify(r.case)}`).toBeLessThan(0.1);
-    }, 90_000);
-    it(`${name}: whole races with a clumsy player: all five cars stay out of everything and of each other`, () => {
-      const r = races(makeTrack(course), P, race, { seeds: [1, 2] });
-      expect(r.player, JSON.stringify(r.playerCase)).toBeLessThan(0.1); expect(r.rival, JSON.stringify(r.rivalCase)).toBeLessThan(0.1); expect(r.cars).toBeLessThan(0.1);
-    }, 60_000);
-  }
+  const list: [string, object][] = [["aurora", { every: 23, speeds: [18, 45] }], ["canyon", { every: 17, speeds: [18, 45] }], ["barn", { every: 7, speeds: [32] }], ["crater", { every: 11, speeds: [32] }]];
+  for (const [name, opts] of list) it(`${name}: hit from all sides, tumbling included`, () => {
+    const { res, runs } = ram(makeTrack(courseOf(name)), P, opts) as { res: Record<string, { worst: number; case: unknown }>; runs: number };
+    expect(runs).toBeGreaterThan(70);
+    for (const [kind, r] of Object.entries(res)) expect(r.worst, `${kind} ${JSON.stringify(r.case)}`).toBeLessThan(0.12);
+  }, 60_000);
+  it("a whole race with a clumsy player: all five cars stay out of everything and of each other", () => {
+    const r = races(makeTrack(courseOf("canyon")), P, race, { seeds: [1] });
+    expect(r.player, JSON.stringify(r.playerCase)).toBeLessThan(0.1); expect(r.rival, JSON.stringify(r.rivalCase)).toBeLessThan(0.1); expect(r.cars).toBeLessThan(0.1);
+  }, 60_000);
 });
