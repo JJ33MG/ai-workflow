@@ -46,33 +46,35 @@ export function depthOf(T, sk, dr, c, ground = true) {
   return { worst, what };
 }
 /** Every obstacle and wall of a course, hit from all sides. Returns the worst depth per kind, with the case that did it. */
-export function ram(T, P, { angles = [0, 0.15, 0.4, 0.8, 1.2, 1.57, 2.2, 3.14], speeds = [6, 18, 32, 45], every = 1 } = {}) {
+export function ram(T, P, { angles = [0, 0.15, 0.4, 0.8, 1.2, 1.57, 2.2, 3.14], speeds = [6, 18, 32, 45], every = 1, spec = null } = {}) {
   const sk = skin(T), dr = drawn(T), res = {}; let runs = 0;
   const drive = (s, d, h, v, input, time, label) => {
-    P.resetField(T, "amateur"); const c = P.makeCar(T, s, d); c.h = h; c.vx = Math.sin(h) * v; c.vz = Math.cos(h) * v; c.speed = v; if (depthOf(T, sk, dr, c).worst > 0.01 || depthOf(T, sk, dr, { ...c, y: c.y - 0.7 }, false).worst > 0.01) return; runs++; // must start free
+    P.resetField(T, "amateur"); const c = P.makeCar(T, s, d, spec); c.h = h; c.vx = Math.sin(h) * v; c.vz = Math.cos(h) * v; c.speed = v; if (depthOf(T, sk, dr, c).worst > 0.01 || depthOf(T, sk, dr, { ...c, y: c.y - 0.7 }, false).worst > 0.01) return; runs++; // must start free
     for (let i = 0; i < time * 60; i++) { P.stepCar(c, input, T); const w = depthOf(T, sk, dr, c); if (w.worst > 0) { const k = w.what, r = res[k] ??= { worst: 0, over: 0 }; if (w.worst > r.worst) { r.worst = w.worst; r.case = { ...label, step: i, s: +c.s.toFixed(1), d: +c.d.toFixed(2), down: c.down > 0, y: +(c.y - T.yAt(c.s)).toFixed(2) }; } if (w.worst > 0.1) r.over++; } }
   };
   const seen = {}, G = (steer, gas = 1, brake = 0) => ({ steer, gas, brake, hand: false });
   for (const o of dr.list) {
     const q = T.locate(o.x, o.z); if (Math.abs(q.d) > 26) continue; const n = seen[o.kind] = (seen[o.kind] ?? 0) + 1; if (n % ({ tree: 40, rock: 5, bale: 9, rail: 5, tunnel: 3 }[o.kind] ?? 1) || (n * 7) % every) continue;
-    for (const v of speeds) for (const a of angles) for (const off of [-1.1, 0.3]) { const h = T.at(q.s).h + a * (n % 2 ? 1 : -1), back = o.r + 3 + v * 0.05, x = o.x - Math.sin(h) * back + Math.cos(h) * off, z = o.z - Math.cos(h) * back - Math.sin(h) * off, p = T.locate(x, z, q.s); drive(p.s, p.d, h, v, G(((n + a * 10) | 0) % 3 - 1), 1.6, { at: o.kind, v, a, off }); }
+    for (const v of speeds) for (const a of angles) for (const off of [-1.1, 0.3]) { const h = T.at(q.s).h + a * (n % 2 ? 1 : -1), back = o.r + 3 + v * 0.05, x = o.x - Math.sin(h) * back + Math.cos(h) * off, z = o.z - Math.cos(h) * back - Math.sin(h) * off, p = T.locate(x, z, q.s); if (Math.abs(p.d) > 24) continue; /* behind the rim, no car gets there */ drive(p.s, p.d, h, v, G(((n + a * 10) | 0) % 3 - 1), 1.6, { at: o.kind, v, a, off }); }
   }
   if (T.marks.canyon0) for (let s = T.marks.canyon0 - 40, n = 0; s < T.marks.canyon1 + 36; s += 11, n++) for (const v of speeds) for (const a of angles) { const e = n % 2 ? 1 : -1; if ((n + ((a * 10) | 0)) % every) continue; drive(s, e * (n % 3) * 2, T.at(s).h + a * e, v, G(e * (n % 4 < 2 ? 1 : 0)), 2.4, { at: "canyon", s, v, a }); }
   for (const g of T.gaps) for (const v of [6, 12, 18, 22, 25, 27, 29, 31, 33, 36, 40, 45]) for (const d of [-5, 0, 4]) for (const a of [0, 0.12]) drive(g.a - 30, d, T.at(g.a - 30).h + a, v, G(0, v > 20 ? 1 : 0.35), 4, { at: "gap", v, a, d });
   return { res, runs };
 }
 /** Whole races: you (a clumsy player) and the four rivals, every step of every car. */
-export function races(T, P, sim, { level = "professional", player = "beginner", seeds = [1, 2, 3] } = {}) {
+export function races(T, P, sim, { level = "professional", player = "beginner", seeds = [1, 2, 3], crew = null, spec = null } = {}) {
   const sk = skin(T), dr = drawn(T), out = { player: 0, rival: 0, cars: 0 }, ref = P.referenceRun(T).time; let n = 0;
   for (const seed of seeds) sim(T, ref, level, player, seed, (c, list) => {
     n++; const w = depthOf(T, sk, dr, c); if (w.worst > out.player) { out.player = w.worst; out.playerCase = { seed, what: w.what, s: +c.s.toFixed(1), d: +c.d.toFixed(2), down: c.down > 0 }; }
     for (const a of list) { const q = depthOf(T, sk, dr, a); if (q.worst > out.rival) { out.rival = q.worst; out.rivalCase = { seed, id: a.id, what: q.what, s: +a.s.toFixed(1), d: +a.d.toFixed(2), down: a.down > 0, spin: a.spin, wide: a.wide }; }
       if (!(c.safe > 0) && !(c.down > 0) && !(a.safe > 0) && !(a.down > 0) && Math.abs(a.y - c.y) < 1.2) { const o = overlap(c.x, c.z, c.h, HW, HL, shape(boxOut(HW, HL), a.x, a.z, a.h, 1)); if (o && o.depth > out.cars) out.cars = o.depth; } }
-  });
+  }, { spec, drivers: crew ? crew(seed) : undefined });
   return { ...out, steps: n };
 }
 if (process.argv[1]?.endsWith("solid.mjs")) {
   const dir = process.argv[2] ?? new URL("../src", import.meta.url).pathname, { makeTrack } = await import(dir + "/track.js"), P = await import(dir + "/physics.js");
-  if (process.env.RACES) { const { race } = await import("./sim.mjs"); for (const k of (process.argv[3] ?? ORDER.join()).split(",")) for (const level of ["beginner", "professional"]) console.log(k, level, JSON.stringify(races(makeTrack(COURSES[k]), P, race, { level, seeds: [1, 2, 3, 4] }))); }
-  else for (const k of (process.argv[3] ?? ORDER.join()).split(",")) { const t0 = Date.now(), r = ram(makeTrack(COURSES[k]), P, { every: Number(process.env.EVERY ?? 1) }); console.log(k, r.runs, "runs", Date.now() - t0, "ms"); for (const [n, v] of Object.entries(r.res)) console.log("  ", n.padEnd(10), (v.worst * 100).toFixed(0).padStart(4), "cm, steps over 10 cm:", v.over, JSON.stringify(v.case)); }
+  // SPEC=slow|fast: the slowest or fastest car the garage can make; CREW=1: the drivers of the career with their own styles
+  const { SAFE } = await import("../src/garage.js"), end = { slow: 0, fast: 1 }[process.env.SPEC], spec = end == null ? null : Object.fromEntries(Object.entries(SAFE).map(([k, v]) => [k, v[k === "mass" ? 1 - end : end]]));
+  if (process.env.RACES) { const { race } = await import("./sim.mjs"), { newCareer, nextRace } = await import("../src/career.js"); for (const k of (process.argv[3] ?? ORDER.join()).split(",")) for (const level of ["beginner", "amateur", "professional"]) console.log(k, level, JSON.stringify(races(makeTrack(COURSES[k]), P, race, { level, spec, seeds: [1, 2, 3, 4], crew: process.env.CREW ? (seed) => nextRace({ ...newCareer(seed * 7919, level), calendar: [k] }).drivers : null }))); }
+  else for (const k of (process.argv[3] ?? ORDER.join()).split(",")) { const t0 = Date.now(), r = ram(makeTrack(COURSES[k]), P, { spec, every: Number(process.env.EVERY ?? 1) }); console.log(k, r.runs, "runs", Date.now() - t0, "ms"); for (const [n, v] of Object.entries(r.res)) console.log("  ", n.padEnd(10), (v.worst * 100).toFixed(0).padStart(4), "cm, steps over 10 cm:", v.over, JSON.stringify(v.case)); }
 }

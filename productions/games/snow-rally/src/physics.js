@@ -230,7 +230,7 @@ export function stepCar(c, input, T, dt = STEP) {
   if (Math.abs(c.y - y0) > 0.03 && T.solidsNear(c.x, c.z).length) contacts(c, T, HW, c.safe > 0, true); // came down on something
   if (c.down > 0) return;
   // back to the road only when it is hopeless: down in the canyon, far off, or standing still against something
-  const pit = T.gapAt(c.s, 6), lost = T.pitLost(c) || (pit && !pit.floor && c.y < T.yAt(pit.a) - 9) || (T.deckAt(c.s) && c.y < T.yAt(c.s) - 3.2) || T.drowned(c.s, c.d, c.x, c.z, c.y), far = Math.abs(c.d) > T.limit(c.s) + 27;
+  const pit = T.gapAt(c.s, 6), lost = T.pitLost(c) || (pit && !pit.floor && c.y < T.yAt(pit.a) - 9) || (T.deckAt(c.s) && c.y < T.yAt(c.s) - 3.2) || T.drowned(c.s, c.d, c.x, c.z, c.y), onRim = T.marks.canyon0 && !c.air && Math.abs(c.d) > 11 && c.s > T.marks.canyon0 - 60 && c.s < T.marks.canyon1 + 40 && c.y > T.yAt(c.s) + 5, far = onRim || Math.abs(c.d) > T.limit(c.s) + 27; // onRim: climbed up beside the canyon
   // (or bouncing on top of something: hanging in the air without moving on)
   c.stuck = Math.hypot(c.vx, c.vz) < 1.6 && (c.air ? c.airTime > 1.2 : input.gas > 0.3) ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
   if (lost) { c.event = { grade: "crash", kind: pit?.floor === "lava" || T.pool ? "lava" : T.sea && c.y < T.sea.y ? "sea" : "fall", n: 20, x: c.x, z: c.z }; c.crashes++; respawn(c, T); c.speed = c.vf; return; }
