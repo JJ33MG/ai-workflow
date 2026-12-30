@@ -18,7 +18,7 @@ import { makeCareerUI, CSS as CAREER_CSS } from "./career-ui.js";
 import { standings, eventOf } from "./career.js";
 import { newGarage, cleanGarage, specOf, liveryOf, award, countMedals, hasNew, carOf } from "./garage.js";
 import { makeGarageUI, CSS as GARAGE_CSS } from "./garage-ui.js";
-import { shapeOf } from "./bodies.js";
+import { carModel } from "./bodies.js";
 
 const $ = (id) => document.getElementById(id), body = document.body, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
@@ -80,9 +80,9 @@ const cars = LIVERIES.map((l) => makeCarModel(l)), dressed = LIVERIES.map((l) =>
 /** Puts another body or paint on car i, only when it really changes. */
 function dress(i, l) {
   const k = JSON.stringify(l); if (dressed[i] === k) return; dressed[i] = k; const old = cars[i]; scene.remove(old.root); old.free();
-  cars[i] = makeCarModel(l.car ? { ...l, shape: shapeOf(l.car) } : l); scene.add(cars[i].root);
+  cars[i] = carModel(l); scene.add(cars[i].root);
 }
-const dressAll = () => { dress(0, liveryOf(garage)); for (let i = 1; i < 5; i++) dress(i, tour?.drivers[i - 1]?.livery ?? LIVERIES[i]); };
+const dressAll = () => { dress(0, liveryOf(garage)); for (let i = 1; i < 5; i++) dress(i, tour?.drivers[i - 1]?.livery ?? LIVERIES[i]); dots.forEach((d, i) => { d.style.background = (tour?.drivers[i]?.livery ?? LIVERIES[i + 1]).paint; }); };
 const ghostCar = makeCarModel(LIVERIES[0], { ghost: true }); scene.add(ghostCar.root); ghostCar.root.visible = false;
 let level = "beginner", chosen = "aurora", tab = "snow"; // tab: the world whose courses the menu shows
 // each world's look is a small file of its own, fetched the first time it is chosen (the literal paths let the build split them)
@@ -164,7 +164,7 @@ function finish() {
   if (stage.kind === "daily") { const o = load("lastDaily", null); if (o && o !== stage.key) for (const l of LEVEL_KEYS) { platform.clear("rally." + bestKey(o, l)); platform.clear("rally." + medalKey(o, l)); } save("lastDaily", stage.key); }
   if (isBest) save(medalKey(stage.key), medal);
   // everything that counts is saved here, at the line, before any screen or ad
-  if (tour) app.finishRace(tourResult(t));
+  if (tour) app.finishRace({ ...tourResult(t), medal });
   const won = award(garage, medals()); result.unlocked = won.unlocked.map((k) => carOf(k).name); if (won.unlocked.length) app.setGarage((garage = won.garage));
   state = "done"; overAt = 1.5; audio.finish(medal); call(medal ? medal.toUpperCase() : "FINISH", medal); platform.gameplay(false); if (medal) platform.happytime();
 }
@@ -320,6 +320,7 @@ function frame(dt, still = false) {
   P.latG = -me.yaw * me.speed / 22; const up = Math.max(0, me.y - (me.ground ?? me.y)); poseCar(0, P, dt, up);
   const kmh = me.speed;
   rivals.forEach((a, i) => { const o = prevR[i] ?? a, st = { x: lerp(o.x, a.x, k), y: lerp(o.y, a.y, k), z: lerp(o.z, a.z, k), h: o.h + wrap(a.h - o.h) * k, s: a.s, d: a.d, tum: a.down > 0 ? lerp(o.tum ?? 0, a.tum, k) : 0, speed: a.v, steer: clamp(T.K[clamp(Math.round(a.s / DS), 0, T.n - 1)] * 12 - a.yawOff * 1.2, -0.8, 0.8), air: a.air, vy: a.vy, latG: -T.K[clamp(Math.round(a.s / DS), 0, T.n - 1)] * a.v * a.v / 22, braking: a.v > a.base[clamp(Math.round(a.s / DS) + 6, 0, T.n - 1)] * a.factor + 1 }; if (Math.abs(st.x - o.x) + Math.abs(st.z - o.z) > 6) { st.x = a.x; st.z = a.z; st.y = a.y; } cars[i + 1].root.visible = Math.abs(a.s - me.s) < 330 && !(a.safe > 0 && Math.floor(a.safe * 9) % 2); poseCar(i + 1, st, dt, Math.max(0, a.y - (a.ground ?? a.y))); });
+  const inGarage = garageUI?.open; if (inGarage) for (let i = 1; i < 5; i++) cars[i].root.visible = false; else if (state === "title") for (let i = 1; i < 5; i++) cars[i].root.visible = true;
   cars[0].root.visible = !(me.safe > 0 && Math.floor(me.safe * 9) % 2);
   // ghost of your own best run
   const showG = !!best && (state === "race" || state === "count") && !still; ghostCar.root.visible = false;
@@ -348,6 +349,7 @@ function frame(dt, still = false) {
     camera.position.set(x, y, z); const f = T.at(Math.min(T.length - 4, me.s + 14)); const ahead = 9 * clamp((cam.room - 0.35) / 0.5, 0.12, 1); V2.set(P.x + sx * ahead, cam.y + (tall ? 0.7 : 0.9) + clamp((f.y - me.y) * 0.35, -1.6, 1.6), P.z + cz * ahead); cam.roll += (clamp(-me.yaw * sp * 0.035, -0.05, 0.05) - cam.roll) * Math.min(1, dt * 4); camera.up.set(Math.cos(cam.a) * cam.roll, 1, -Math.sin(cam.a) * cam.roll); camera.lookAt(V2);
     cam.fov += ((tall ? 74 : 58) + sp * sp * (tall ? 14 : 20) - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov;
   }
+  if (garageUI?.open) garageUI.look(camera, P, clock);
   if (viewAt) { camera.position.set(...viewAt[0]); camera.up.set(0, 1, 0); camera.lookAt(...viewAt[1]); } // tools only
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sky.position.copy(camera.position); world.mountains.position.set(camera.position.x, camera.position.y * 0.55, camera.position.z);
 
@@ -392,7 +394,7 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && 
   level = LEVEL_KEYS.includes(q.get("level")) ? q.get("level") : TIERS[load("level", "")] ? load("level", "") : "beginner"; const want = q.get("stage") ?? load("chosen", "aurora"); chosen = want === "daily" || COURSES[want] ? want : "aurora"; tab = COURSES[chosen]?.world ?? "snow";
   document.head.append(h("style", { textContent: CAREER_CSS + GARAGE_CSS }));
   app = openSave({ load, save }, { local: (k) => localStorage.getItem("rally." + k) }); garage = cleanGarage(app.garage); { const w = award(garage, medals()); garage = w.garage; }
-  careerUI = makeCareerUI({ app, courses: COURSES, onRace: toRound, onExit: toTitle }); garageUI = makeGarageUI({ get: () => garage, set: (g) => { garage = g; app.setGarage(g); }, progress: medals, onChange: () => dressAll(), onExit: toTitle });
+  careerUI = makeCareerUI({ app, courses: COURSES, onRace: toRound, onExit: toTitle }); garageUI = makeGarageUI({ get: () => garage, set: (g) => { garage = g; app.setGarage(g); }, progress: medals, onChange: (l) => dress(0, l), onExit: toTitle });
   // the course of the next round is ready behind the start screen, so Race starts at once
   if (!q.has("stage")) { const r = app.nextRace(); chosen = r?.course ?? (app.career ? chosen : "aurora"); tab = COURSES[chosen]?.world ?? "snow"; }
   await openStage(chosen); state = "title"; drawTitle(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });

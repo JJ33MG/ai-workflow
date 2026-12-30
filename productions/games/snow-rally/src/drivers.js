@@ -17,7 +17,7 @@ const D = (id, name, team, num, line, colours, pace, style, form) => {
 export const DRIVERS = Object.fromEntries([
   D("wanda", "Wanda Round", "nordlight", 64, "Uses the whole road. All of it.", ["#e8e4da", "#00979b", "#00979b", "#1c1f22"], 0.986, { line: 1 }, { base: 0.32, autumn: 0.2 }),
   D("axel", "Axel Grind", "moose", 13, "Fast, until something is in the way.", ["#a63a24", "#20242b", "#f2efe2", "#c9a24b"], 0.9865, { wild: 0.8, bold: 0.8 }, { base: 0.72, volcano: 0.2 }),
-  D("cliff", "Cliff Hanger", "moose", 88, "Never saw a jump that was too big.", ["#6b2d8c", "#efe7f4", "#ff8f3f", "#efe7f4"], 1.018, { jump: 1.15 }, { base: 0.42, desert: 0.2 }),
+  D("cliff", "Cliff Hanger", "moose", 88, "Never saw a jump that was too big.", ["#6b2d8c", "#efe7f4", "#ff8f3f", "#efe7f4"], 1.037, { jump: 1.3 }, { base: 0.42, desert: 0.2 }),
   D("justin", "Justin Time", "toast", 59, "Asleep at the start, awake at the finish.", ["#f0b323", "#14181e", "#14181e", "#e9e6de"], 1, { start: 0.9, finish: 1.08 }, { base: 0.5, snow: 0.2 }),
   D("flora", "Flora Pedal", "nordlight", 71, "Flat out on the straights. Corners can wait.", ["#e0648c", "#00979b", "#f2efe2", "#f2efe2"], 0.972, { straight: 1.06, corner: 0.92 }, { base: 0.5, desert: 0.2 }),
   D("doris", "Doris Shut", "moose", 24, "You may pass. Just not here.", ["#3f8f43", "#f2efe2", "#f2efe2", "#1c1f22"], 0.995, { defend: 1 }, { base: 0.4, autumn: 0.2 }),
