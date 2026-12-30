@@ -7,6 +7,9 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
+- [x] (30 dec, live 13:22) PlotFlight-huisfilm ($149) staat op de site na Jarnes ja: film, bestellen en foto's opladen live getest. Open: Stripe-betaallink (Jarne), daarna `home_inside` invullen en een proefbestelling tot en met de betaallink.
+- [ ] (30 dec) Bad Endings aflevering 1: 31 dec 00:06 laatste 26 beelden, deel 3 en 4, dan pas de thumbnail, met alle vier de koningen uit de afgewerkte beelden.
+- [ ] (30 dec) Google-daglimiet voor RoamGem (Places, Routes): eerst uit onze eigen logs tellen hoeveel aanroepen een drukke dag geeft, dan de limiet voorstellen; te laag zet de planner stil tijdens reclame. De sleutel in de browser beperken hoeft niet: ze staat in geen enkel bestand van de live site (51 nagekeken).
 - [x] (30 dec) Crash Explainer: vijfde demo (vrachtwagen met oplegger slaat rechtsaf, auto ernaast) en eigen pagina /truck-accident-animation; we mailden kantoren over vrachtwagenzaken zonder dat er een vrachtwagen te zien was. Aanhef in 11 klaarstaande mails hersteld, oorzaak ook.
 - [x] (30 dec) Valse alarmen in de sitecontrole weg: hreflang alleen waar een vertaling bestaat, Nederlandse bestelpagina telt als bestelpagina. RoamGem /plan heeft een titel die zegt wat je krijgt (6 talen).
 - [ ] (30 dec) Datawinkel: echt voorbeeld in de README van top-sights-ranked pas na de eerste echte run op Apify (Wikidata is vanuit de werkomgeving niet bereikbaar); geen verzonnen cijfers.
