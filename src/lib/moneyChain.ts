@@ -131,7 +131,10 @@ export function chainCall(chains: Chain[], members: { id: string; businessId: st
   const own = makers.filter((m) => m.businessId === c.businessId);
   const from = own.find((m) => AGENT_STEP[m.id] === c.breakAt)?.id ?? own[0]?.id ?? "ceo";
   const mine = own.filter((m) => m.id !== from).slice(0, 2);
-  const others = makers.filter((m) => m.businessId !== c.businessId);
+  // Colleagues with the same craft first (30 Dec: PlotFlight's "no orders" went to the YouTube coaches, who kept silent).
+  const craft = new Set(own.find((m) => m.id === from)?.roles ?? []);
+  const foreign = makers.filter((m) => m.businessId !== c.businessId), same = foreign.filter((m) => m.roles.some((r) => craft.has(r)));
+  const others = same.length ? same : foreign;
   const at = others.length ? (Math.floor(slot / open.length) * 2 + slot) % others.length : 0;
   const to = [...mine, ...others.slice(at), ...others.slice(0, at)].slice(0, 4).map((m) => m.id);
   if (!to.length) return null;

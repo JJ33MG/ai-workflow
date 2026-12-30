@@ -203,13 +203,37 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     const end = new Date("2026-12-25T10:00:00Z");
     await L.recordMetrics(A, { views: 100 }, { now: new Date("2026-12-18T10:00:00Z") });
     const t = await db.councilThread.create({ data: { topic: "Korte titels", kind: "question", status: "decided", participants: [A, B], businessIds: [], audience: [], decidedAt: NOW,
-      decision: { category: "guidance", summary: "s", guidance: "Test korte titels.", reason: "", needs: [], forAgents: [A], changed: "", by: A, at: NOW.toISOString(), outcome: { type: "experiment", agentId: A, metric: "views", metricLabel: "Views", until: "2026-12-23", baseline: 50 } } } });
+      decision: { category: "guidance", summary: "s", guidance: "Test korte titels.", reason: "", needs: [], forAgents: [A], changed: "", by: A, at: NOW.toISOString(), outcome: { type: "experiment", agentId: A, metric: "views", metricLabel: "Views", until: "2026-12-23", baseline: 50, appliedAt: NOW.toISOString() } } } });
     expect(await O.settleOutcomes(new Date("2026-12-23T10:00:00Z"))).toBe(0); // still running
     expect(await O.settleOutcomes(end)).toBe(1);
     expect(await O.settleOutcomes(end)).toBe(0); // once
     const after = await db.councilThread.findUniqueOrThrow({ where: { id: t.id }, include: { messages: true } });
     expect(after.decision).toMatchObject({ outcome: { verdict: "gelukt", result: 100, baseline: 50 } });
     expect(after.messages.at(-1)!.text).toMatch(/^Uitslag op 2026-12-23: gelukt\. Views: 100 tegen 50 ervoor/);
+  });
+
+  it("a conclusion is work: it waits on the list until it is carried out, only then it is measured (30 Dec)", async () => {
+    const mk = (topic: string, from: Date) => db.councilThread.create({ data: { topic, kind: "question", status: "decided", participants: [A, B], businessIds: [], audience: [], decidedAt: from, dedupeKey: `chain:ov:${topic}`,
+      decision: { category: "guidance", summary: "s", guidance: `Doe ${topic}.`, reason: "", needs: [], forAgents: [A], changed: "", by: A, at: from.toISOString(), outcome: { type: "experiment", agentId: A, metric: "views", metricLabel: "Views", until: "2026-12-23", baseline: 50 } } } });
+    const old = await mk("oud", new Date(NOW.getTime() - 86_400_000)), t = await mk("nieuw", NOW);
+    expect(await O.openOutcomes(NOW)).toMatchObject([{ id: t.id, action: "Doe nieuw.", chain: true }]); // the newest speaks for its business
+    await L.recordMetrics(A, { views: 80 }, { now: NOW });
+    await O.carryOutOutcome(t.id, true, "staat live", NOW);
+    const d = (await db.councilThread.findUniqueOrThrow({ where: { id: t.id } })).decision as { outcome: { baseline: number; until: string; appliedAt: string } };
+    expect(d.outcome).toMatchObject({ baseline: 80, appliedAt: NOW.toISOString() });
+    expect(d.outcome.until > "2026-12-23").toBe(true); // at least 14 days of running
+    expect(await O.openOutcomes(NOW)).toEqual([]);
+    // Never carried out: no verdict on a number it did not touch.
+    expect(await O.settleOutcomes(new Date("2026-12-25T10:00:00Z"))).toBe(1);
+    expect((await db.councilThread.findUniqueOrThrow({ where: { id: old.id } })).decision).toMatchObject({ outcome: { verdict: "niet uitgevoerd" } });
+  });
+
+  it("a business's broken step is never dropped because colleagues kept silent (30 Dec)", async () => {
+    await setSetting(O.OVERLEG_KEY, { questionsPerDay: 0 });
+    answers.overleg_reply = [{ relevant: false, answer: "", cites: [] }];
+    const q = await O.askColleagues({ from: A, to: [B], topic: "Biz A: hoe openen we betaald?", text: "Breekt bij betaald", dedupeKey: "chain:ov-biz-a:1", now: NOW });
+    for (let i = 0; i < 3; i++) await O.runOverlegTick({ now: NOW, deps: fake() });
+    expect((await db.councilThread.findUniqueOrThrow({ where: { id: q!.id } })).decision).toMatchObject({ category: "guidance", outcome: { type: "experiment" } });
   });
 
   it("stops at the daily cap without a decision", async () => {

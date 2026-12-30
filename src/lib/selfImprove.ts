@@ -23,7 +23,7 @@ export type Autonomy = "zelf" | "jarne";
 export type Impact = "high" | "medium" | "low";
 export type ItemStatus = "open" | "doing" | "done" | "dropped";
 export const ITEM_STATUSES: ItemStatus[] = ["open", "doing", "done", "dropped"];
-export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic" | "plotflight";
+export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic" | "plotflight" | "overleg";
 
 export interface Finding {
   /** Stable dedupe key, e.g. "seo:mkt-roadgem:h1-missing". */
@@ -254,6 +254,20 @@ export function manualLeverFindings(list: ManualLeverInput[], now: Date): Findin
     autonomy: "zelf" as const, rule: "Experiment without asking (Jarne, 22 Dec): agents testen zelf; een werkblok voert uit wat de code niet kan",
     impact: e.businessId ? ("medium" as const) : ("low" as const), impactWhy: "een test die niet loopt levert geen les en geen groei op",
     effort: (e.lever === "page_text" || e.lever === "schedule" ? 2 : 1) as 1 | 2, link: null, data: { experimentId: e.id, agentId: e.agentId, lever: e.lever },
+  }));
+}
+
+// ---------- a conclusion of the Overleg is work (30 Dec: 35 conversations, nothing of it was carried out) ----------
+
+export function outcomeFindings(list: { id: string; topic: string; businessId: string | null; action: string; metricLabel: string; until: string; at: Date; chain: boolean }[], now: Date): Finding[] {
+  return list.map((t) => ({
+    key: `overleg:${t.id}`, source: "overleg" as const, businessId: t.businessId,
+    title: `Uitvoeren uit het Overleg: ${cut(t.topic, 90)}`,
+    problem: `De agents besloten dit op ${nlDate(t.at)} (${days(t.at, now)} dagen geleden), maar niemand voerde het uit. Besluit: ${cut(t.action, 420)}`,
+    fix: "Kijk eerst of het klopt met de regels en de cijfers. Zo ja: voer het uit en zet dit punt op done met een notitie (dan start de meting); zo nee: zet het op dropped met de reden.",
+    autonomy: "zelf" as const, rule: "Elke Overleg-vraag eindigt in een experiment met metric en einddatum (Jarne, 29 Dec); het telt pas als het uitgevoerd is",
+    impact: t.chain ? ("high" as const) : t.businessId ? ("medium" as const) : ("low" as const), impactWhy: t.chain ? "gaat over de stap waar dit bedrijf vastloopt op weg naar de eerste euro" : `meet ${t.metricLabel}`,
+    effort: 2 as const, link: null, data: { threadId: t.id, until: t.until },
   }));
 }
 

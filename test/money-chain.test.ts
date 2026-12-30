@@ -94,6 +94,14 @@ describe("one business calls the whole team (29 Dec, the web)", () => {
     }
     expect(calls.find((c) => c.businessId === "roadgem")!.text).toMatch(/Breekt bij/);
   });
+  it("asks colleagues with the same craft first: no YouTube coach for a site that gets no orders (30 Dec)", () => {
+    const plot = buildChain({ ...input([20, 0, 0, 0, 0, 0]), businessId: "plotflight", name: "PlotFlight" });
+    for (const h of [0, 6, 12, 18]) {
+      const c = chainCall([plot], team, at(h))!;
+      expect(c.from).toBe("mkt-plotflight");
+      expect(c.to).toEqual(["mkt-roadgem"]);
+    }
+  });
   it("one key per 6 hours; nothing when no chain is broken", () => {
     expect(chainCall([stay], team, at(1))!.key).toBe(chainCall([stay], team, at(5))!.key);
     expect(chainCall([stay], team, at(7))!.key).not.toBe(chainCall([stay], team, at(5))!.key);

@@ -21,7 +21,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
-import { LEVERS, type LeverKey, isLever, kpiStuck, leverIssues, leversFor, needsJarne, variantIssues } from "./experiments.js";
+import { LEVERS, type LeverKey, isLever, isResearchOnly, kpiStuck, leverIssues, leversFor, needsJarne, variantIssues } from "./experiments.js";
 import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
 import { startOfDay } from "./money.js";
 import { breinText } from "./breinData.js";
@@ -166,9 +166,16 @@ export async function scoreboardOf(agent: Pick<LoopAgent, "id" | "kpis">, now = 
   });
 }
 
-/** Average of a KPI over [from, to) by day key; null without data. */
+/** A KPI that already looks back over a number of days ("trips_7d", "reply_pct_14d", "visit_trip_pct_7d"). */
+export const isWindowKpi = (kpi: string) => /_\d+d(_|$)/.test(kpi);
+
+/**
+ * A KPI over [from, to) by day key; null without data. A daily number is averaged; one that already covers a window is
+ * read at its last day (30 Dec: seven rolling weeks averaged gave "4.4 trips per 100 visitors" while it stood at 0.4).
+ */
 export async function metricAverage(agentId: string, kpi: string, from: Date, to: Date): Promise<number | null> {
-  const rows = await db.learnMetric.findMany({ where: { agentId, kpi, day: { gte: dayKey(from), lt: dayKey(to) } }, select: { value: true } });
+  const rows = await db.learnMetric.findMany({ where: { agentId, kpi, day: { gte: dayKey(from), lt: dayKey(to) } }, orderBy: { day: "asc" }, select: { value: true } });
+  if (isWindowKpi(kpi)) return rows.at(-1)?.value ?? null;
   return avg(rows.map((r) => r.value));
 }
 
@@ -432,6 +439,14 @@ export async function startOwnExperiment(agent: Pick<LoopAgent, "id" | "name" | 
   return exp;
 }
 
+/** A work block decided a manual test will not be carried out: closed with the reason, no lesson either way. */
+export async function closeUnapplied(id: string, note: string, now = new Date()) {
+  const e = await db.learnExperiment.findUnique({ where: { id } });
+  if (!e || e.status !== "running" || e.appliedAt) return null;
+  await move(id, "measured", { measuredAt: now });
+  return move(id, "dropped", { verdict: `niet uitgevoerd: ${note}`.slice(0, 300) });
+}
+
 /** A work block applied a manual lever: the test's clock (baseline, end date) starts now. */
 export async function markApplied(id: string, note: string, now = new Date()) {
   const e = await db.learnExperiment.findUnique({ where: { id } });
@@ -521,13 +536,20 @@ export async function measureExperiment(id: string, now = new Date()) {
  * A paid test is never started here.
  */
 export async function advanceExperiments(agentId: string, now = new Date()) {
-  const out = { approved: 0, rejected: 0, started: 0, measured: 0, notApplied: 0 };
+  const out = { approved: 0, rejected: 0, started: 0, measured: 0, notApplied: 0, research: 0 };
   for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "proposed", approvalId: { not: null } } })) {
     const a = await db.approval.findUnique({ where: { id: e.approvalId! }, select: { status: true } });
     if (a?.status === "rejected") { await rejectExperiment(e.id, "telegram", now); out.rejected++; }
     else if (a && ["approved", "executed"].includes(a.status)) { await approveExperiment(e.id, "telegram", now); out.approved++; }
   }
   for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "approved", paid: false } })) { await startExperiment(e.id, { now }); out.started++; }
+  // Research dressed up as a test (its own prompt or sources, 30 Dec) frees the slot for a test people can see; no lesson.
+  for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "running", autonomous: true, lever: { in: ["prompt", "sources"] } } })) {
+    if (!isResearchOnly(agentId, e.lever)) continue;
+    await move(e.id, "measured", { measuredAt: now });
+    await move(e.id, "dropped", { verdict: "geen test maar onderzoek: bezoekers of kopers zien hier niets van; geen les" });
+    out.research++;
+  }
   // A manual lever is measured only once a work block applied it; nobody did within MANUAL_GRACE_DAYS: closed, no lesson.
   for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "running", execution: "manual", appliedAt: null, autonomous: true, startedAt: { lte: new Date(now.getTime() - MANUAL_GRACE_DAYS * 86_400_000) } } })) {
     await move(e.id, "measured", { measuredAt: now });
@@ -655,8 +677,10 @@ export async function keepExperimenting(agent: LoopAgent, o: {
   const now = o.now ?? new Date();
   const deps = o.deps ?? realLoopDeps;
   const keep = Math.max(1, Math.min(5, Math.round(o.keep ?? 1)));
-  const runningRows = await db.learnExperiment.findMany({ where: { agentId: agent.id, status: "running" }, select: { metric: true } });
+  const runningRows = await db.learnExperiment.findMany({ where: { agentId: agent.id, status: "running" }, select: { metric: true, execution: true, appliedAt: true } });
   const running = runningRows.length;
+  // One test at a time waits for a work block (30 Dec): more only lapsed after 7 days without a lesson.
+  let handRoom = runningRows.some((x) => x.execution === "manual" && !x.appliedAt) ? 0 : 1;
   if (running >= keep) return { running, started: null };
   const need = keep - running;
   const levers = o.levers ?? leversFor(agent.id);
@@ -705,7 +729,8 @@ export async function keepExperimenting(agent: LoopAgent, o: {
       if (why.length) { refused.push({ title: e.title, why }); continue; }
       ok.push({ e, extra: { page: String(x.page ?? "").trim() || undefined, current: String(x.current ?? "").trim() || undefined } });
     }
-    const picks = need === 1 ? [ok.find((y) => executionOf(y.e) === "auto") ?? ok[0]].filter(Boolean) : ok.slice(0, need);
+    const room = (y: (typeof ok)[number]) => executionOf(y.e) === "auto" || handRoom-- > 0;
+    const picks = need === 1 ? [ok.find((y) => executionOf(y.e) === "auto") ?? ok[0]].filter(Boolean).filter(room) : ok.filter(room).slice(0, need);
     if (!picks.length) {
       await o.log?.warn(`${agent.name}: geen test gestart (${refused.map((x) => `${x.title}: ${x.why.join(", ")}`).join(" | ").slice(0, 400)})`, { refused }, o.taskId);
       return { running, started: null, skipped: "geen ontwerp door de poorten", refused };

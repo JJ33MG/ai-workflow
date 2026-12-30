@@ -292,6 +292,37 @@ async function withBaseline(out: Outcome, now: Date): Promise<Outcome> {
   return { ...out, baseline: await metricAverage(out.agentId, out.metric, new Date(now.getTime() - 7 * 86_400_000), new Date(now.getTime() + 86_400_000)) };
 }
 
+export interface OpenOutcome { id: string; topic: string; businessId: string | null; action: string; metricLabel: string; until: string; at: Date; chain: boolean }
+/** Conclusions that nobody carried out yet, one per business (the newest): work, not advice in a prompt (30 Dec). */
+export async function openOutcomes(now = new Date()): Promise<OpenOutcome[]> {
+  const today = localDay(now, config.timezone), seen = new Set<string>(), out: OpenOutcome[] = [];
+  const rows = await db.councilThread.findMany({ where: { status: "decided", decidedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } }, orderBy: { decidedAt: "desc" } });
+  for (const t of rows) {
+    const d = t.decision as unknown as Decision | null, x = d?.outcome;
+    if (!d?.guidance || x?.type !== "experiment" || !x.until || x.until < today || !x.agentId) continue;
+    const biz = members.get(x.agentId)?.businessId ?? null, key = biz ?? x.agentId;
+    // The newest conclusion speaks for its business, also when it is already carried out or closed.
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (x.appliedAt || x.verdict) continue;
+    out.push({ id: t.id, topic: t.topic, businessId: biz, action: d.guidance, metricLabel: x.metricLabel ?? x.metric ?? "", until: x.until, at: t.decidedAt ?? t.createdAt, chain: Boolean(t.dedupeKey?.startsWith("chain:")) });
+  }
+  return out;
+}
+
+/** A work block carried a conclusion out (its clock and baseline start now, at least 14 days) or decided not to. */
+export async function carryOutOutcome(threadId: string, done: boolean, note: string, now = new Date()): Promise<void> {
+  const t = await db.councilThread.findUnique({ where: { id: threadId } });
+  const d = t?.decision as unknown as Decision | null, x = d?.outcome;
+  if (!t || !d || x?.type !== "experiment" || x.appliedAt || x.verdict) return;
+  const least = localDay(new Date(now.getTime() + 14 * 86_400_000), config.timezone);
+  const outcome: Outcome = done
+    ? { ...await withBaseline(x, now), appliedAt: now.toISOString(), appliedNote: note.slice(0, 300), until: x.until && x.until > least ? x.until : least }
+    : { ...x, verdict: "niet uitgevoerd", appliedNote: note.slice(0, 300) };
+  await db.councilMessage.create({ data: { threadId, author: "system", role: "system", text: done ? `Uitgevoerd: ${note}. Uitslag op ${outcome.until}.` : `Niet uitgevoerd: ${note}`, createdAt: now } });
+  await db.councilThread.update({ where: { id: threadId }, data: { decision: { ...d, outcome } as object } });
+}
+
 /** Every experiment whose end date has passed gets its result from the scoreboard, once; no model call. */
 export async function settleOutcomes(now = new Date()): Promise<number> {
   const today = localDay(now, config.timezone);
@@ -300,9 +331,16 @@ export async function settleOutcomes(now = new Date()): Promise<number> {
   for (const t of rows) {
     const d = t.decision as unknown as Decision | null, x = d?.outcome;
     if (!d || x?.type !== "experiment" || x.verdict || !x.until || x.until >= today || !x.agentId || !x.metric) continue;
+    // Nobody carried it out: then a moved number says nothing about it (30 Dec).
+    if (!x.appliedAt) {
+      await db.councilMessage.create({ data: { threadId: t.id, author: "system", role: "system", text: `Niet uitgevoerd vóór ${x.until}; geen les.`, createdAt: now } });
+      await db.councilThread.update({ where: { id: t.id }, data: { decision: { ...d, outcome: { ...x, verdict: "niet uitgevoerd" } } as object } });
+      n++;
+      continue;
+    }
     const { loopAgent, metricAverage, verdictOf } = await import("./learningLoop.js");
     const better = loopAgent(x.agentId)?.kpis.find((k) => k.key === x.metric)?.better ?? "up";
-    const result = await metricAverage(x.agentId, x.metric, t.decidedAt ?? now, new Date(Date.parse(`${x.until}T00:00:00Z`) + 86_400_000));
+    const result = await metricAverage(x.agentId, x.metric, new Date(x.appliedAt), new Date(Date.parse(`${x.until}T00:00:00Z`) + 86_400_000));
     const v = verdictOf({ baseline: x.baseline ?? null, result, better, minLiftPct: 10 });
     const verdict: Outcome["verdict"] = result === null ? "geen meting" : v.verdict === "kept" ? "gelukt" : "niet gelukt";
     const text = `Uitslag op ${x.until}: ${verdict}. ${x.metricLabel ?? x.metric}: ${result ?? "geen cijfer"} tegen ${x.baseline ?? "geen basislijn"} ervoor (${v.why}). ${verdict === "gelukt" ? "Volgende stap: houden en herhalen." : "Volgende stap: niet meer doen."}`;
@@ -739,7 +777,8 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     // Everyone answered: the asker (or the CEO agent for Jarne's question) takes what it needs; that is fed back as guidance.
     const closer = asker === "jarne" ? "ceo" : asker;
     // Nobody had anything to say: no invented conclusion and nothing fed back (until 28 Dec the asker answered itself).
-    if (asker !== "jarne" && !msgs.slice(1).some((m) => m.role === "reply")) {
+    // A business's broken step towards the first euro is never dropped for that (30 Dec): its own agent answers it.
+    if (asker !== "jarne" && !t.dedupeKey?.startsWith("chain:") && !msgs.slice(1).some((m) => m.role === "reply")) {
       const reason = "geen enkele collega heeft hier eigen cijfers over; de vrager test het zelf op zijn eigen kanaal of laat het vallen.";
       const none: Decision = { category: "none", summary: `Niet doen: ${reason}`, guidance: "", reason: "Niemand antwoordde", needs: [], forAgents: [], changed: "Niets", by: closer, at: now.toISOString(), outcome: { type: "niet-doen", reason } };
       await db.councilThread.update({ where: { id }, data: { status: "decided", decidedAt: now, decision: none as object } });
@@ -758,7 +797,7 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     r.takeaway = end.guidance || end.summary; r.summary = end.summary;
     const outcome = await withBaseline(end.outcome, now);
     const decision: Decision = { outcome, category: outcome.type === "experiment" ? "guidance" : "none", summary: clip(r.summary, 300), guidance: clip(end.guidance, 500), reason: asker === "jarne" ? "Antwoord op Jarnes vraag" : "Antwoord van de collega's", needs: [], forAgents,
-      changed: outcome.type === "experiment" ? `Meegenomen als hypothese in de volgende voorstellen en retro van ${forAgents.map(memberName).join(", ")}` : "Niets: besloten om het niet te doen", by: closer, at: now.toISOString() };
+      changed: outcome.type === "experiment" ? `Staat als werkpunt op de Verbeterlijst voor ${forAgents.map(memberName).join(", ")}; telt pas als het uitgevoerd is` : "Niets: besloten om het niet te doen", by: closer, at: now.toISOString() };
     await db.councilMessage.create({ data: { threadId: id, author: closer, role: "conclusion", text: clip(r.takeaway, 1200), createdAt: at } });
     await db.councilThread.update({ where: { id }, data: { status: "decided", decidedAt: now, decision: decision as object } });
     return "conclusie";

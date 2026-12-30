@@ -146,6 +146,21 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     expect(await S.setItemStatus(p.id, "done", "h1 toegevoegd in roadgem", "claude", NOW)).toMatchObject({ status: "done", closedBy: "claude" });
   });
 
+  it("ticking a manual test off starts its clock; dropping it closes the test (30 Dec)", async () => {
+    const mk = async (t: string) => {
+      const e = await db.learnExperiment.create({ data: { agentId: "mkt-si-test", title: t, hypothesis: "h", action: "a", metric: "views", better: "up", minLiftPct: 10, durationDays: 14, status: "running", autonomous: true, lever: "page_text", execution: "manual", startedAt: NOW } });
+      const i = await db.improveItem.create({ data: { key: `lever:${e.id}`, source: "experiment", title: t, problem: "p", fix: "f", rule: "r", autonomy: "zelf", impact: "low", impactWhy: "w", effort: 1, status: "open", firstSeen: NOW, lastSeen: NOW } });
+      return { e, i };
+    };
+    const a = await mk("Kop korter"), b = await mk("Kop langer");
+    await S.setItemStatus(a.i.id, "done", "kop staat live", "claude", NOW);
+    await S.setItemStatus(b.i.id, "dropped", "klopt niet met de feiten", "claude", NOW);
+    const get = (id: string) => db.learnExperiment.findUniqueOrThrow({ where: { id } });
+    expect((await get(a.e.id)).appliedAt).toEqual(NOW);
+    expect(await get(b.e.id)).toMatchObject({ status: "dropped", verdict: "niet uitgevoerd: klopt niet met de feiten" });
+    await db.learnExperiment.deleteMany({ where: { agentId: "mkt-si-test" } });
+  });
+
   // Jarne, 21 Dec ("minstens 2-3 keer per dag"): the 12:43 pass refreshes the list but asks Jarne nothing (no approval,
   // so no Telegram); his questions go out at 05:43 or 20:43 as before.
   it("the midday pass refreshes the items without asking Jarne", async () => {

@@ -36,16 +36,21 @@ export const LEVERS: Record<LeverKey, LeverDef> = {
 
 export const isLever = (k: unknown): k is LeverKey => typeof k === "string" && k in LEVERS;
 
-/** The levers each learning agent may use (by id prefix or id). Every agent also has prompt and sources. */
+/**
+ * The levers each learning agent may use (by id prefix or id). An agent that has to bring visitors or buyers only tests
+ * what those people see (30 Dec: 25 tests ran and not one had taught a lesson; most were its own research question or a
+ * note in its own prompt, measured on visitors or orders that cannot move from that). It still researches every day,
+ * but that is no test and takes no test slot. Agents without an audience keep prompt and sources.
+ */
 export function leversFor(agentId: string): LeverKey[] {
   const base: LeverKey[] = ["prompt", "sources"];
-  if (agentId.startsWith("yt-")) return ["upload_hour", "title", "hook", "thumbnail", ...base];
-  if (agentId === "crash-explainer") return ["mail_subject", "mail_copy", ...base];
-  if (agentId === "clipping") return ["hook", "title", ...base];
-  if (agentId === "roamgem-growth") return ["hook", "title", "page_text", ...base];
+  if (agentId.startsWith("yt-")) return ["upload_hour", "title", "hook", "thumbnail"];
+  if (agentId === "crash-explainer") return ["mail_subject", "mail_copy"];
+  if (agentId === "clipping") return ["hook", "title"];
+  if (agentId === "roamgem-growth") return ["hook", "title", "page_text"];
   // RoamGem's marketer also tests the first line of the reel captions (22 Dec): social visits per utm show the effect.
-  if (agentId === "mkt-roadgem") return ["page_text", "caption", ...base];
-  if (agentId.startsWith("mkt-")) return ["page_text", ...base];
+  if (agentId === "mkt-roadgem") return ["page_text", "caption"];
+  if (agentId.startsWith("mkt-")) return ["page_text"];
   if (agentId === "invest") return ["paper_trade", ...base];
   return ["schedule", ...base];
 }
@@ -114,6 +119,10 @@ export function needsJarne(e: ExperimentScope, ctx: BoundaryCtx): JarneVerdict {
   if (/\b(new|nieuwe?) (account|platform|channel|kanaal)\b/i.test(text)) c.push("nieuw account of platform: stappen die Jarnes telefoon, ID of betaalkaart vragen gaan als één gecontroleerde lijst naar hem");
   return { forbidden, needs: !forbidden.length && r.length > 0, reasons: [...new Set(r)], conditions: [...new Set(c)] };
 }
+
+/** A running test on the agent's own prompt or sources while its job is to move people outside: research, not a test. */
+export const isResearchOnly = (agentId: string, lever: string | null | undefined) =>
+  (lever === "prompt" || lever === "sources") && !leversFor(agentId).includes(lever);
 
 /** Gates on the lever itself (not Jarne's call): a known lever this agent may use. */
 export function leverIssues(agentId: string, lever: unknown): string[] {
@@ -225,7 +234,9 @@ export interface Outcome {
   type: "experiment" | "niet-doen";
   /** experiment: whose scoreboard, which KPI, until when; filled in by the check on the end date. */
   agentId?: string; metric?: string; metricLabel?: string; until?: string;
-  baseline?: number | null; result?: number | null; verdict?: "gelukt" | "niet gelukt" | "geen meting";
+  baseline?: number | null; result?: number | null; verdict?: "gelukt" | "niet gelukt" | "geen meting" | "niet uitgevoerd";
+  /** When a work block really carried it out (30 Dec): only then is it measured. */
+  appliedAt?: string; appliedNote?: string;
   reason?: string;
 }
 export interface OutcomeIn {

@@ -3,7 +3,7 @@
 // mail A/B arm) and the Overleg rule that a conclusion ends in an experiment or action with a date, never in "first measure".
 import { describe, expect, it } from "vitest";
 import {
-  LEVERS, armOf, conclusionOk, kpiStuck, hasDate, leverIssues, leversFor, mailVariantLine, measureOnly, needsJarne, shiftedSlots, variantIssues, outcomeOf,
+  LEVERS, armOf, conclusionOk, kpiStuck, hasDate, isResearchOnly, leverIssues, leversFor, mailVariantLine, measureOnly, needsJarne, shiftedSlots, variantIssues, outcomeOf,
 } from "../src/lib/experiments.js";
 
 const ctx = { approvalLimitCents: 2000 };
@@ -67,9 +67,17 @@ describe("needsJarne: Jarne's boundary of 22 Dec", () => {
 });
 
 describe("levers and variants", () => {
-  it("every agent has prompt and sources; YouTube coaches move upload hours by themselves, titles need a work block", () => {
-    for (const id of ["ceo", "debug", "self-improve", "yt-whatif", "crash-explainer", "clipping", "roamgem-growth", "mkt-roadgem", "invest"]) {
+  it("an agent that must move visitors tests what they see, never its own prompt or research (30 Dec); titles need a work block", () => {
+    for (const id of ["ceo", "debug", "self-improve", "invest"]) {
       expect(leversFor(id)).toEqual(expect.arrayContaining(["prompt", "sources"]));
+      expect(isResearchOnly(id, "sources")).toBe(false);
+    }
+    for (const id of ["yt-whatif", "crash-explainer", "clipping", "roamgem-growth", "mkt-roadgem", "mkt-plotflight"]) {
+      expect(leversFor(id).length).toBeGreaterThan(0);
+      expect(leversFor(id)).not.toContain("prompt");
+      expect(isResearchOnly(id, "sources")).toBe(true);
+      expect(isResearchOnly(id, leversFor(id)[0])).toBe(false);
+      expect(isResearchOnly(id, null)).toBe(false);
     }
     expect(LEVERS.upload_hour.execution).toBe("auto");
     expect(LEVERS.mail_subject.execution).toBe("auto");

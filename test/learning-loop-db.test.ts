@@ -227,16 +227,34 @@ describe.skipIf(!url)("learning loop (DB)", async () => {
     const started: { title: string; page?: string }[] = [];
     const r = await L.keepExperimenting(wide, { now: NOW, deps: deps({ "loop-test_design": design }), context: "ctx", levers: ["prompt", "sources", "schedule"], keep: 3,
       onStart: async (_exp, e, extra) => { started.push({ title: e.title, page: extra.page }); } });
-    expect(r.running).toBe(3);
-    expect(r.startedAll?.map((s) => s.metric)).toEqual(["trip_pct", "views", "signups"]);
-    expect(started).toEqual([{ title: "Kortere plannertekst", page: "https://example.org/plan" }, { title: "Reddit als bron", page: undefined }, { title: "Vraag als hook", page: undefined }]);
+    // Only one test at a time waits for a work block (30 Dec): the second manual one is not started.
+    expect(r.running).toBe(2);
+    expect(r.startedAll?.map((s) => s.metric)).toEqual(["trip_pct", "views"]);
+    expect(started).toEqual([{ title: "Kortere plannertekst", page: "https://example.org/plan" }, { title: "Reddit als bron", page: undefined }]);
     expect(r.refused?.find((y) => y.title === "Basis nog beter")?.why.join()).toMatch(/grens/);
     expect(r.refused?.find((y) => y.title === "Ook views via prompt")?.why.join()).toMatch(/lopende test/);
-    expect(await db.learnExperiment.count({ where: { agentId: A, status: "running", autonomous: true } })).toBe(3);
+    expect(await db.learnExperiment.count({ where: { agentId: A, status: "running", autonomous: true } })).toBe(2);
     calls.length = 0;
-    expect(await L.keepExperimenting(wide, { now: NOW, deps: deps(), keep: 3 })).toEqual({ running: 3, started: null });
+    expect(await L.keepExperimenting(wide, { now: NOW, deps: deps(), keep: 2 })).toEqual({ running: 2, started: null });
     expect(calls).toHaveLength(0);
     L.registerLoopAgent(agent);
+  });
+
+  it("a KPI over a window is read at its last day, a daily one is averaged (30 Dec: 4.4 was told while it stood at 0.4)", async () => {
+    const day = (n: number) => new Date(NOW.getTime() - n * DAY);
+    for (const [n, v] of [[3, 12], [2, 6], [1, 0.4]]) await L.recordMetrics(A, { visit_trip_pct_7d: v, views: v }, { now: day(n) });
+    expect(await L.metricAverage(A, "visit_trip_pct_7d", day(7), NOW)).toBe(0.4);
+    expect(await L.metricAverage(A, "views", day(7), NOW)).toBeCloseTo(6.13, 1);
+  });
+
+  it("research dressed up as a test frees its slot without a lesson; agents without an audience keep it (30 Dec)", async () => {
+    const mk = (agentId: string) => db.learnExperiment.create({ data: { agentId, title: "Onderzoeksvraag", hypothesis: "h", action: "a", metric: "views", better: "up", minLiftPct: 10, durationDays: 14, status: "running", autonomous: true, lever: "sources", execution: "auto", startedAt: NOW, measureAfter: new Date(NOW.getTime() + 14 * DAY) } });
+    const site = await mk("mkt-loop-test"), own = await mk(A);
+    expect(await L.advanceExperiments("mkt-loop-test", NOW)).toMatchObject({ research: 1, measured: 0 });
+    expect(await L.advanceExperiments(A, NOW)).toMatchObject({ research: 0 });
+    expect((await db.learnExperiment.findUniqueOrThrow({ where: { id: site.id } })).verdict).toMatch(/onderzoek/);
+    expect((await db.learnExperiment.findUniqueOrThrow({ where: { id: own.id } })).status).toBe("running");
+    await db.learnExperiment.deleteMany({ where: { id: { in: [site.id, own.id] } } });
   });
 
   it("the retro adds guarded taste lessons only and saves coach notes as a version", async () => {
