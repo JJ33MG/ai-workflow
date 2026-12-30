@@ -1,7 +1,7 @@
 // The career screens: start, season (calendar and boards), round result, end of the season. Only draws and calls back; the rules are in
 // career.js and the save in save.js. Everything is built from text nodes. Classes and ids start with cr-.
 import { formatTime, LEVELS, LEVEL_KEYS } from "./logic.js";
-import { TOUR, POINTS, MONTHS, ROUNDS, PROMOTED, eventOf, standings, teamStandings, moved, seasonEnd } from "./career.js";
+import { TOUR, POINTS, MONTHS, ROUNDS, PROMOTED, eventOf, standings, teamStandings, moved, seasonEnd, goalText, goalsDone } from "./career.js";
 import { CREWS, TEAMS, who } from "./drivers.js";
 
 const NTH = ["1st", "2nd", "3rd", "4th", "5th"], WORLD = { snow: "#bfe9f2", desert: "#f0b070", autumn: "#e0803a", volcano: "#f2553d" };
@@ -23,13 +23,17 @@ export function careerEntry(c) {
  */
 export function makeCareerUI({ app, courses, onRace, onExit, root = document.body }) {
   const box = el("div", { id: "career", className: "screen" }), body = document.body; root.append(box);
-  let tab = "calendar", level = "beginner", sure = false, view = "season";
+  let tab = "calendar", level = "beginner", view = "season";
   const courseName = (k) => courses[k]?.name ?? "Old road", moment = (k) => courses[k]?.moment ?? "";
-  // keys pressed on these screens never reach the driving keys
-  box.addEventListener("keydown", (e) => {
-    if (e.code !== "KeyM") e.stopPropagation();
-    const t = e.target.closest?.(".cr-tabs button, .cr-seg button"); if (!t || !["ArrowLeft", "ArrowRight"].includes(e.code)) return;
-    const all = [...t.parentNode.children], n = all[(all.indexOf(t) + (e.code === "ArrowRight" ? 1 : all.length - 1)) % all.length], i = all.indexOf(n), cls = t.parentNode.classList[0]; e.preventDefault(); n.click(); box.querySelector("." + cls)?.children[i]?.focus();
+  let main1 = null, shownAt = 0, extra = null;
+  // While a career screen is open no key reaches the driving keys (main.js listens on window), except M. A key still held from the race does nothing.
+  document.addEventListener("keydown", (e) => {
+    if (!body.classList.contains("career") || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code !== "KeyM") e.stopPropagation();
+    const act = ["Space", "Enter", "KeyR"].includes(e.code), on = document.activeElement, mine = box.contains(on) && on.tagName === "BUTTON";
+    if (act && (e.repeat || (view === "result" && performance.now() - shownAt < 400))) { e.preventDefault(); return; }
+    if ((view === "result" && e.code === "KeyR") || (act && e.code !== "KeyR" && !mine && on.tagName !== "BUTTON")) { e.preventDefault(); main1?.click(); return; }
+    const t = mine && on.closest(".cr-tabs button, .cr-seg button"); if (!t || !["ArrowLeft", "ArrowRight"].includes(e.code)) return;
+    const all = [...t.parentNode.children], i = (all.indexOf(t) + (e.code === "ArrowRight" ? 1 : all.length - 1)) % all.length, cls = t.parentNode.classList[0]; e.preventDefault(); all[i].click(); box.querySelector("." + cls)?.children[i]?.focus();
   });
 
   const go = (cls, title, sub, fn) => { const b = el("button", { type: "button", className: "go " + cls }, div("", el("b", { textContent: title }), span("", sub))); b.onclick = fn; return b; };
@@ -52,25 +56,26 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
   function draw(cls, { head, main, side, more = [], focus = true }) {
     const scroll = div("cr-scroll", ...side); box.className = "screen cr-" + cls;
     box.replaceChildren(div("cr-left", ...head, div("cr-act", main, ...more)), scroll);
-    if (focus) main.focus({ preventScroll: true, focusVisible: false }); scroll.scrollTop = 0;
+    main1 = main; if (focus) main.focus({ preventScroll: true, focusVisible: false }); scroll.scrollTop = 0;
   }
+  const goalLine = (g, mark) => { const l = div("cr-goal" + (mark == null ? "" : mark ? " yes" : " no"), span("cr-tick", mark == null ? "" : mark ? "✓" : "–"), span("", `Goal: ${goalText(g)}`)); if (mark != null) l.setAttribute("aria-label", `Goal ${mark ? "reached" : "missed"}: ${goalText(g)}`); return l; };
+  const medal = (m) => { const d = span("cr-medal", ""); d.style.background = `var(--${m})`; return d; };
   const title = (small, big) => div("cr-head", span("cr-small", small), el("h2", { textContent: big }));
   const leave = () => link("Main menu", () => { hide(); onExit(); });
 
   function start() {
-    const crew = CREWS[level];
+    const crew = CREWS[level], old = app.career; view = "start";
     draw("start", {
-      head: [title("Career", TOUR), el("p", { textContent: `${ROUNDS[level]} races, about 90 seconds each. Every place gives points. Finish the season in the top ${PROMOTED} to move up a level.` }), seg("cr-seg", "Level", LEVEL_KEYS.map((k) => [k, LEVELS[k].name]), level, (k) => { level = k; start(); })],
-      main: go("main", "Start season 1", "First up: " + courseName("aurora"), () => { app.start(level); race(); }), more: [leave()],
+      head: [title("Career", TOUR), el("p", { textContent: `${ROUNDS[level]} races, about 90 seconds each. Every place gives points. Finish the season in the top ${PROMOTED} to move up a level.${old ? ` This replaces season ${old.season}.` : ""}` }), seg("cr-seg", "Level", LEVEL_KEYS.map((k) => [k, LEVELS[k].name]), level, (k) => { level = k; start(); })],
+      main: go("main", "Start season 1", "First up: " + courseName("aurora"), () => { app.start(level); race(); }), more: [old ? link("Back to season " + old.season, show) : leave()],
       side: [el("h3", { textContent: "Your rivals" }), list("Your rivals", ...crew.map((id) => row(id, plate(id), div("cr-who", el("b", { textContent: who(id).name }), span("", who(id).line)))))],
     });
   }
   function season() {
     const c = app.career, r = app.nextRace(), ev = eventOf(r.course), me = standings(c).find((x) => x.id === "player");
-    const again = link(sure ? "Tap again: this season is erased" : "New career", () => { if (!sure) { sure = true; season(); box.querySelector(".cr-new").focus(); return; } sure = false; start(); }); again.classList.add("cr-new"); if (sure) again.classList.add("sure");
     draw("season", {
-      head: [title(`Season ${c.season}, ${LEVELS[c.level].name}`, TOUR), div("cr-next", span("cr-small", `Round ${r.round + 1} of ${r.rounds}, ${MONTHS[r.round]}`), el("b", { textContent: ev.name }), span("", `${courseName(r.course)}. ${moment(r.course)}.`)), c.results.length ? el("p", { textContent: `You are ${NTH[me.place - 1]} with ${plural(me.points, "point")}.` }) : null],
-      main: go("main", `Race round ${r.round + 1}`, "Progress is saved after every race", race), more: [leave(), again],
+      head: [title(`Season ${c.season}, ${LEVELS[c.level].name}`, TOUR), div("cr-next", span("cr-small", `Round ${r.round + 1} of ${r.rounds}, ${MONTHS[r.round]}`), el("b", { textContent: ev.name }), span("", `${courseName(r.course)}. ${moment(r.course)}.`), goalLine(r.goal)), c.results.length ? el("p", { textContent: `You are ${NTH[me.place - 1]} with ${plural(me.points, "point")}. ${plural(goalsDone(c), "goal")} reached.` }) : null],
+      main: go("main", `Race round ${r.round + 1}`, "Progress is saved after every race", race), more: [leave(), link("New career", start)],
       side: [seg("cr-tabs", "Season", [["calendar", "Calendar"], ["drivers", "Drivers"], ["teams", "Teams"]], tab, (k) => { tab = k; season(); }), tab === "drivers" ? drivers(c) : tab === "teams" ? teams(c) : calendar(c)],
     });
   }
@@ -79,8 +84,9 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
     const say = c.results.length < 2 ? `You are ${NTH[me.place - 1]} in the championship.` : me.up > 0 ? `Up to ${NTH[me.place - 1]} in the championship.` : me.up < 0 ? `Down to ${NTH[me.place - 1]} in the championship.` : me.place === 1 ? "You still lead the championship." : `Still ${NTH[me.place - 1]} in the championship.`;
     const t0 = res.times[0], rows = res.order.map((id, k) => row(id, span("cr-p", String(k + 1)), plate(id), div("cr-who", el("b", { textContent: who(id).name })), span("cr-time", res.times[k] == null ? "" : k === 0 || t0 == null ? formatTime(res.times[k]) : `+${Math.max(0, res.times[k] - t0).toFixed(2)}`), span("cr-pts", `+${POINTS[k]}`)));
     draw("result", {
-      head: [title(`Round ${i + 1} of ${c.calendar.length}, ${ev.name}`, `${NTH[mine]} place`), div("cr-won", span("cr-big", `+${POINTS[mine]}`), el("p", { textContent: `${plural(POINTS[mine], "point")}. ${say}` }))],
-      main: last ? go("main", "See the champion", "The season is over", () => { app.proceed(); end(); }) : go("main", `Race round ${r.round + 1}`, `${eventOf(r.course).name}, ${courseName(r.course)}`, race), more: [link("Season", () => { app.proceed(); show(); }), leave()].slice(last ? 1 : 0),
+      head: [title(`Round ${i + 1} of ${c.calendar.length}, ${ev.name}`, `${NTH[mine]} place`), div("cr-won", span("cr-big", `+${POINTS[mine]}`), el("p", { textContent: `${plural(POINTS[mine], "point")}. ${say}` })),
+        extra?.medal || extra?.isBest || extra?.unlocked?.length ? div("cr-extra", extra.medal && el("div", {}, medal(extra.medal), extra.medal[0].toUpperCase() + extra.medal.slice(1)), extra.isBest && el("div", {}, "New best time"), ...(extra.unlocked ?? []).map((n) => el("div", { className: "cr-new" }, `New car: ${n}`))) : null, res.goal ? goalLine(res.goal, res.goal.done) : null],
+      main: last ? go("main", "See the champion", "The season is over", () => { app.proceed(); end(); }) : go("main", `Race round ${r.round + 1}`, `${eventOf(r.course).name}. Goal: ${r.goal.text}`, race), more: [link("Season", () => { app.proceed(); show(); }), leave()].slice(last ? 1 : 0),
       side: [div("cr-two", div("", el("h3", { textContent: "This round" }), list("This round", ...rows)), div("", el("h3", { textContent: "Championship" }), list("Championship", ...board.map((d) => row(d.id, span("cr-p", String(d.place)), move(d.up), plate(d.id), div("cr-who", el("b", { textContent: who(d.id).name })), span("cr-pts", String(d.points)))))))],
     });
   }
@@ -95,9 +101,10 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
     });
   }
   function race() { app.proceed(); const r = app.nextRace(); if (!r) return end(); hide(); onRace(r); }
-  /** Shows where the player is: a new career, the season, the last result or the end. */
-  function show() {
-    const c = app.career; sure = false; body.classList.remove("title", "race", "over"); body.classList.add("career");
+  /** Shows where the player is: a new career, the season, the last result or the end.
+   *  more (right after a race): { medal, isBest, unlocked: [car names] } for the result screen. */
+  function show(more) {
+    const c = app.career; extra = more?.isTrusted === undefined ? more ?? null : null; shownAt = performance.now(); body.classList.remove("title", "race", "over"); body.classList.add("career");
     view = !c ? "start" : c.phase === "end" ? "end" : c.phase === "result" ? "result" : "season"; ({ start, season, result, end })[view]();
   }
   function hide() { body.classList.remove("career"); box.replaceChildren(); }
@@ -113,12 +120,14 @@ export const CSS = `
 .cr-small{display:block;font-size:1.2em;color:var(--ice)}
 .cr-gold .cr-head h2{color:var(--gold)}
 .cr-next{border-left:4px solid var(--coral);padding-left:.8em}
-.cr-next b{display:block;font:italic 700 2em/1.05 "Barlow Condensed"}.cr-next span:last-child{font-size:1.12em}
+.cr-next b{display:block;font:italic 700 2em/1.05 "Barlow Condensed"}.cr-next>span:last-of-type{font-size:1.12em}
 .cr-won{display:flex;align-items:center;gap:.9em}.cr-big{font:italic 700 clamp(46px,12vmin,104px)/.85 "Barlow Condensed";color:var(--gold)}
+.cr-goal{display:flex;gap:.5em;align-items:center;font-size:1.15em}.cr-next .cr-goal{margin-top:.35em;color:var(--gold)}.cr-tick:empty{display:none}.cr-goal .cr-tick{font:italic 700 1.1em/1.35 "Barlow Condensed";width:1.4em;text-align:center;background:rgba(9,24,36,.8);flex:none}.cr-goal.yes .cr-tick{background:var(--gold);color:var(--ink)}
+.cr-extra{display:flex;flex-wrap:wrap;gap:.3em 1.2em;font:italic 700 1.35em/1.2 "Barlow Condensed"}.cr-extra div{display:flex;align-items:center;gap:.4em}.cr-new{color:var(--gold)}.cr-medal{width:1.1em;height:1.1em;border-radius:50%;flex:none}
 .cr-act{display:flex;flex-wrap:wrap;gap:.35em 1.1em;align-items:center}
 .cr-act::after{content:"";order:1;flex-basis:100%;height:0}.cr-act .cr-link{order:2;margin-left:-.5em;margin-right:.5em}
 #career .go{min-width:0;width:min(100%,21em);flex:none}#career .go:focus-visible,#career .cr-link:focus-visible,.cr-tabs button:focus-visible,.cr-seg button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
-.cr-link{border:0;background:none;color:var(--cream);font:inherit;font-size:1.08em;cursor:pointer;min-height:40px;padding:.3em .5em;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}.cr-link:hover{color:var(--gold)}.cr-link.sure{color:var(--gold)}
+.cr-link{border:0;background:none;color:var(--cream);font:inherit;font-size:1.08em;cursor:pointer;min-height:40px;padding:.3em .5em;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}.cr-link:hover{color:var(--gold)}
 .cr-tabs,.cr-seg{display:flex;gap:4px;padding-left:3px;flex:none}.cr-tabs{margin-bottom:.7em}
 .cr-tabs button,.cr-seg button{border:0;cursor:pointer;color:var(--cream);background:rgba(24,52,72,.9);min-height:40px;padding:.4em 1em;font:italic 700 1.15em/1 "Barlow Condensed";transform:skewX(-8deg)}.cr-tabs .on,.cr-seg .on{background:var(--cream);color:var(--ink)}
 .cr-scroll{min-width:0;min-height:0;align-self:center;max-height:100%;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(248,241,226,.5) transparent;padding-right:4px}

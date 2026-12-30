@@ -55,9 +55,9 @@ export function openSave(store, { local = null, seed = () => (Date.now() ^ (Math
     proceed: () => move(proceed),
     /** Once per race, at the finish line, before any screen. Saved when this returns. */
     finishRace(result) {
-      if (!data.career) return { money: 0, unlocked: [], counted: false };
+      if (!data.career) return { money: 0, unlocked: [], counted: false, goal: null };
       const r = finishRace(data.career, result); if (r.counted) { const s = data.stats, won = r.career.results.at(-1).order[0] === "player"; commit({ career: r.career, stats: { ...s, races: s.races + 1, wins: s.wins + (won ? 1 : 0) } }); }
-      return { money: r.money, unlocked: [], counted: r.counted };
+      return { money: r.money, unlocked: [], counted: r.counted, goal: r.goal ?? null };
     },
     nextSeason() { const c = data.career; if (c?.phase !== "end") return c; const n = nextSeason(c); commit({ career: n, stats: { ...data.stats, titles: data.stats.titles + (n.history.at(-1).place === 1 ? 1 : 0) } }); return n; },
   };
