@@ -45,26 +45,30 @@ export function newCareer(seed, level = "beginner") {
 }
 export const cast = (c) => ["player", ...c.crew];
 
+/** How much slower than in a single race: the favourite of the season and the other three. Measured with tools/title.mjs. */
+const FIELD = { beginner: [0.985, 1.02], amateur: [1.005, 1.02], professional: [[0.985, 1.015], [0.974, 1.005], [0.967, 1]] };
+/** One rival is the title favourite of the season: in front nearly every round, so the title is a fight until the last rounds. */
+export const favourite = (c) => c.crew[mix(c.seed, c.season, 77) % c.crew.length];
 /** The four rivals of the next round, fastest first (makeRivals gives place i the pace of LEVELS[level].pace[i]). Who is in form
  *  changes per round: own strength, a world they like, and the day. One rival per level is the strongest, so there is somebody to beat. */
 export function nextRace(c) {
   if (c.phase === "end") return null;
   const round = Math.min(c.results.length, c.calendar.length - 1), course = c.calendar[round], seed = mix(c.seed, c.season * 100 + round), r = rng(seed), { world } = eventOf(course);
-  const form = c.crew.map((id) => { const f = DRIVERS[id].form; return { id, k: f.base + (f[world] ?? 0) + r() * 0.6 }; }).sort((a, b) => b.k - a.k);
-  // the first professional season is a step between the two levels; every professional title makes them faster, up to a point
-  const titles = c.history.filter((h) => h.level === "professional" && h.place === 1).length, step = c.level !== "professional" ? 1 : [1.035, 1, 0.994, 0.988][Math.min(3, titles)];
+  const ace = favourite(c), form = c.crew.map((id) => { const f = DRIVERS[id].form; return { id, k: f.base + (f[world] ?? 0) + r() * 0.6 + (id === ace ? 0.5 : 0) }; }).sort((a, b) => b.k - a.k);
+  // [the favourite, the others]; every professional title makes them faster, up to a point
+  const titles = c.history.filter((h) => h.level === "professional" && h.place === 1).length, [lead, rest] = c.level === "professional" ? FIELD.professional[Math.min(2, titles)] : FIELD[c.level];
   const goal = goalOf(c, round, form);
-  return { course, level: c.level, seed, round, rounds: c.calendar.length, goal: { ...goal, text: goalText(goal) }, drivers: form.map(({ id }) => ({ ...DRIVERS[id], pace: DRIVERS[id].pace * step })) };
+  return { course, level: c.level, seed, round, rounds: c.calendar.length, goal: { ...goal, text: goalText(goal) }, drivers: form.map(({ id }) => ({ ...DRIVERS[id], pace: DRIVERS[id].pace * (id === ace ? lead : rest) })) };
 }
 
 /** One small goal per round, for the fun of it: no points. It changes kind every round and fits the level. */
 const RANK = { gold: 3, silver: 2, bronze: 1 }, GOALS = ["beat", "clean", "medal"];
-export const goalText = (g) => (!g ? "" : g.kind === "beat" ? `Finish ahead of ${who(g.who).name}` : g.kind === "medal" ? `Win ${g.medal} or better` : "No crash");
+export const goalText = (g) => (!g ? "" : g.kind === "beat" ? `Finish ahead of ${who(g.who).name}` : g.kind === "medal" ? `Win ${g.medal} or better` : g.max ? `At most ${g.max} crashes` : "No crash");
 function goalOf(c, round, form) {
   const kind = GOALS[(round + mix(c.seed, c.season) % 3) % 3];
-  return kind === "beat" ? { kind, who: form[c.level === "amateur" ? 0 : 1 + (mix(c.seed, c.season, round) % 2)].id } : kind === "medal" ? { kind, medal: c.level === "amateur" ? "silver" : "bronze" } : { kind };
+  return kind === "beat" ? { kind, who: form[c.level === "amateur" ? 0 : 1 + (mix(c.seed, c.season, round) % 2)].id } : kind === "medal" ? { kind, medal: c.level === "amateur" ? "silver" : "bronze" } : c.level === "beginner" ? { kind, max: 2 } : { kind };
 }
-const reached = (g, order, crashes, medal) => (g.kind === "beat" ? order.indexOf("player") < order.indexOf(g.who) : g.kind === "medal" ? (RANK[medal] ?? 0) >= RANK[g.medal] : crashes === 0);
+const reached = (g, order, crashes, medal) => (g.kind === "beat" ? order.indexOf("player") < order.indexOf(g.who) : g.kind === "medal" ? (RANK[medal] ?? 0) >= RANK[g.medal] : crashes <= (g.max ?? 0));
 export const goalsDone = (c) => c.results.filter((r) => r.goal?.done).length;
 
 /** Drivers' board after `n` rounds: points, then more wins, then more second places and so on, then the better last round. */
@@ -96,7 +100,7 @@ export function finishRace(c, result) {
   if (!cars.some((x) => x.who === "player")) cars.splice(Math.min(cars.length, Math.max(0, (result.playerPlace ?? 5) - 1)), 0, { who: "player", time: result.playerTime });
   for (const id of all) if (!cars.some((x) => x.who === id)) cars.push({ who: id });
   const res = { course: result.course, order: cars.map((x) => x.who), times: cars.map((x) => num(x.time)), crashes: cars.map((x) => Math.max(0, Math.min(99, Math.round(x.crashes) || 0))) };
-  const at = res.order.indexOf("player"), { text, ...goal } = nextRace(c).goal; res.goal = { ...goal, done: reached(goal, res.order, Number.isFinite(cars[at].crashes) ? cars[at].crashes : 1, result.medal) };
+  const at = res.order.indexOf("player"), { text, ...goal } = nextRace(c).goal; res.goal = { ...goal, done: reached(goal, res.order, Number.isFinite(cars[at].crashes) ? cars[at].crashes : 99, result.medal) };
   return { career: { ...c, results: [...c.results, res], phase: "result" }, money: MONEY[at], counted: true, goal: { ...res.goal, text } };
 }
 /** Past the result: to the next round, or to the end of the season. */
@@ -127,7 +131,7 @@ export function cleanCareer(raw) {
   const all = ["player", ...crew], results = [];
   for (const r of raw.results.slice(0, n)) {
     const order = Array.isArray(r?.order) ? r.order.map((id) => swap.get(id) ?? id) : []; if (order.length !== 5 || !all.every((id) => order.includes(id))) return null; // a broken round: rather the backup
-    const nums = (l, d) => all.map((_, i) => (Number.isFinite(l?.[i]) ? l[i] : d)); const g = r.goal, gw = swap.get(g?.who) ?? g?.who, goal = GOALS.includes(g?.kind) && (g.kind !== "beat" || crew.includes(gw)) && (g.kind !== "medal" || RANK[g.medal]) ? { kind: g.kind, ...(g.kind === "beat" ? { who: gw } : g.kind === "medal" ? { medal: g.medal } : {}), done: g.done === true } : null;
+    const nums = (l, d) => all.map((_, i) => (Number.isFinite(l?.[i]) ? l[i] : d)); const g = r.goal, gw = swap.get(g?.who) ?? g?.who, goal = GOALS.includes(g?.kind) && (g.kind !== "beat" || crew.includes(gw)) && (g.kind !== "medal" || RANK[g.medal]) ? { kind: g.kind, ...(g.kind === "beat" ? { who: gw } : g.kind === "medal" ? { medal: g.medal } : g.max > 0 ? { max: Math.round(g.max) } : {}), done: g.done === true } : null;
     results.push({ course: String(r.course), order, times: nums(r.times, null), crashes: nums(r.crashes, 0), ...(goal ? { goal } : {}) });
   }
   const calendar = results.map((r) => r.course), spare = makeCalendar(raw.seed >>> 0, raw.season, level);

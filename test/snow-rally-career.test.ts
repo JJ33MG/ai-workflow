@@ -83,7 +83,7 @@ describe("rally career: goals", () => {
     let c = C.newCareer(21); const kinds = new Set();
     while (c.phase !== "end") {
       const g = C.nextRace(c).goal; kinds.add(g.kind); expect(g.text.length).toBeGreaterThan(5);
-      const best = C.finishRace(c, result(c, 1, { medal: "gold" })), bad = result(c, 5, { medal: null }); bad.cars[4].crashes = 2; const worst = C.finishRace(c, bad);
+      const best = C.finishRace(c, result(c, 1, { medal: "gold" })), bad = result(c, 5, { medal: null }); bad.cars[4].crashes = 3; const worst = C.finishRace(c, bad);
       expect(best.goal).toMatchObject({ kind: g.kind, done: true }); expect(worst.goal.done).toBe(false);
       expect(best.career.results.at(-1).goal.done).toBe(true); c = C.proceed(best.career);
     }
@@ -102,12 +102,14 @@ describe("rally career: seasons", () => {
   it("gets harder with every professional title, up to a point", () => {
     let c = C.newCareer(2, "professional"); const pace = [];
     for (let i = 0; i < 6; i++) { const r = C.nextRace(c); pace.push(r.drivers.reduce((n: number, d: Any) => n + d.pace / D.DRIVERS[d.id].pace, 0) / 4); c = C.nextSeason(season(c, 1)); }
-    expect(pace[0]).toBeGreaterThan(pace[1]); expect(pace[1]).toBeGreaterThan(pace[2]); expect(pace[3]).toBeCloseTo(pace[5]); expect(pace[5]).toBeGreaterThan(0.98);
+    expect(pace[0]).toBeGreaterThan(pace[1]); expect(pace[1]).toBeGreaterThan(pace[2]); expect(pace[3]).toBeCloseTo(pace[5]); expect(pace[5]).toBeGreaterThan(0.96);
   });
-  it("gives the same rivals all season, in changing form", () => {
-    let c = C.newCareer(6); const first = new Set();
-    while (c.phase !== "end") { const r = C.nextRace(c); expect(r).toEqual(C.nextRace(c)); expect(r.drivers.map((d: Any) => d.id).sort()).toEqual([...c.crew].sort()); first.add(r.drivers[0].id); c = drive(c, 3); }
-    expect(first.size).toBeGreaterThan(1);
+  it("gives the same rivals all season, in changing form around one favourite", () => {
+    let changed = 0;
+    for (const seed of [6, 7, 8, 9]) { let c = C.newCareer(seed); const ace = C.favourite(c), first: string[] = [];
+    while (c.phase !== "end") { const r = C.nextRace(c); expect(r).toEqual(C.nextRace(c)); expect(r.drivers.map((d: Any) => d.id).sort()).toEqual([...c.crew].sort()); first.push(r.drivers[0].id); c = drive(c, 3); }
+    expect(first.filter((id) => id === ace).length).toBeGreaterThan(first.length / 2); changed += new Set(first).size > 1 ? 1 : 0; }
+    expect(changed).toBeGreaterThan(1);
   });
 });
 
