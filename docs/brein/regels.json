@@ -131,7 +131,9 @@
   "b7c703458fc1d84d": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
   "293ebe34da175aac": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
   "e107622dc44b96d1": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
-  "a01a3b04557d0351": "A video shows what we sell (Jarne, 30 Dec, on the two special proofs: \"Ik vind eerlijk gezegd de andere beter "
+  "a01a3b04557d0351": "A video shows what we sell (Jarne, 30 Dec, on the two special proofs: \"Ik vind eerlijk gezegd de andere beter ",
+  "e648fab538ca4b96": "Part of the €8 to Flanders and the Netherlands now (Jarne, 30 Dec: \"een deel van die €8 per dag mag naar Vlaan",
+  "c3d1bf10dc0777a7": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit"
  },
  "vervallen": [
   {
@@ -205,6 +207,12 @@
    "regel": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
    "datum": "2026-12-30",
    "reden": "Rally: naam = rijstijl, puntenschema en klassement"
+  },
+  {
+   "hash": "7113402a7f1545e3",
+   "regel": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit",
+   "datum": "2026-12-30",
+   "reden": "advertenties VL/NL nu en podcaststem bevestigd (Jarne 30 dec)"
   }
  ]
 }
