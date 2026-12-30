@@ -137,7 +137,8 @@
   "e42bc9eaddc5ebfc": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
   "139e9dea3c112a80": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
   "86aefd07c5965fb4": "A message for every customer, and no mail lost (Jarne, 29 Dec: \"vanaf het moment dat ik een abonnee heb op roa",
-  "e5057c68703de2a4": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander"
+  "e5057c68703de2a4": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
+  "2c375c89168825dd": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het"
  },
  "vervallen": [
   {
@@ -235,6 +236,12 @@
    "regel": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
    "datum": "2026-12-30",
    "reden": "PlotFlight has its own Stripe key route (30 Dec)"
+  },
+  {
+   "hash": "e42bc9eaddc5ebfc",
+   "regel": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
+   "datum": "2026-12-30",
+   "reden": "Rally: Beginner moeilijker, tegenstanders volgen de speler tussen races (Jarne 30 dec)"
   }
  ]
 }
