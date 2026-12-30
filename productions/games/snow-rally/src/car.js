@@ -5,12 +5,12 @@ import { U, patch } from "./shade.js";
 import { decals } from "./textures.js";
 import { LAYER_MIRROR } from "./world.js";
 
-const M = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")).setPosition(x, y, z);
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n);
+export const M = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")).setPosition(x, y, z);
+export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+export const cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n);
 
 /** Collects parts with colour, metalness, roughness and light (em > 0: headlamp, < 0: tail light). */
-class Parts {
+export class Parts {
   constructor() { this.l = []; }
   add(g, color, { m = 0, r = 0.5, em = 0, at, crease = 0.6, snow = 1 } = {}) {
     g = g.index ? g.toNonIndexed() : g; g.deleteAttribute("uv"); g.deleteAttribute("normal"); if (at) g.applyMatrix4(at);
@@ -23,7 +23,7 @@ class Parts {
   build() { return mergeGeometries(this.l); }
 }
 /** Skin over a row of equally long point rings. */
-function loft(rings, closeEnds = true) {
+export function loft(rings, closeEnds = true) {
   const n = rings[0].length, P = []; const tri = (a, b, c) => P.push(...a, ...b, ...c);
   for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, a = rings[i][j], b = rings[i][k], c = rings[i + 1][j], d = rings[i + 1][k]; tri(a, c, b); tri(b, c, d); }
   if (closeEnds) for (const [q, f] of [[rings[0], 1], [rings[rings.length - 1], 0]]) for (let j = 1; j < n - 1; j++) f ? tri(q[0], q[j], q[j + 1]) : tri(q[0], q[j + 1], q[j]);
@@ -129,9 +129,9 @@ export function makeCarModel(l, { ghost = false } = {}) {
         emissivemap_fragment: "if(vSurf.z>0.) totalEmissiveRadiance+=vec3(1.,.86,.62)*vSurf.z*uCarLamp*(uLamp*5.+.25)*(1.-sn*.6); else if(vSurf.z<0.) totalEmissiveRadiance+=diffuseColor.rgb*-vSurf.z*(.35+uLamp*1.5+uBrake*4.);",
       },
     });
-  const opaque = new THREE.Mesh(bodyGeometry(l), mat); body.add(opaque);
+  const opaque = new THREE.Mesh(l.shape ? l.shape({ Parts, loft, M, box, cyl, AXLE, smooth }, l) : bodyGeometry(l), mat); body.add(opaque);
   let tex = null;
-  if (!ghost) { tex = decals(l.num, l.stripe === "#f2efe2" ? "#2c6a30" : l.stripe, l.name); const dm = patch(new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: "decal", uniforms: u, vertPars: "varying vec3 vObj;", vertEnd: "vObj=position;", pars: "varying vec3 vObj; uniform float uSnowed; uniform sampler2D uNoise;", frag: { alphamap_fragment: "float dn=smoothstep(.0,.16,(1.-smoothstep(.25,.95,vObj.y))*.62*uSnowed*1.1+texture2D(uNoise,vObj.xy*.55+vObj.z*.21).b*.75+texture2D(uNoise,vObj.zy*1.7+vObj.x*.6).b*.35-1.0); diffuseColor.a*=1.-dn;" } }); const d = new THREE.Mesh(shape.decal, dm); d.receiveShadow = true; body.add(d); }
+  if (!ghost && l.decals !== false) { tex = decals(l.num, l.stripe === "#f2efe2" ? "#2c6a30" : l.stripe, l.name); const dm = patch(new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: "decal", uniforms: u, vertPars: "varying vec3 vObj;", vertEnd: "vObj=position;", pars: "varying vec3 vObj; uniform float uSnowed; uniform sampler2D uNoise;", frag: { alphamap_fragment: "float dn=smoothstep(.0,.16,(1.-smoothstep(.25,.95,vObj.y))*.62*uSnowed*1.1+texture2D(uNoise,vObj.xy*.55+vObj.z*.21).b*.75+texture2D(uNoise,vObj.zy*1.7+vObj.x*.6).b*.35-1.0); diffuseColor.a*=1.-dn;" } }); const d = new THREE.Mesh(shape.decal, dm); d.receiveShadow = true; body.add(d); }
   const wg = wheelGeometry(l.rim), wheels = []; for (const [z, k] of [[AXLE.front, 1], [AXLE.front, -1], [AXLE.rear, 1], [AXLE.rear, -1]]) { const piv = new THREE.Group(), w = new THREE.Mesh(wg, mat); piv.position.set(k * AXLE.x, AXLE.r, z); piv.add(w); root.add(piv); wheels.push({ piv, w, front: z > 0 }); }
   // headlight beams: a soft cone in the snowy air
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 0.16, 20, 20, 1, true).translate(0, 10, 0).rotateX(Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...U, uCarLamp: u.uCarLamp }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,

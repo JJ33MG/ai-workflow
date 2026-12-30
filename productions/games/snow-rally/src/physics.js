@@ -9,9 +9,14 @@ const G = 21, G_AIR = 16.5; // a flight hangs a little longer than the springs w
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
 
-export function makeCar(T, s, d) {
+/** What a car can be better or worse at, as multipliers on the starter car (garage.js makes them from car and tuning). */
+export const SPEC = { vmax: 1, accel: 1, brake: 1, grip: 1, ice: 1, rough: 1, hand: 1, turn: 1, mass: 1 };
+/** How a rival drives, neutral values (drivers.js gives each driver an own set; see makeRivals and stepRivals). */
+export const STYLE = { corner: 1, straight: 1, slide: 1, brake: 1, jump: 1, line: 0, slips: 1, wild: 0, defend: 0, bold: 0, rough: 1, start: 1, finish: 1 };
+
+export function makeCar(T, s, d, spec = null) {
   const p = T.pos(s, d);
-  return { x: p.x, z: p.z, y: T.height(s, d, p.x, p.z, 0), h: p.h, vx: 0, vz: 0, vy: 0, yaw: 0, steer: 0, s, d, slip: 0, speed: 0, vf: 0, ice: 0, air: false, airTime: 0, landed: 0, wall: 0, bump: 0, spin: 0, gear: 1, rpm: 0.2, roll: 0, pitch: 0, comp: 0, throttle: 0, braking: 0,
+  return { spec: { ...SPEC, ...spec }, x: p.x, z: p.z, y: T.height(s, d, p.x, p.z, 0), h: p.h, vx: 0, vz: 0, vy: 0, yaw: 0, steer: 0, s, d, slip: 0, speed: 0, vf: 0, ice: 0, air: false, airTime: 0, landed: 0, wall: 0, bump: 0, spin: 0, gear: 1, rpm: 0.2, roll: 0, pitch: 0, comp: 0, throttle: 0, braking: 0,
     stun: 0, down: 0, tum: 0, tumRate: 0, safe: 0, stuck: 0, event: null, land: null, respawned: false, crashes: 0, hits: 0, scrapes: 0, airTotal: 0, airBest: 0 };
 }
 
@@ -92,7 +97,7 @@ function contacts(c, T, hw = HW, quiet = false, landing = false) {
         const heavy = o.kind === "log"; knock(c, T, o); if (quiet) continue;
         if (heavy) { const a = Math.atan2(c.vx, c.vz); impact(c, -Math.sin(a), -Math.cos(a), "log"); continue; }
         if (o.light) { if (!c.event) c.event = { grade: "scrape", kind: "pole", n: 2, x: o.x, z: o.z }; continue; }
-        c.vx *= 0.93; c.vz *= 0.93; c.bump = Math.max(c.bump, 0.25); c.yaw += (Math.sign((c.x - o.x) * cos - (c.z - o.z) * sin) || 1) * 0.35; c.scrapes++;
+        { const k = 0.93 ** (1 / (c.spec?.mass ?? 1)); c.vx *= k; c.vz *= k; } c.bump = Math.max(c.bump, 0.25); c.yaw += (Math.sign((c.x - o.x) * cos - (c.z - o.z) * sin) || 1) * 0.35; c.scrapes++;
         if (!c.event) c.event = { grade: "scrape", kind: T.scenery.items[o.item].kind, n: 5, x: o.x, z: o.z };
         continue;
       }
@@ -158,24 +163,24 @@ function snowSlide(c, T, dt) {
 export function stepCar(c, input, T, dt = STEP) {
   c.event = null; c.land = null; c.respawned = false; c.safe = Math.max(0, c.safe - dt);
   if (c.down > 0) return tumble(c, T, dt);
-  c.stun = Math.max(0, c.stun - dt);
+  c.stun = Math.max(0, c.stun - dt); const sp = c.spec ?? SPEC;
   c.ice = T.ice(c.s, c.d);
   // beside the road: loose snow or sand, deeper further out. It costs time, it does not steer you back.
   const off = T.off(c.s, c.d), deep = off * smooth(HALF + 1.5, HALF + 8, Math.abs(c.d)), dizzy = clamp(c.stun * 1.6, 0, 1);
   // steering eases in and lets go faster, so a tap is a nudge and a hold is a turn
-  const target = clamp(input.steer, -1, 1), rate = Math.abs(target) < Math.abs(c.steer) || target * c.steer < 0 ? 9 : 4.6;
+  const target = clamp(input.steer, -1, 1), rate = (Math.abs(target) < Math.abs(c.steer) || target * c.steer < 0 ? 9 : 4.6) * sp.turn;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   const sin = Math.sin(c.h), cos = Math.cos(c.h);
   let vf = c.vx * sin + c.vz * cos, vr = c.vx * cos - c.vz * sin;
   const v = Math.hypot(vf, vr);
   c.throttle = input.gas; c.braking = input.brake;
   if (!c.air) {
-    const mu = (16.5 - 6.8 * c.ice - 3.2 * off - 1.8 * deep) * (input.hand ? 0.72 : 1) * (1 - 0.45 * dizzy);
+    const mu = (16.5 * sp.grip - 6.8 * c.ice * (2 - sp.ice) - 3.2 * off * (2 - sp.rough) - 1.8 * deep * (2 - sp.rough)) * (input.hand ? 0.72 : 1) * (1 - 0.45 * dizzy);
     // engine, brakes, drag
-    let a = input.gas * (1 - 0.6 * dizzy) * (vf < 0 ? 20 : 12.5 * (1 - Math.pow(Math.max(0, vf) / VMAX, 2.2)) * (1 - 0.25 * c.ice));
-    if (input.brake) a -= vf > 0.5 ? input.brake * (15 - 6 * c.ice) : input.brake * 6 * (vf > -9 ? 1 : 0);
+    let a = input.gas * (1 - 0.6 * dizzy) * (vf < 0 ? 20 : 12.5 * sp.accel * (1 - Math.pow(Math.max(0, vf) / (VMAX * sp.vmax), 2.2)) * (1 - 0.25 * c.ice));
+    if (input.brake) a -= vf > 0.5 ? input.brake * (15 - 6 * c.ice) * sp.brake : input.brake * 6 * (vf > -9 ? 1 : 0);
     if (input.hand && vf > 0) a -= 7;
-    a -= vf * (0.03 + 0.2 * off + 0.45 * deep) + (input.gas ? 0 : Math.sign(vf) * Math.min(1.6, Math.abs(vf) * 2));
+    a -= vf * (0.03 + 0.2 * off * (2 - sp.rough) + 0.45 * deep * (2 - sp.rough)) + (input.gas ? 0 : Math.sign(vf) * Math.min(1.6, Math.abs(vf) * 2));
     vf += a * dt;
     // side grip: strong until it lets go, then it slides at a constant force
     const lat = clamp(vr * 7, -mu, mu);
@@ -184,7 +189,7 @@ export function stepCar(c, input, T, dt = STEP) {
     const v2 = Math.hypot(vf, vr); if (v2 > 1 && input.gas && !input.hand) { const lost = Math.max(0, v - v2) * 0.55; vf += lost; }
     // yaw: asks for more rotation than the tyres can turn, so the tail steps out and the car aligns itself again
     const beta = v > 3 ? Math.atan2(vr, Math.max(0.5, vf)) : 0;
-    const low = clamp(vf / 7, -1, 1), want = c.steer * low * Math.min(1.9, (mu * (input.hand ? 3.1 : 2.05)) / Math.max(9, v));
+    const low = clamp(vf / 7, -1, 1), want = c.steer * low * Math.min(1.9 * sp.turn, (mu * (input.hand ? 3.1 * sp.hand : 2.05)) / Math.max(9, v));
     const align = beta * (input.hand ? 0.5 : 1.55 + 1.5 * (1 - Math.abs(c.steer)) + 5 * smooth(0.6, 1.05, Math.abs(beta)));
     c.yaw += (want + align - c.yaw) * Math.min(1, (7.5 - 2.5 * c.ice) * dt);
     c.slip = beta;
@@ -232,9 +237,9 @@ export function stepCar(c, input, T, dt = STEP) {
   c.comp *= 1 - 5 * dt; c.bump *= 1 - 4 * dt;
   c.vf = vf; c.speed = Math.hypot(c.vx, c.vz);
   // gears are only for the ears and the rev bar
-  const ratio = [0, 11, 19, 27, 36, 50], sp = Math.abs(vf);
-  if (sp > ratio[c.gear] * 0.97 && c.gear < 5) c.gear++; else if (c.gear > 1 && sp < ratio[c.gear - 1] * 0.72) c.gear--;
-  const wheel = clamp(sp / ratio[c.gear], 0.12, 1) + (c.ice * 0.15 + Math.min(0.25, Math.abs(c.slip) * 0.4)) * input.gas;
+  const ratio = [0, 11, 19, 27, 36, 50], av = Math.abs(vf);
+  if (av > ratio[c.gear] * 0.97 && c.gear < 5) c.gear++; else if (c.gear > 1 && av < ratio[c.gear - 1] * 0.72) c.gear--;
+  const wheel = clamp(av / ratio[c.gear], 0.12, 1) + (c.ice * 0.15 + Math.min(0.25, Math.abs(c.slip) * 0.4)) * input.gas;
   c.rpm += (Math.min(1.06, wheel) - c.rpm) * Math.min(1, 9 * dt);
 }
 
@@ -288,16 +293,18 @@ export function dailyTrack(seed, world, make) {
 // ---------------------------------------------------------------- rivals
 /** Rivals follow the road in (s, d) with real speeds, pick a side to pass, make room and can be bumped. Each level sets
  *  their pace and how often they get it wrong: running wide, spinning, or a real crash with the same rules as yours. */
-export function makeRivals(T, refTime, seed, level = "beginner", n = 4) {
+export function makeRivals(T, refTime, seed, level = "beginner", n = 4, drivers = []) {
   const L = LEVELS[level], r = rng(seed ^ 0xca75), base = speedProfile(T, { mu: 17, vmax: 44.5, accel: 8, brake: 10 });
   let natural = 0; for (let i = Math.round(T.start / DS); i * DS < T.finish; i++) natural += DS / Math.max(3, base[i]);
   // places where it goes wrong: tight corners, never on a jump, a bridge or in the last 250 m
   const spots = []; for (let i = 100; i * DS < T.finish - 250; i++) { const k = Math.abs(T.K[i]); if (k > 0.014 && k >= Math.abs(T.K[i - 1]) && k > Math.abs(T.K[i + 1]) && !T.lakeHalf(i * DS) && !T.gaps.some((g) => Math.abs(T.sm(i * DS) - g.a) < 130)) spots.push(i * DS); }
   const fair = T.fair?.[level] ?? 1; // the same chance on every course
-  return L.pace.slice(0, n).map((k0, i) => { const k = k0 * fair;
-    const s = T.start + 34 - i * 9.5, d = i % 2 ? 2.2 : -2.2, count = Math.min(spots.length, L.slips[i]), slips = [];
-    for (let j = 0; j < count; j++) { const a = Math.floor(spots.length * j / count), b = Math.max(a + 1, Math.floor(spots.length * (j + 1) / count)), u = r(); slips.push({ s: spots[a + Math.floor(r() * (b - a))], kind: u < 0.5 ? "wide" : u < 0.8 ? "spin" : "crash" }); }
-    return { id: i, s, d, want: d, v: 0, factor: natural / (refTime * k), base, dv: 0, push: 0, wob: r() * 9, slip: 0, h: 0, x: 0, y: 0, z: 0, yawOff: 0, finished: null, air: false, vy: 0, lane: d, spray: 0, slips, spin: 0, wide: 0, down: 0, tum: 0, safe: 0, crashes: 0, hits: 0, event: null };
+  return L.pace.slice(0, n).map((k0, i) => { const who = drivers[i], st = { ...STYLE, ...who?.style }, k = k0 * fair * (who?.pace ?? 1);
+    // the own way through corners, along straights and on the brakes is in the speeds they aim for
+    const own = st.corner === 1 && st.straight === 1 && st.brake === 1 ? base : speedProfile(T, { mu: 17 * st.corner ** 2, vmax: 44.5 * st.straight, accel: 8, brake: 10 * st.brake });
+    const s = T.start + 34 - i * 9.5, d = i % 2 ? 2.2 : -2.2, count = Math.min(spots.length, Math.round(L.slips[i] * st.slips + Math.max(0, st.slips - 1) * 0.5)), slips = [];
+    for (let j = 0; j < count; j++) { const a = Math.floor(spots.length * j / count), b = Math.max(a + 1, Math.floor(spots.length * (j + 1) / count)), u = r(); slips.push({ s: spots[a + Math.floor(r() * (b - a))], kind: u < 0.5 * (1 - st.wild) ? "wide" : u < 0.8 * (1 - st.wild) ? "spin" : "crash" }); }
+    return { id: i, who: who?.id ?? null, style: st, airTime: 0, airTotal: 0, airBest: 0, slideMax: 0, blocks: 0, s, d, want: d, v: 0, factor: natural / (refTime * k), base: own, dv: 0, push: 0, wob: r() * 9, slip: 0, h: 0, x: 0, y: 0, z: 0, yawOff: 0, finished: null, air: false, vy: 0, lane: d, spray: 0, slips, spin: 0, wide: 0, down: 0, tum: 0, safe: 0, crashes: 0, hits: 0, event: null };
   });
 }
 /** The same three grades for a rival. */
@@ -326,28 +333,36 @@ function rivalContacts(a, T) {
 }
 export function stepRivals(list, player, T, time, dt = STEP) {
   for (const a of list) {
-    a.event = null; a.safe = Math.max(0, a.safe - dt);
+    a.event = null; a.safe = Math.max(0, a.safe - dt); const st = a.style ?? STYLE;
     const i = clamp(Math.round(a.s / DS), 0, T.n - 1);
     if (a.down > 0) { a.down -= dt; a.tum += 6.5 * dt; a.v *= 1 - 1.5 * dt; if (a.down <= 0) { a.tum = 0; a.v = 13; a.safe = SAFE_TIME; const p = respawnSpot(T, a.s); a.s = p.s; a.d = p.d; a.dv = 0; a.air = false; a.ground = null; a.yawOff = 0; } }
     while (a.slips.length && a.s > a.slips[0].s) { const m = a.slips.shift(); if (m.kind === "wide") a.wide = 1.5; else rivalImpact(a, m.kind === "spin" ? 9 : 18, "rock"); }
     // honest: nearly their own pace all the way. Far ahead they ease off a touch, far behind they push a touch.
     const gap = a.s - player.s, elastic = 1 - clamp((gap - 60) / 1500, 0, 0.05) + clamp((-gap - 40) / 1500, 0, 0.03), m = T.sm(a.s), run = T.gaps.some((g) => m > g.a - 90 && m < g.b + 4);
     let target = a.base[i] * a.factor * elastic * (1 + 0.025 * Math.sin(a.s * 0.013 + a.wob));
+    const ice0 = T.ice(a.s, a.d), done = a.s - T.start;
+    if (st.start !== 1 && done < 400) target *= st.start;
+    if (st.finish !== 1 && a.s > T.finish - 500) target *= st.finish;
+    if (st.rough !== 1) target *= 1 + (st.rough - 1) * Math.max(ice0, T.deckAt(a.s) ? 1 : 0);
+    if (st.jump !== 1 && T.ramps.some((x) => m > x - 90 && m < x)) target *= st.jump;
     if (run) target = Math.max(target, 36);
     const ln = T.lane(Math.min(T.length - 5, a.s + a.v * 0.55 + 4));
     // racing line, plus an own preference, always inside the free lane
     let want = ln.line + Math.sin(a.s * 0.008 + a.wob) * 1.5 * (T.lakeHalf(a.s) > 20 ? 3 : 1);
+    if (st.line) want += Math.sin(a.s * 0.021 + a.wob) * 2.2 * st.line - Math.sign(T.K[i]) * smooth(0.004, 0.014, Math.abs(T.K[i])) * 3 * st.line;
+    // keeps the door shut for a player close behind
+    if (st.defend && !run && gap > 3 && gap < 24 && !(player.down > 0) && player.speed > a.v - 3) { want += (player.d - want) * st.defend; a.blocks += a.v * dt; }
     for (const o of [...list, player]) {
       if (o === a || o.down > 0) continue;
       const ds = o.s - a.s, dd = o.d - a.d;
       const ov = o === player ? player.speed : o.v;
-      if (ds > 0 && ds < 16 && Math.abs(dd) < 2.5) { want = o.d + (o.d > (ln.lo + ln.hi) / 2 ? -3.4 : 3.4); if (ds < 6.2 && !run) target = Math.min(target, ov * 0.98); }
+      if (ds > 0 && ds < 16 - 6 * st.bold && Math.abs(dd) < 2.5) { want = o.d + (o.d > (ln.lo + ln.hi) / 2 ? -3.4 : 3.4); if (ds < 6.2 - 1.4 * st.bold && !run) target = Math.min(target, ov * (0.98 + 0.03 * st.bold)); }
       else if (Math.abs(ds) < 5.5 && Math.abs(dd) < 3) want = a.d - Math.sign(dd || 1) * 1.4;
     }
     a.want = clamp(want, ln.lo, ln.hi);
     if (a.wide > 0) { a.wide -= dt; a.want = -Math.sign(T.K[i] || 1) * (T.limit(a.s) + 1.6); target *= 0.62; }
     if (a.spin > 0) { a.spin = Math.max(0, a.spin - dt); target = Math.min(target, 10); a.want = -Math.sign(T.K[i] || 1) * (T.limit(a.s) + 1); }
-    if (!(a.down > 0)) a.v += clamp(target - a.v, -11 * dt, (11.5 * (1 - Math.pow(a.v / 52, 2)) + 0.5) * dt);
+    if (!(a.down > 0)) a.v += clamp(target - a.v, -11 * Math.max(1, st.brake) * dt, (11.5 * (1 - Math.pow(a.v / 52, 2)) + 0.5) * dt);
     a.push *= 1 - 3 * dt;
     a.dv += (clamp((a.want - a.d) * 1.1, -3.4, 3.4) * (a.down > 0 ? 0 : 1) + a.push - a.dv) * Math.min(1, 4 * dt);
     const lim = T.limit(a.s) + 1.8;
@@ -356,12 +371,13 @@ export function stepRivals(list, player, T, time, dt = STEP) {
     const p = T.pos(a.s, a.d), kk = T.K[i], ice = T.ice(a.s, a.d);
     a.x = p.x; a.z = p.z;
     // looks: the tail hangs out in corners, more on the ice
-    const drift = clamp(kk * a.v * (0.42 + ice * 0.5), -0.55, 0.55);
+    const drift = clamp(kk * a.v * (0.42 + ice * 0.5) * st.slide, -0.55 * Math.max(1, st.slide * 0.8), 0.55 * Math.max(1, st.slide * 0.8)); if (!a.air && !(a.down > 0)) a.slideMax = Math.max(a.slideMax, Math.abs(drift));
     a.yawOff += (drift + Math.atan2(a.dv, Math.max(6, a.v)) * 0.8 - a.yawOff) * Math.min(1, 5 * dt);
     a.h = p.h + a.yawOff + (a.spin > 0 ? (1 - a.spin / 1.1) * Math.PI * 2 : 0); a.slip = a.spin > 0 ? 0.8 : Math.abs(drift); a.ice = ice;
     rivalContacts(a, T);
     const over = T.gapAt(a.s), g = over || T.deckAt(a.s) ? T.yAt(a.s) : T.height(a.s, a.d, a.x, a.z, 0), gv = clamp((g - (a.ground ?? g)) / dt, -T.steep, 14); a.ground = g;
     if (a.air) { a.vy -= G_AIR * dt; a.y += a.vy * dt; if (a.y <= g) { a.y = g; a.air = false; a.vy = gv; } } else if (gv < a.vy - G * dt - 0.35 && a.vy > 0.5 && a.v > 18) { a.air = true; a.vy = Math.min(a.vy, 11); a.y += a.vy * dt; } else { a.vy = gv; a.y = g; }
+    if (a.air && !(a.down > 0)) { a.airTime += dt; a.airTotal += dt; a.airBest = Math.max(a.airBest, a.airTime); } else a.airTime = 0;
     if (a.finished == null && a.s >= T.finish) a.finished = time;
   }
 }
@@ -372,7 +388,7 @@ function bang(player, a, n, side) {
 }
 /** Car against car: pushes both apart; returns how hard it was (0..1). */
 export function collide(player, list, T) {
-  let hit = 0; const x0 = player.x, z0 = player.z;
+  let hit = 0; const x0 = player.x, z0 = player.z, m = player.spec?.mass ?? 1;
   if (player.safe > 0 || player.down > 0) return 0;
   for (const a of list) {
     if (a.safe > 0 || a.down > 0) continue;
@@ -384,10 +400,10 @@ export function collide(player, list, T) {
     player.x += q.nx * push * 0.6; player.z += q.nz * push * 0.6; a.x -= q.nx * push * 0.4; a.z -= q.nz * push * 0.4; { const w = T.locate(a.x, a.z, a.s); a.s = w.s; a.d = w.d; }
     if (Math.abs(q.nx * c - q.nz * s) > 0.7) {
       const g = Math.sign(r) || 1, nx = c * g, nz = -s * g, rel = player.vx * nx + player.vz * nz - a.dv * g;
-      if (rel < 0) { player.vx -= nx * rel * 0.75; player.vz -= nz * rel * 0.75; a.push += rel * g * 1.1; hit = Math.max(hit, clamp(-rel / 6, 0.05, 1)); bang(player, a, -rel, g); }
+      if (rel < 0) { player.vx -= nx * rel * 0.75 / m; player.vz -= nz * rel * 0.75 / m; a.push += rel * g * 1.1 * m; hit = Math.max(hit, clamp(-rel / 6, 0.05, 1)); bang(player, a, -rel, g); }
     } else {
       const g = Math.sign(f) || 1, ah = a.v, pf = player.vx * s + player.vz * c, rel = pf - ah;
-      if (rel * g < 0) { const j = rel * 0.62; player.vx -= s * j; player.vz -= c * j; a.v = Math.max(0, a.v + j * 0.9); hit = Math.max(hit, clamp(Math.abs(rel) / 9, 0.05, 1)); bang(player, a, Math.abs(rel), Math.sign(r) || 1); }
+      if (rel * g < 0) { const j = rel * 0.62; player.vx -= s * j / m; player.vz -= c * j / m; a.v = Math.max(0, a.v + j * 0.9 * m); hit = Math.max(hit, clamp(Math.abs(rel) / 9, 0.05, 1)); bang(player, a, Math.abs(rel), Math.sign(r) || 1); }
     }
     rivalContacts(a, T);
   }

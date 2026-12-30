@@ -217,6 +217,8 @@ export function makeTrack(course) {
   T.lakeHalf = (s) => { const u = (s - lake0) / (lake1 - lake0); return u <= 0 || u >= 1 ? 0 : 92 * Math.pow(Math.sin(Math.PI * u), 0.55); };
   T.gapAt = (s, m = 0.5) => { const q = sm(s); for (const g of gaps) if (q > g.a - m && q < g.b + m) return g; return null; };
   /** The canyon gap whose cliffs a car at s could touch, or null. */
+  /** Where every flight begins (the lip of each crest, gap and drop). */
+  T.ramps = [...jumps.map((j) => j.s), ...gaps.map((g) => g.a), ...(drops ?? []).map((q) => q.s)];
   T.gapNear = (s) => { const q = sm(s); for (const g of gaps) if (q > g.a - 14 && q < g.b + 14) return g; return null; };
   T.bridgeAt = (s) => { const q = sm(s); let k = 0; for (const b of bridges) k = Math.max(k, smooth(b.a - 7, b.a, q) * (1 - smooth(b.b, b.b + 7, q))); return k; };
   /** 1 on the ice, 0 on snow. A bridge is icy too. */
