@@ -95,7 +95,9 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     await L.proposeExperiment(a, { title: "Kortere titels", hypothesis: "Meer klikken", action: "Titels inkorten", metric: "views" }, NOW, { team: false });
     const kinds = (await db.councilThread.findMany({ where: { kind: "share" }, orderBy: { createdAt: "asc" } })).map((t) => t.topic.split(":")[0]);
     expect(kinds.sort()).toEqual(["Les behouden", "Nieuw bewijs", "Voorstel"]);
-    expect((await L.loopView(b, new Date(Math.max(Date.now(), NOW.getTime()) + 1000))).colleagues.length).toBe(3);
+    // Some shares carry the real clock, some NOW; put all on NOW, or this breaks once NOW is over 14 days ago (30 Dec).
+    await db.councilThread.updateMany({ where: { kind: "share" }, data: { createdAt: NOW } });
+    expect((await L.loopView(b, new Date(NOW.getTime() + 1000))).colleagues.length).toBe(3);
   });
 
   it("debates a transferable lesson in at most 2 rounds, then the CEO decides within the rules and it is fed back", async () => {
