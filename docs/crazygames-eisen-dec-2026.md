@@ -48,7 +48,7 @@ De doelen zijn een inschatting, geen belofte.
 ## Regels rond indienen
 - Eén spel tegelijk bij hen in behandeling. Drie na elkaar die niet verder raken = 14 dagen geen nieuwe. Nieuw indienen kan alleen met duidelijke verbeteringen.
 - Een basic launch kan één keer herstart worden, alleen in de eerste 7 dagen.
-- **Dus dienen we pas in als fase 1, 2 en 3 klaar zijn, elk vakje hierboven bewezen is en minstens twee mensen (Jarne en iemand anders) het van begin tot eind gespeeld hebben.** Dat laatste vraagt hun formulier ook; onze automatische tests tellen daarvoor niet.
+- **Dus dienen we pas in als fase 1, 2 en 3 klaar zijn, elk vakje hierboven bewezen is en minstens twee mensen (Jarne en iemand anders) het van begin tot eind gespeeld hebben.** Dat laatste vraagt hun formulier ook; onze automatische tests tellen daarvoor niet. (Jarne, 31 dec: Nordlight Rally wacht niet op een tweede speler; het vakje op het formulier vinkt hij alleen aan als het waar is.)
 
 ## Nog na te kijken vlak voor het indienen
 - Hun regels voor spellen die met AI gemaakt zijn (niets gevonden; op het formulier zijn we er eerlijk over).

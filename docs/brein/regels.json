@@ -138,7 +138,8 @@
   "139e9dea3c112a80": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
   "86aefd07c5965fb4": "A message for every customer, and no mail lost (Jarne, 29 Dec: \"vanaf het moment dat ik een abonnee heb op roa",
   "e5057c68703de2a4": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
-  "2c375c89168825dd": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het"
+  "2c375c89168825dd": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
+  "d7bd7d20329c41dd": "Follow CrazyGames' own guidelines (Jarne, 30 Dec: \"volg ook de guidelines van Crazy Games … zodat de kans zo h"
  },
  "vervallen": [
   {
@@ -242,6 +243,12 @@
    "regel": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
    "datum": "2026-12-30",
    "reden": "Rally: Beginner moeilijker, tegenstanders volgen de speler tussen races (Jarne 30 dec)"
+  },
+  {
+   "hash": "67755ac3c3ff61cb",
+   "regel": "Follow CrazyGames' own guidelines (Jarne, 30 Dec: \"volg ook de guidelines van Crazy Games … zodat de kans zo h",
+   "datum": "2026-12-30",
+   "reden": "Rally indienen zonder op een tweede speler te wachten (Jarne 31 dec)"
   }
  ]
 }
