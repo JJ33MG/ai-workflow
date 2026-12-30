@@ -214,6 +214,10 @@ property film edited by hand. `--look v1` still makes the old one.
   (844 px wide sideways, 390 upright). Every label on the land (the town, the frontage length) also lies on a soft dark
   patch, so it holds on busy ground without a box, and the frontage edge is amber, not white like the outline; its
   figure stands beside the longest straight stretch, never on the corner of an L-shaped frontage.
+- Town: `near.town.inside` (the lot against the town's outline) decides "in" or "near"; `near.town.central` is False when fewer
+  than 20 mapped places stand within 400 m of the town's point: then it is never called a center. Not confirmed that a lot lies
+  in the town, or no real center? Set `near.town.spot` (a named place, e.g. "... City Hall") with its own `xy` and `drive_mi`:
+  the film and the sheet then name that place and say neither "in" nor "near".
 - Length: 46 s. `film_v2.pick_total()` decides it and a region may replace it (Flanders: as long as its moments need,
   46-66 s); the overlay carries `film.total`, and `render.cjs` (`&T=`), the music, `qa.py` and the bitrate of the copy
   to send (`make_order.send_kbps`: still under 30 MB) follow it. `film_v2.extra_show()` is the second hook: what a
