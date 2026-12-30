@@ -282,7 +282,9 @@ export function liveMismatches(i: LiveInputs, live: Record<string, LiveStatus>):
     if (b.launching || s.state === "planned") continue;
     const lastRun = newest(i.agents.filter((a) => a.businessId === b.id).map((a) => iso(a.lastRunAt)));
     const last = newest([s.lastActivityAt, lastRun]);
-    if (!last || now - Date.parse(last) > 14 * DAY) lines.push(cut(`${name}: 14 dagen geen activiteit${last ? ` (laatste ${shortDate(last)})` : ""}, toch getoond als ${s.label}`));
+    // Handed in elsewhere (a games portal): quiet is normal, so it only counts as stuck after six weeks (30 Dec).
+    const days = s.state === "review" ? 45 : 14;
+    if (!last || now - Date.parse(last) > days * DAY) lines.push(cut(`${name}: ${days} dagen geen activiteit${last ? ` (laatste ${shortDate(last)})` : ""}, toch getoond als ${s.label}`));
   }
   return lines;
 }

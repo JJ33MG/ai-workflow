@@ -190,6 +190,12 @@ describe("daily check against reality", () => {
     expect(lines.every((l) => l.length <= 200)).toBe(true);
   });
 
+  it("does not call a business stuck while its games wait on the portal, until six weeks have passed", () => {
+    const at = (d: string) => { const i = inputs({ now: new Date(`${d}T09:00:00Z`) }); return liveMismatches(i, deriveLive(i)).filter((l) => /games/i.test(l) && /geen activiteit/.test(l)); };
+    expect(at("2027-01-05")).toEqual([]);
+    expect(at("2027-03-01")[0]).toMatch(/45 dagen geen activiteit/);
+  });
+
   it("says nothing when everything matches", () => {
     const i = inputs();
     expect(liveMismatches(i, deriveLive(i))).toEqual([]);
