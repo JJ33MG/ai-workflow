@@ -62,7 +62,7 @@ const RANK = { gold: 3, silver: 2, bronze: 1 }, GOALS = ["beat", "clean", "medal
 export const goalText = (g) => (!g ? "" : g.kind === "beat" ? `Finish ahead of ${who(g.who).name}` : g.kind === "medal" ? `Win ${g.medal} or better` : "No crash");
 function goalOf(c, round, form) {
   const kind = GOALS[(round + mix(c.seed, c.season) % 3) % 3];
-  return kind === "beat" ? { kind, who: form[c.level === "amateur" ? 0 : 1 + (mix(c.seed, c.season, round) % 2)].id } : kind === "medal" ? { kind, medal: c.level === "professional" ? "bronze" : "silver" } : { kind };
+  return kind === "beat" ? { kind, who: form[c.level === "amateur" ? 0 : 1 + (mix(c.seed, c.season, round) % 2)].id } : kind === "medal" ? { kind, medal: c.level === "amateur" ? "silver" : "bronze" } : { kind };
 }
 const reached = (g, order, crashes, medal) => (g.kind === "beat" ? order.indexOf("player") < order.indexOf(g.who) : g.kind === "medal" ? (RANK[medal] ?? 0) >= RANK[g.medal] : crashes === 0);
 export const goalsDone = (c) => c.results.filter((r) => r.goal?.done).length;
