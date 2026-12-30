@@ -56,7 +56,7 @@ export function makeCareerUI({ app, courses, onRace, onExit, root = document.bod
   function draw(cls, { head, main, side, more = [], focus = true }) {
     const scroll = div("cr-scroll", ...side); box.className = "screen cr-" + cls;
     box.replaceChildren(div("cr-left", ...head, div("cr-act", main, ...more)), scroll);
-    main1 = main; if (focus) main.focus({ preventScroll: true, focusVisible: false }); scroll.scrollTop = 0;
+    main1 = main; if (focus) main.focus({ preventScroll: true }); scroll.scrollTop = 0;
   }
   const goalLine = (g, mark) => { const l = div("cr-goal" + (mark == null ? "" : mark ? " yes" : " no"), span("cr-tick", mark == null ? "" : mark ? "✓" : "–"), span("", `Goal: ${goalText(g)}`)); if (mark != null) l.setAttribute("aria-label", `Goal ${mark ? "reached" : "missed"}: ${goalText(g)}`); return l; };
   const medal = (m) => { const d = span("cr-medal", ""); d.style.background = `var(--${m})`; return d; };
