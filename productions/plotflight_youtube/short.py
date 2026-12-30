@@ -1,11 +1,17 @@
 """A 9:16 Short/Reel: a clean flight (render.cjs &clean=1&still=1, so no black first frame), our voice, big captions, end card.
 python3 short.py <workdir> <out.mp4>     workdir has flight.mp4, vo.wav and lines.json [{text, start, end}] (voicekit.narrate)"""
-import json, subprocess, sys
+import json, re, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 from branding import GOLD, NIGHT, SAND, sans
 W, H, Y = 1080, 1920, 1215      # captions sit under the land and above the buttons of Shorts and Reels
 NOTE = "Real land, an example. Not for sale."
+
+def balanced(d, text, f):
+    """As few lines as fit, then as narrow as they stay that few: no single word alone on the last line."""
+    n = len(wrap(d, text, f)); w = 900
+    while w > 300 and len(wrap(d, text, f, w - 20)) == n: w -= 20
+    return wrap(d, text, f, w)
 
 def wrap(d, text, f, w=900):
     out, cur = [], ""
@@ -17,12 +23,13 @@ def wrap(d, text, f, w=900):
 
 def card(text, first=False, last=False):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img); f = sans(104 if first else 84, 800); step = 116 if first else 98
-    lines = wrap(d, text, f); y = Y - (60 if first else 0)
+    parts = re.split(r"(?<=[.])\s", text) if first else [text]        # the hook: the question gets its own lines, in gold
+    lines = [l for p in parts for l in balanced(d, p, f)]; gold = len(balanced(d, parts[-1], f)) if first else 0; y = Y - (60 if first else 0)
     wash = Image.new("L", (W, H), 0); ImageDraw.Draw(wash).rectangle((40, y - 20, W - 40, y + step * len(lines) + 90), fill=150)
     img.paste(Image.new("RGBA", (W, H), (*NIGHT[:3], 255) if isinstance(NIGHT, tuple) else NIGHT), (0, 0), wash.filter(ImageFilter.GaussianBlur(60)))
     d = ImageDraw.Draw(img)
     for i, l in enumerate(lines):
-        d.text(((W - d.textlength(l, font=f)) / 2, y + i * step), l, font=f, fill=GOLD if (first and i == len(lines) - 1) or (last and "plotflight" in l) else SAND)
+        d.text(((W - d.textlength(l, font=f)) / 2, y + i * step), l, font=f, fill=GOLD if (first and i >= len(lines) - gold) or (last and "plotflight" in l) else SAND)
     if first or last:
         n = sans(34, 600); d.text(((W - d.textlength(NOTE, font=n)) / 2, y + step * len(lines) + 24), NOTE, font=n, fill=SAND)
     return img

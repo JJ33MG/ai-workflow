@@ -195,7 +195,7 @@
    "title": "PlotFlight 8: What the photos don't show, Brewster County (Short)",
    "business": "plotflight",
    "videoUrl": null,
-   "ytTitle": "162 Acres of Canyon. How Do You Get In?",
+   "ytTitle": "162 Acres of Canyon Country. How Do You Get In?",
    "ytDescription": "Nearly 162 acres in West Texas, and no mapped road touches the boundary. That does not prove there is no way in; it means you ask.\n\nCheck it yourself: ask the seller, a title company or the county clerk for the recorded access.\n\nThis is an example, not for sale. Not a survey or legal advice.\n\nSee your own land from above at plotflight.com (link on our channel page).\n\nSources: Brewster CAD via TxGIO StratMap 2026 parcels; USGS 3DEP 1 m lidar; Overture Maps roads (© OpenStreetMap contributors); FEMA NFHL; NAIP 2022 aerial photo (USDA).\n\n#land #texas #realestate",
    "ytTags": "land, buying land, vacant land, land for sale tips, real estate, land agent, property lines, aerial view, easement, landlocked land, brewster county, west texas",
    "thumb": null,
@@ -204,7 +204,7 @@
    "status": "to render",
    "script": [
     {
-     "say": "162 acres of canyon. How do you get in?",
+     "say": "162 acres of canyon country. How do you get in?",
      "show": "The canyon fills the screen, the outline is already there; the question stands big on top."
     },
     {
