@@ -4,6 +4,8 @@
 // What may be said here comes from what be_flanders.py and nl_pdok.py really put on a sheet
 // (docs/plotflight-regios-dec-2026.md, parts 2C, 2D and 5): never a P- or G-score, never "the information duty is done".
 import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId } from './config.mjs';
+import { GUIDES_NL } from './guides-nl.mjs';
+import { articleLd, breadcrumbLd } from './guides.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
 
 const DATE = '2026-12-29';
@@ -66,7 +68,7 @@ const NAV = [['/nl#werkwijze', 'Werkwijze'], ['/nl#voorbeelden', 'Voorbeelden'],
 const header = (path) => `<header class="site-head"><div class="wrap">
   <a class="logo" href="/nl" aria-label="${SITE.name} startpagina"><i></i><span>${SITE.name}</span></a>
   <nav aria-label="Hoofdmenu">${NAV.map(([h, t]) => `<a class="nl" href="${h}">${t}</a>`).join('')}<a class="lang" href="/" hreflang="en" lang="en" aria-label="English">EN</a><a class="order" href="/nl/bestellen"${path === '/nl/bestellen' ? ' aria-current="page"' : ''}>Bestellen</a>
-  <details class="menu"><summary>Menu</summary><div class="drop">${[['/nl', 'Start'], ...NAV, ['/nl/bouwgrond-video', 'Bouwgrond'], ['/nl/landbouwgrond-video', 'Landbouwgrond'], ...(houseLive ? [[HOUSE_PAGES.nl, 'Woning']] : []), ['/nl/gratis-beeld', 'Gratis beeld'], ['/nl/bestellen', 'Bestellen']].map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</div></details></nav>
+  <details class="menu"><summary>Menu</summary><div class="drop">${[['/nl', 'Start'], ...NAV, ['/nl/bouwgrond-video', 'Bouwgrond'], ['/nl/landbouwgrond-video', 'Landbouwgrond'], ...GUIDES_NL.map((g) => [g.path, `Gids: ${g.nav.toLowerCase()}`]), ...(houseLive ? [[HOUSE_PAGES.nl, 'Woning']] : []), ['/nl/gratis-beeld', 'Gratis beeld'], ['/nl/bestellen', 'Bestellen']].map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</div></details></nav>
 </div></header>`;
 const footer = () => `<footer><div class="wrap">
   <div class="fgrid">
@@ -75,6 +77,7 @@ const footer = () => `<footer><div class="wrap">
       <p style="margin-top:14px"><a href="mailto:${SITE.email}">${SITE.email}</a></p></div>
     <div><h4>Aanbod</h4><ul>${NAV.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}<li><a href="/nl/bestellen">Bestellen</a></li><li><a href="/nl/gratis-beeld">Gratis beeld</a></li></ul></div>
     <div><h4>${houseLive ? 'Grond en woningen' : 'Voor welke grond'}</h4><ul><li><a href="/nl/bouwgrond-video">Bouwgrond en bouwkavels</a></li><li><a href="/nl/landbouwgrond-video">Landbouwgrond</a></li>${IF(`<li><a href="${HOUSE_PAGES.nl}">Woningfilm, buiten en binnen</a></li>`)}</ul></div>
+    <div><h4>Gidsen</h4><ul>${GUIDES_NL.map((g) => `<li><a href="${g.path}">${g.nav}</a></li>`).join('')}</ul></div>
     <div><h4>Meer zien</h4><ul><li><a href="/examples">Alle ${EXAMPLES.length} voorbeelden (Engels)</a></li></ul></div>
   </div>
   <div class="legal"><span>© 2026 ${SITE.name} · uitgebaat door ${SITE.operator}, ${CITY}</span><span><a href="/nl/voorwaarden">Voorwaarden</a> · <a href="/nl/privacy">Privacy</a></span></div>
@@ -83,7 +86,7 @@ const footer = () => `<footer><div class="wrap">
 for (const [s, e] of Object.entries(FNL)) for (const k of ['wide', 'tall']) if (!/\/\w+\.mp4$/.test(e[k])) throw new Error(`EXAMPLES_NL.${s}.${k} in config.mjs has no file name yet: upload the Dutch film first`);
 
 export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG }) {
-  const page = (path, meta, body, opts) => basePage(path, { image: IMAGES[HERO_NL].og, ...meta, lang: 'nl', header, footer, date: DATE }, body, opts);
+  const page = (path, meta, body, opts) => basePage(path, { image: IMAGES[HERO_NL].og, ...meta, lang: 'nl', header, footer, date: meta.date ?? DATE }, body, opts);
   const order = (pkg) => `/nl/bestellen?package=${pkg}`;
   const previewBtn = `<a class="btn ghost" href="${order('preview')}">Vraag één gratis beeld</a>`;
   const landBtn = `<a class="btn" href="${order('land')}">Bestel een video · ${money(LAND)}</a>`;
@@ -209,6 +212,7 @@ ${['zwalm', 'tieltwinge', 'beemster'].map((s, i) => exSection(s, i)).join('\n')}
       <a class="card" href="${order('land')}"><h3>Eigenaars</h3><p>U verkoopt zelf een perceel en wilt kopers tonen wat ze op een kaart niet zien.</p><span class="more">Bestel één video →</span></a>
       <a class="card" href="/nl/gratis-beeld"><h3>Eerst proberen</h3><p>Eén beeld van uw eigen perceel, met watermerk. Gratis en zonder betaling.</p><span class="more">Gratis beeld →</span></a>
     </div>
+    <p style="margin-top:26px;color:var(--sand-2)">Verkoopt u zelf? Lees onze gidsen: ${GUIDES_NL.map((g) => `<a href="${g.path}" style="color:var(--gold)">${g.nav.toLowerCase()}</a>`).join(' en ')}.</p>
   </div>
 </section>
 
@@ -265,7 +269,8 @@ ${exSection('tieltwinge', 0, 'film')}`,
       <h2>Wat u <i>zelf</i> nog doet.</h2>
       <p>${DUTY}</p>
       <p>Bouwvoorschriften, vergunningen en de voorwaarden van een verkaveling staan niet in de film. Die vraagt u bij de gemeente. In Nederland zijn de regels in het Omgevingsloket bindend. ${LIMIT}</p>
-      <p>${COVER}</p>`,
+      <p>${COVER}</p>
+      <p>Verkoopt u zelf? Onze gids <a href="/nl/gids/bouwgrond-verkopen">bouwgrond verkopen</a> gaat stap voor stap door de papieren, de grens en de advertentie.</p>`,
     faq: [
       ['Is een bouwgrond hetzelfde als een bouwkavel?', 'Ja. In Vlaanderen zegt men bouwgrond, in Nederland bouwkavel. We maken beide, met de officiële gegevens van het land waar het perceel ligt.'],
       ['Kan de film tonen welk huis er mag komen?', 'Nee. We tekenen geen gebouw dat er niet staat en we beloven niet wat er gebouwd mag worden. We tonen het perceel zoals het in de officiële gegevens staat.'],
@@ -295,7 +300,8 @@ ${exSection('beemster', 1)}`,
       <h2>Wat er <i>niet</i> op staat.</h2>
       <p>Pacht, erfdienstbaarheden, hypotheken en de eigenaar staan niet in open data: die gaat u na bij de notaris of het Kadaster. We geven ook geen schatting van de waarde.</p>
       <p>${DUTY}</p>
-      <p>${LIMIT} ${COVER}</p>`,
+      <p>${LIMIT} ${COVER}</p>
+      <p>Is de grond verpacht, of wilt u weten welke papieren u nodig hebt? Lees onze gids <a href="/nl/gids/landbouwgrond-verkopen">landbouwgrond verkopen</a>.</p>`,
     faq: [
       ['Kan één video meer dan één perceel tonen?', 'Liggen de percelen aan elkaar en verkoopt u ze samen, geef dan alle perceelnummers op bij de opmerkingen. We zeggen u vooraf of het in één video kan.'],
       ['Ziet men welk gewas er staat?', 'Op de luchtfoto ziet u het perceel zoals het die dag was. In Nederland staat ook het geregistreerde gewas op de fiche.'],
@@ -303,6 +309,20 @@ ${exSection('beemster', 1)}`,
       ['Werkt het ook voor bos of weide?', 'Ja. Bomen zijn dan een vlak deel van de luchtfoto; het terrein eronder is echt gemeten.'],
     ],
   });
+
+  // ---------- guides ----------
+  for (const g of GUIDES_NL) page(g.path, {
+    title: g.title, desc: g.desc, priority: 0.7, date: g.date, image: IMAGES[g.art].og,
+    ld: [articleLd({ base: SITE.base, path: g.path, headline: g.headline, desc: g.desc, image: IMAGES[g.art].og, org: ORG, lang: 'nl' }), breadcrumbLd(SITE.base, [['/nl', 'Start'], [g.path, g.nav]]), faqLd(g.faq)],
+  }, `${phead({ crumb: g.nav, eyebrow: g.eyebrow, h1: g.h1, lede: g.lede, art: g.art })}
+<section style="padding-top:30px">
+  <div class="wrap two">
+    <div class="prose">${g.body}<h2>Vragen</h2>${g.faq.map(([q, x]) => `<h3>${q}</h3><p>${x}</p>`).join('')}${g.bronnen}${g.note ? `<p class="cov">Hieronder staat een van onze eigen films. ${g.note}</p>` : ''}</div>
+    ${asideNl.replace('</aside>', `<p>Lees ook: <a href="${g.next[0]}">${g.next[1]}</a>${GUIDES_NL.filter((o) => o !== g).map((o) => ` · <a href="${o.path}">${o.nav}</a>`).join('')}</p>\n    </aside>`)}
+  </div>
+</section>
+${exSection(g.film, 0, 'film')}
+${finalCta(g.end)}`);
 
   // ---------- order ----------
   const options = [

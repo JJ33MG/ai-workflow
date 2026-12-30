@@ -21,7 +21,7 @@ import * as pf from "../src/lib/plotflight.js";
 import { ORDERS_KEY, PREVIEWS_PER_DAY, SETTINGS_KEY, type StoredOrder, plotflightRoutes, previewHtml } from "../src/plotflightHost.js";
 
 const SITE = "productions/plotflight_site/site";
-const NL = ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/bestellen", "/nl/gratis-beeld", "/nl/voorwaarden", "/nl/privacy"];
+const NL = ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/gids/bouwgrond-verkopen", "/nl/gids/landbouwgrond-verkopen", "/nl/bestellen", "/nl/gratis-beeld", "/nl/voorwaarden", "/nl/privacy"];
 const read = (p: string) => readFileSync(`${SITE}${p === "/" ? "" : p}/index.html`, "utf8");
 const textOf = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
 const cfg = (await import(/* @vite-ignore */ pathToFileURL(resolve("productions/plotflight_site/build/config.mjs")).href)) as {
@@ -140,7 +140,7 @@ describe("the Dutch pages", () => {
     const pairs = [["/", "/nl"], ["/order", "/nl/bestellen"], ["/free-preview", "/nl/gratis-beeld"], ["/terms", "/nl/voorwaarden"], ["/privacy", "/nl/privacy"]];
     const alts = (h: string) => Object.fromEntries([...h.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="https:\/\/plotflight\.com([^"]*)">/g)].map((m) => [m[1], m[2]]));
     for (const [en, nl] of pairs) for (const p of [en, nl]) expect(alts(read(p)), p).toEqual({ en, nl, "x-default": en });
-    for (const p of ["/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/pricing", "/vacant-land-marketing-video"]) expect(alts(read(p)), p).toEqual({});
+    for (const p of ["/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/gids/bouwgrond-verkopen", "/nl/gids/landbouwgrond-verkopen", "/land-video/europe", "/land-video/belgium", "/land-video/netherlands", "/guides", "/pricing", "/vacant-land-marketing-video"]) expect(alts(read(p)), p).toEqual({});
   });
   it("one small link in the header leads to the other language", () => {
     const head = (h: string) => h.slice(h.indexOf("<header"), h.indexOf("</header>"));
