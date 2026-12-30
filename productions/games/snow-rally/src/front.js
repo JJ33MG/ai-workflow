@@ -139,6 +139,6 @@ export const CSS = `
 @media (max-aspect-ratio:3/4){#front.fr-home{background:linear-gradient(rgba(9,22,34,.72),transparent 27%,transparent 38%,rgba(9,22,34,.86) 62%)}#front h1{font-size:clamp(38px,12.6vw,84px);padding-right:50px}
 .fr-steps li{flex-direction:column;gap:.3em;padding:.5em .55em .55em}.fr-ico{width:1.9em}.fr-lv button{flex:1;padding:.4em .3em}.fr-two{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}.fr-row .fr-small{flex:1;justify-content:center;padding:.3em .4em}.fr-keys{text-align:center}#front .go{padding:.6em 1.2em .65em .8em}#front .go b{font-size:1.75em}
 .fr-worlds{grid-template-columns:repeat(2,minmax(0,1fr))}.fr-worlds .fr-note{display:none}.fr-w .fr-course{min-height:46px}.fr-bar{padding:0}.fr-bar .fr-lv{flex:1 0 100%;order:3}.fr-switch{order:4}.fr-course.daily{width:100%}
-.grid #grid{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:1em;background:linear-gradient(rgba(9,22,34,.85),rgba(9,22,34,.62))}.fr-left{display:contents}.fr-left>:first-child{padding-right:50px}.fr-left .go{order:9}#grid .go{width:100%}}
+.grid #grid{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:1em;background:linear-gradient(rgba(9,22,34,.85),rgba(9,22,34,.62))}.fr-left{display:contents}.fr-left>:first-child{padding-right:100px}.fr-left .go{order:9}#grid .go{width:100%}}
 @media (prefers-reduced-motion:reduce){#grid{animation:none}.fr-switch i::after{transition:none}}
 `;

@@ -148,10 +148,25 @@ function reset() {
   rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; dressGhost(best?.car); place = lastPlace = quali || !grid ? 5 : placesOf(grid, []).player; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
   spray.clear(); tracks.reset(); cam.init = false; $("delta").className = ""; $("flash").className = "sh"; $("note").className = "sh";
 }
-function begin() { if (adWait) return; audio.start(); reset(); state = "count"; count = 2.1; countShown = 4; front.hide(); body.className = body.className.replace(/\b(title|over)\b/g, "").trim(); body.classList.add("race"); platform.gameplay(false); hudLevel(); }
+function begin() { if (adWait) return; unhalt(); audio.start(); reset(); state = "count"; count = 2.1; countShown = 4; front.hide(); body.className = body.className.replace(/\b(title|over)\b/g, "").trim(); body.classList.add("race"); platform.gameplay(false); hudLevel(); }
 async function play(kind) { audio.start(); single(); chosen = kind; save("chosen", kind); if (stage?.key !== stageInfo(kind).key) { if ((await openStage(kind)) === false) { toTitle(); return; } } grid = null; quali = kind !== "daily" && wantsQuali() ? newQuali() : null; begin(); }
+/** Back to the front page from anywhere. On the road the first tap only stops the game and asks; the grid and the result are saved already.
+ *  halt: "menu" while that question is open, then the seconds of the 3-2-1, null while the game runs. */
+let halt = null, haltN = 0;
+const portal = () => !!window.CrazyGames || !!document.querySelector('script[src*="crazygames"]'); // Escape leaves full screen there: it is not ours
+function unhalt() { if (halt === null) return; halt = null; body.classList.remove("halt"); audio.pause(paused); }
+function menu() {
+  if (state === "load" || state === "title" || adWait || platform.adPlaying || halt === "menu") return;
+  if (state === "done") { toTitle(); return; }
+  halt = "menu"; keys.clear(); touches.clear(); platform.gameplay(false); audio.pause(true); body.classList.add("halt");
+  $("pauseP").textContent = quali ? (tour ? "Your season is saved. Next time you drive this qualifying again." : "Leaving ends this qualifying.") : tour ? "Your season is saved. Next time you start this race again from the same grid place." : "Leaving ends this race.";
+  $("stay").focus({ preventScroll: true });
+}
+/** Keep driving: a short 3-2-1, then the same step of the same race. In the countdown of the start that countdown simply begins again. */
+function resume() { if (halt !== "menu") return; body.classList.remove("halt"); document.activeElement?.blur?.(); audio.pause(paused); if (state === "count") { halt = null; count = 2.1; countShown = 4; } else { halt = 1.8; haltN = 0; goOn(0); } last = performance.now(); }
+function goOn(dt) { halt -= dt; const n = Math.ceil(halt / 0.6); if (halt <= 1e-9) { halt = null; platform.gameplay(true); call("GO"); audio.beep(true); } else if (n !== haltN) { haltN = n; call(String(n)); audio.beep(false); } }
 /** The front page; where = "single": its list of courses. */
-function toTitle(where) { state = "title"; single(); quali = grid = null; platform.gameplay(false); front.show(where); reset(); }
+function toTitle(where) { unhalt(); state = "title"; single(); quali = grid = null; platform.gameplay(false); front.show(where); reset(); }
 /** The order on the road and a time for everybody: who is still driving gets the time their own pace gives. */
 function tourResult(t) {
   const est = (a) => Math.max(t + 0.01, time + Math.max(0.02, (T.finish - a.s) / Math.max(8, (a.s - T.start) / Math.max(1, time)))), order = [];
@@ -199,6 +214,7 @@ function finish() {
 }
 
 function simulate() {
+  if (halt) return;
   prev = { ...me }; prevR = rivals.map((a) => ({ s: a.s, x: a.x, y: a.y, z: a.z, h: a.h, tum: a.tum }));
   if (state === "count") { count -= STEP; const n = Math.ceil(count / 0.7); if (n !== countShown) { countShown = n; if (n > 0) { call(String(n)); audio.beep(false); } else { state = "race"; platform.gameplay(true); call("GO"); audio.beep(true); } } me.rpm = lerp(me.rpm, input().gas ? 0.75 : 0.25, 0.08); return; }
   const racing = state === "race"; if (racing) time += STEP;
@@ -240,6 +256,11 @@ function input() {
 }
 /** Restart. Before the line of the qualifying as often as you like; after it the time counts and the race follows. */
 const again = () => { if (!quali?.done) begin(); else if (shownOver) toGrid(); };
+addEventListener("keydown", (e) => { // first in line: while the question is open no other key reaches the game
+  if (e.code === "Escape" && !portal() && !e.repeat) { if (halt === "menu") resume(); else menu(); return; }
+  if (halt !== "menu" || e.code === "KeyM" || e.code === "Tab" || e.ctrlKey || e.metaKey || e.altKey) return; e.stopImmediatePropagation(); if (e.repeat) { e.preventDefault(); return; }
+  const on = document.activeElement, own = on === $("stay") || on === $("leave"); if (e.code.startsWith("Arrow")) { e.preventDefault(); (on === $("stay") ? $("leave") : $("stay")).focus(); } else if (["Space", "Enter", "NumpadEnter"].includes(e.code) && !own && on !== $("mute")) { e.preventDefault(); resume(); }
+}, true);
 addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault(); if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; keys.add(e.code);
   if (e.code === "KeyM") toggleMute(); else if (state === "load" || body.classList.contains("career") || body.classList.contains("garage")) return;
@@ -289,7 +310,7 @@ let callTimer = 0; function call(t, medal) { const c = $("call"); c.textContent 
 function flash(t) { $("flash").textContent = t; $("flash").classList.add("on"); flashT = 1.3; }
 const icon = { on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" stroke="none"/><path d="M16 8.5a5 5 0 0 1 0 7M18.7 5.8a9 9 0 0 1 0 12.4"/></svg>', off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" stroke="none"/><path d="m16 9 6 6m0-6-6 6"/></svg>' };
 const drawMute = () => $("mute").replaceChildren(svg(audio.muted ? icon.off : icon.on)); function toggleMute() { audio.setMuted(!audio.muted); save("muted", audio.muted); drawMute(); }
-$("skip").onclick = () => { $("skip").blur(); skipQuali(); }; $("mute").onclick = () => { $("mute").blur(); toggleMute(); }; $("again").onclick = () => { $("again").blur(); if (state !== "load" && !(tour && state === "done" && !quali)) again(); };
+$("home").onclick = () => { $("home").blur(); menu(); }; $("stay").onclick = resume; $("leave").onclick = () => { if (halt === "menu") toTitle(); }; $("skip").onclick = () => { $("skip").blur(); skipQuali(); }; $("mute").onclick = () => { $("mute").blur(); toggleMute(); }; $("again").onclick = () => { $("again").blur(); if (state !== "load" && !(tour && state === "done" && !quali)) again(); };
 
 for (let i = 0; i < 14; i++) $("rev").append(h("i", { className: i > 11 ? "r" : i > 8 ? "h" : "" }));
 const dots = LIVERIES.slice(1).map(() => h("b")), gDot = h("b", { className: "g" }); $("line").append(...dots, gDot);
@@ -337,6 +358,7 @@ function poseCar(i, st, dt, up) {
   L.brake += ((st.braking ? 1 : 0) - L.brake) * Math.min(1, dt * 14); cars[i].u.uBrake.value = L.brake; cars[i].u.uSnowed.value = 0.45 + 0.34 * clamp((st.s - T.start) / 2200, 0, 1); if (stage.world !== "snow") cars[i].u.uSnowed.value *= stage.world === "autumn" ? 0.9 : 0.55;
 }
 function frame(dt, still = false) {
+  if (halt && !still) { if (halt !== "menu") goOn(dt); return; } // the last picture stays
   clock += dt; U.uTime.value = clock;
   if (!still && state !== "load") { acc += Math.min(dt, 0.1); while (acc >= STEP) { acc -= STEP; if (state !== "title") simulate(); } }
   const k = clamp(acc / STEP, 0, 1), P = { ...me, x: lerp(prev.x, me.x, k), y: lerp(prev.y, me.y, k), z: lerp(prev.z, me.z, k), h: prev.h + wrap(me.h - prev.h) * k, tum: me.down > 0 ? lerp(prev.tum ?? 0, me.tum, k) : 0 };
@@ -408,9 +430,9 @@ function frame(dt, still = false) {
 
 // ---------------------------------------------------------------- go
 let last = 0;
-function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; if (state === "load" || paused || platform.adPlaying) return; watchFrames(ms); frame(Math.min(0.1, ms / 1000)); }
-let paused = false, noDraw = false, viewAt = null; document.addEventListener("visibilitychange", () => { paused = document.hidden; audio.pause(paused); if (state === "race") platform.gameplay(!paused); last = performance.now(); if (paused) { keys.clear(); touches.clear(); } });
-addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && state !== "load") frame(0, true); } });
+function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; if (state === "load" || paused || platform.adPlaying) return; if (!halt) watchFrames(ms); frame(Math.min(0.1, ms / 1000)); }
+let paused = false, noDraw = false, viewAt = null; document.addEventListener("visibilitychange", () => { paused = document.hidden; audio.pause(paused || halt === "menu"); if (state === "race" && !halt) platform.gameplay(!paused); last = performance.now(); if (paused) { keys.clear(); touches.clear(); } });
+addEventListener("resize", () => { if (T && world) { applyQuality(); if ((dev || halt) && state !== "load") frame(0, true); } });
 (async () => {
   await platform.init(); platform.loadingStart(); platform.onMute((m) => audio.setPortalMute(m)); audio.setMuted(!!load("muted", false)); drawMute(); const s = load("quality", null); if (s != null && !dev) Q.level = clamp(s, 0, phone ? 2 : 3);
   if (q.has("q")) Q.level = clamp(Number(q.get("q")), 0, 3); if (phone) body.classList.add("touch"), (touchSeen = true);
@@ -425,5 +447,5 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && 
   // the course of the next round is ready behind the start screen, so Race starts at once
   if (!q.has("stage")) { const r = app.nextRace(); chosen = r?.course ?? (app.career ? chosen : "aurora"); }
   await openStage(chosen); state = "title"; front.show(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, gate: () => world.gateAt?.() ?? null, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, menu, get halt() { return halt; }, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, gate: () => world.gateAt?.() ?? null, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();
