@@ -99,7 +99,7 @@ def hole(t, u, inside):
     else: im[max(0, yy):y0, x0:x1] = lid[max(0, -yy):]; cv2.rectangle(im, (x0, yy), (x1, y0), (12, 8, 16), 7)
     return im
 def C009(t, d):
-    u = ease(seg(t, .25, d * .42)); s = sp("C-YOUNG", 5); s = cv2.resize(s, None, fx=270 / s.shape[0], fy=270 / s.shape[0], interpolation=cv2.INTER_AREA); up = ease(seg(t, d * .3, d * .6)); im = hole(t, u, lambda b: over(b, turn(s, 3 * osc(t, .8)), 240, 215 + 160 * (1 - up))); im = stand(im, scaled("C-PRIEST", 1, 470), 1010, 700, 2 * osc(t, .5)); return cam(im, 1.08 + .10 * ease(t / d), 700, 380)
+    u = ease(seg(t, .25, d * .42)); s = sp("C-YOUNG", 5); s = cv2.resize(s, None, fx=270 / s.shape[0], fy=270 / s.shape[0], interpolation=cv2.INTER_AREA); up = ease(seg(t, d * .3, d * .6)); im = hole(t, u, lambda b: over(b, turn(s, 3 * osc(t, .8)), 240, 215 + 160 * (1 - up))); im = stand(im, scaled("C-PRIEST", 1, 470, True), 1040, 700, 2 * osc(t, .5)); return cam(im, 1.08 + .10 * ease(t / d), 700, 380)
 def C010(t, d):
     T = d * .52; tt = min(t, T); im = soft("P-NAVE", 8, .5); im = light(im, 640, 330, 330, (90, 180, 255), .45); im = stand(im, scaled("C-PRIEST", 0, 560), 640, 735, 1.4 * osc(tt, .8), 1, 0); r = cam(im, 1.05 + .06 * tt / d, 640, 370)
     if t > T: r = tintall(r, (.74, .95, 1.12), .55); r = cv2.addWeighted(r, 1 - .7 * math.exp(-(t - T) * 9), np.full_like(r, 255), .7 * math.exp(-(t - T) * 9), 0); cv2.rectangle(r, (30, 30), (1890, 1050), (226, 238, 246), 34)
@@ -122,9 +122,9 @@ def smithy(t): im = fires(I("C-SMITHY"), t, [(190, 400, 90, 70)], 1.4); return s
 def smith(im, t, x=520, y=706, h=510, T=None): k = 0 if T is None else math.exp(-max(0, t - T) * 7) * (t > T); return stand(im, scaled("TOWN1", 4, h), x, y + 8 * k, 1.4 * osc(t, .7) + 5 * k)
 def C013(t, d): im = smithy(t); im = smith(im, t); x = go(t, d, 1420, 900, 0, .7); w = t < d * .7; im = horse(im, x + 290, 690, 400, t, w, True); im = walk(im, "C-YOUNG", 2, 440, x, 706, t if w else 0, 1.8, mir=True); return cam(im, 1.04, 660, 380)
 def C014(t, d):
-    im = smithy(t); im = spr(im, poster(), 1010, 225, .62, -2 + osc(t, .5)); im = smith(im, t, 390); j = 4 if t > d * .40 else 5; im = stand(im, scaled("C-YOUNG", 4, 400), 820, 735, 2 * osc(t, 1.2), 1, 0); r = cam(im, 1.10 + .05 * t / d, 700, 390); return say(r, t, "ANY NEWS OF|CHARLES STUART?", 1010, 400, .25, size=70, flip=True)
+    im = smithy(t); im = spr(im, poster(), 900, 212, .62, -2 + osc(t, .5)); im = smith(im, t, 390); j = 4 if t > d * .40 else 5; im = stand(im, scaled("C-YOUNG", 4, 400), 820, 735, 2 * osc(t, 1.2), 1, 0); r = cam(im, 1.10 + .05 * t / d, 700, 390); return say(r, t, "ANY NEWS OF|CHARLES STUART?", 1010, 400, .25, size=70, flip=True)
 def C015(t, d):
-    im = smithy(t); T = d * .62; im = spr(im, poster(), 1010, 225, .62, -2 + osc(t, .5)); im = smith(im, t, 500, T=T); im = stand(im, scaled("C-YOUNG", 4, 380), 930, 735, 2 * osc(t, 1.2) - 5 * math.exp(-max(0, t - T) * 5) * (t > T), 1, 0); h = sp("PROP-SKULL", 6); a = -70 + 78 * (seg(t, T - .16, T) ** 2) if t < T else 8 - 40 * ease(seg(t, T + .15, T + .5)); im = spr(im, h, 640 + 40 * math.sin(math.radians(a)), 430 - 40 * math.cos(math.radians(a)), 1.1, a); im = splash_sparks(im, t - T, 660, 470); r = cam(im, 1.08, 660, 380); return say(r, t, "NOT CAUGHT YET.", 720, 250, .2, size=74)
+    im = smithy(t); T = d * .62; im = spr(im, poster(), 900, 212, .62, -2 + osc(t, .5)); im = smith(im, t, 500, T=T); im = stand(im, scaled("C-YOUNG", 4, 380), 930, 735, 2 * osc(t, 1.2) - 5 * math.exp(-max(0, t - T) * 5) * (t > T), 1, 0); h = sp("PROP-SKULL", 6); a = -70 + 78 * (seg(t, T - .16, T) ** 2) if t < T else 8 - 40 * ease(seg(t, T + .15, T + .5)); im = spr(im, h, 640 + 40 * math.sin(math.radians(a)), 430 - 40 * math.cos(math.radians(a)), 1.1, a); im = splash_sparks(im, t - T, 660, 470); r = cam(im, 1.08, 660, 380); return say(r, t, "NOT CAUGHT YET.", 720, 250, .2, size=74)
 def splash_sparks(im, t, x, y, n=22):
     if t < 0 or t > .6: return im
     g = np.random.default_rng(3); im = light(im, x, y, 200, (80, 200, 255), .5 * (1 - t / .6)).copy()
@@ -133,7 +133,7 @@ def splash_sparks(im, t, x, y, n=22):
 def C016(t, d):
     im = smithy(t); T = d * .60; k = math.exp(-max(0, t - T) * 7) * (t > T); im = smith(im, t, 330); im = stand(im, scaled("C-YOUNG", 3, 440), 820, 740 + 10 * k, 2 * osc(t, 1.4) + 4 * k, 1 - .05 * k, 0); s = shake(t, T, 11); r = cam(im, 1.12, 700 + s[0], 400 + s[1]); return say(r, t, "HE DESERVES|TO BE HANGED!", 1080, 400, .35, size=78, flip=True)
 def C017(t, d):
-    im = smithy(t); im = smith(im, t, 420); im = spr(im, poster(), 1010, 225, .66, -2 + osc(t, .5)); x = 800; im = stand(im, scaled("C-YOUNG", 2, 420, True), x, 712, 2 * osc(t, 1.)); T = d * .42; z = ease(seg(t, T, d * .8)); r = cam(im, 1.06 + .75 * z, 640 + 265 * z, 390 - 90 * z); return say(r, t, "YOU ARE AN|HONEST MAN.", 740, 260, .2, T, 74)
+    im = smithy(t); im = smith(im, t, 420); im = spr(im, poster(), 900, 212, .66, -2 + osc(t, .5)); x = 800; im = stand(im, scaled("C-YOUNG", 2, 420, True), x, 712, 2 * osc(t, 1.)); T = d * .42; z = ease(seg(t, T, d * .8)); r = cam(im, 1.06 + .75 * z, 640 + 265 * z, 390 - 90 * z); return say(r, t, "YOU ARE AN|HONEST MAN.", 740, 260, .2, T, 74)
 def curtain(im, u):
     """Two red halves that open."""
     if u >= 1: return im
@@ -174,7 +174,11 @@ def quick(w, h):
     p = Pad(w, h, 2); a, b = w / 2 - 12, h / 2 - 12; p.shape([(w / 2 + (a + 7 * math.sin(5 * q)) * math.cos(q), h / 2 + (b + 4 * math.sin(3 * q + 1)) * math.sin(q)) for q in np.linspace(0, 6.283, 60)[:-1]], (188, 196, 210), 6, (10, 12), .55, 1.3, .02); p.flat(ell(w * .36, h * .34, w * .13, h * .09, -14), (250, 252, 255)); p.flat(ell(w * .60, h * .62, w * .05, h * .05), (240, 244, 252)); return p.out()
 def dish(im, t, u=1.):
     im = shadow(im, 640, 610, 280, 26, .6); im = P.draw(im, (360, 440, 920, 640), lambda dd, q: (dd.polygon(q(bez([(372, 508), (400, 590), (520, 630), (760, 630), (880, 590), (908, 508)], 8)), fill=(150, 96, 58)), dd.line(q(bez([(372, 508), (400, 590), (520, 630), (760, 630), (880, 590), (908, 508)], 8)), fill=INK, width=int(7 * dd.S)), dd.polygon(q(ell(640, 508, 270, 52)), fill=(92, 54, 44), outline=INK), dd.line(q(ell(640, 508, 270, 52)), fill=INK, width=int(6 * dd.S))), 2); return spr(im, quick(470, 86), 640, 508 + 2 * osc(t, 1.1), 1, 1.2 * osc(t, .7))
-def C024(t, d): im = soft("C-LAB", 6, .62); im = light(im, 640, 460, 380, (110, 210, 240), .3); im = dish(im, t); u = ease(seg(t, d * .35, d * .8)); im = spr(im, cloth(), 640 + 60 * u, 470 - 250 * u, 1.55, 10 * u); h = sp("C-HANDS", 0); im = spr(im, h, 690 + 60 * u, 310 - 250 * u, 330 / h.shape[1], 6 * u); im = light(im, 640, 500, 260, (255, 250, 240), .35 * u); return cam(im, 1.05 + .10 * ease(t / d), 640, 420)
+@functools.lru_cache(None)
+def glove():
+    """The glove alone: the red cloth is drawn by us."""
+    q = sp("C-HANDS", 0); h, w = q.shape[:2]; m = np.zeros((h, w), np.uint8); cv2.fillPoly(m, [np.int32([(x * w, y * h) for x, y in ((0, .26), (.15, .08), (.5, -.02), (.68, .04), (.70, .20), (.655, .29), (.56, .36), (.48, .50), (.36, .70), (.27, .84), (0, .74))])], 255); q = q.copy(); q[..., 3] = np.minimum(q[..., 3], cv2.GaussianBlur(m, (0, 0), 1)); return q
+def C024(t, d): im = soft("C-LAB", 6, .62); im = light(im, 640, 460, 380, (110, 210, 240), .3); im = dish(im, t); u = ease(seg(t, d * .35, d * .8)); im = spr(im, cloth(), 640 + 60 * u, 470 - 250 * u, 1.55, 10 * u); h = glove(); im = spr(im, h, 690 + 60 * u, 310 - 250 * u, 330 / h.shape[1], 6 * u); im = light(im, 640, 500, 260, (255, 250, 240), .35 * u); return cam(im, 1.05 + .10 * ease(t / d), 640, 420)
 def C025(t, d):
     im = soft("C-LAB", 6, .62); im = light(im, 640, 460, 380, (255, 240, 230), .3); T = d * .40; u = back(seg(t, T, T + .3)); q = sp("Q-FACE", 3)
     im = P.draw(im, (380, 60, 900, 560), lambda dd, w: (dd.polygon(w(ell(640, 300, 190 * min(1.05, u), 190 * min(1.05, u))), fill=(206, 214, 226), outline=INK), dd.line(w(ell(640, 300, 190 * min(1.05, u), 190 * min(1.05, u))), fill=INK, width=int(6 * dd.S))), 2) if u > .05 else im; im = spr(im, q, 640, 300, 300 / q.shape[0] * u, 7 * osc(t, 1.3)) if u > .05 else im; im = dish(im, t)
@@ -275,11 +279,12 @@ def C058(t, d): im = body(t, 235, look=(-.8, .6), kid=(.62, 0)); im = arrow_in(i
 def C059(t, d): im = body(t, 235, mood=2, look=(0, .8), kid=(.62, 1), dirt=ease(seg(t, .15, d * .9)), col=(112, 160, 168)); return cam(im, 1.22 + .10 * t / d, 640, 380)
 def C060(t, d): l = 235 + 330 * ease(seg(t, .3, d * .95)); im = body(t, l, mood=2, look=(.9, .6), pale=seg(t, 0, d), kid=(.62 - .10 * seg(t, .5, d), 1), dirt=1., col=(112, 160, 168)); im = tap(im, t, 1.); im = hop(im, scaled("DOC1", 2, 400, True), 1090, 706, t, 2.2, 3); return cam(im, 1.10, 690, 390)
 # ================================================================ the bed
-KING = dict(face=(640, 250, 120, 140), eyes=[(612, 236, 13, 10), (664, 236, 13, 10)], y=250)                     # tuned to the picture when it is there
+KING = dict(ok=True, face=(643, 285, 100, 130), eyes=[(610, 256, 18, 15), (678, 256, 18, 15)], y=250, head=[(643, 142), (598, 149), (566, 188), (559, 248), (543, 248), (539, 275), (556, 318), (575, 326), (590, 362), (610, 386), (643, 393), (676, 386), (696, 362), (712, 326), (730, 318), (739, 275), (736, 248), (719, 248), (714, 188), (688, 149)])                     # tuned to the picture when it is there
 def bedset(t, bald=False, pale=0., look=(0., 0.), b=0., green=0., thin=0.):
     n = "C-BEDS" if bald else "C-BEDW"; im = warp(I(n), [(640, 470, 170, 120, 0, 2.5 * osc(t, .45)), (KING["face"][0], KING["face"][1], 110, 120, 1.5 * osc(t, .4), 1.2 * osc(t, .6))]); im = eyes(im, KING["eyes"], SK_C, *look, b, pr=.48) if KING.get("ok") else im
     if pale or green: x, y, rx, ry = KING["face"]; g = np.exp(-(((F.XX - x) / rx) ** 2 + ((F.YY - y) / ry) ** 2) * 1.3)[..., None] * max(pale, green); l = im.astype(np.float32).mean(2, keepdims=True); c = np.float32([1.10, 1.06, .98]) if not green else np.float32([.80, 1.16, .92]); im = (im * (1 - .6 * g) + (l * c + 10) * .6 * g).clip(0, 255).astype(np.uint8)
-    if thin: x = F.XX - 640; k = 1 + 1.25 * thin * np.exp(-(x / 250) ** 4) * np.clip((F.YY - 120) / 120, 0, 1); im = cv2.remap(im, (640 + x * k).astype(np.float32), F.YY, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    if thin:                                                                      # only the king gets thin; the picture beside him opens up without folding
+        x = F.XX - 640; K = 1 + 1.15 * thin * np.clip((F.YY - 110) / 60, 0, 1); a_ = np.abs(x); w_, W_ = 92., 420.; s_ = np.where(a_ < w_, a_ * K, np.where(a_ < W_, w_ * K + (a_ - w_) * (W_ - w_ * K) / (W_ - w_), a_)); im = cv2.remap(im, (640 + np.sign(x) * s_).astype(np.float32), F.YY, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     return im
 def doc(im, j, x, t, h=520, y=760, on=False, mir=False, r=2.): n, i = DR[j]; return hop(im, scaled(n, i, h, mir), x, y, t + j * .37, 2.4, 3) if on else stand(im, scaled(n, i, h, mir), x, y, r * osc(t, .7, j), 1, 0)
 def enter(t, a, x0, x1, dt=.6): u = seg(t, a, a + dt); return x0 + (x1 - x0) * ease(u), 0 < u < 1
@@ -360,13 +365,13 @@ def C061(t, d):
     return label(cam(im, 1.05, 640, 380), t, "THANKS, COLLEAGUE", y=965, t0=d * .45, size=96)
 # ================================================================ the goodbye
 def court(im, t, n=6, x0=110, k=.8, sad=True):
-    for i, (nm, j) in enumerate((("COURT3", 3), ("COURT3", 4), ("COURT3", 0), ("COURT3", 1), ("DOC1", 0), ("COURT3", 2))[:n]): x = (x0 + 120 * i) if i < 3 else 1280 - x0 - 120 * (i - 3); q = tint_(scaled(nm, j, 400), k); im = stand(im, q, x, 712, 1.2 * osc(t, .4, i))
+    for i, (nm, j) in enumerate((("COURT3", 3), ("COURT3", 4), ("COURT3", 0), ("COURT3", 1), ("DOC1", 0), ("DOC2", 2))[:n]): x = (x0 + 120 * i) if i < 3 else 1280 - x0 - 120 * (i - 3); q = tint_(scaled(nm, j, 400), k); im = stand(im, q, x, 712, 1.2 * osc(t, .4, i))
     return im
 def C062(t, d): im = room(t, .62 - .10 * t / d); im = headbed(im, t); im = court(im, t); im = dog(im, 500, 700, 120, 0, sit=True); im = dog(im, 780, 700, 115, 0, True, True); return label(cam(im, 1.03 + .10 * ease(t / d), 640, 370), t, "THURSDAY EVENING", y=965, t0=.4, size=96)
 def C063(t, d):
     im = room(t, .6); im = headbed(im, t); w = t > d * .28
-    for i, (n, j) in enumerate((("COURT3", 3), ("COURT3", 4), ("COURT3", 1), ("DOC1", 0), ("DOC2", 0), ("COURT3", 2))): x = 1010 - 130 * i - 900 * max(0, t - d * .28 - .05 * (5 - i)); im = hop(im, tint_(scaled(n, j, 390, True), .8), x, 706, t + i * .3, 2.4, 3, w)
-    im = stand(im, scaled("C-BROTHER", 0, 520), 1080, 716, 2 * bump(t, .3, .2)); return cam(im, 1.05, 660, 380)
+    for i, (n, j) in enumerate((("COURT3", 3), ("COURT3", 4), ("COURT3", 1), ("DOC1", 0), ("DOC2", 0), ("DOC2", 2))): x = 1010 - 130 * i - 900 * max(0, t - d * .28 - .05 * (5 - i)); im = hop(im, tint_(scaled(n, j, 390, True), .8), x, 706, t + i * .3, 2.4, 3, w)
+    im = stand(im, scaled("C-JAMES", 0, 520), 1080, 716, 2 * bump(t, .3, .2)); return cam(im, 1.05, 660, 380)
 def oldpriest(im, x, t, h=430, on=True, y=704): im = walk(im, "C-PRIEST", 2, h, x, y, t, 1.3, mir=True, hip=.70) if on else stand(im, scaled("C-PRIEST", 2, h, True), x, y, .8 * osc(t, .5)); return light(im, x + 90, y - 170, 190, (80, 190, 255), .45)
 def C064(t, d): im = room(t, .42); im = headbed(im, t); k = ease(seg(t, .2, .8)); im = light(im, 180, 420, 170, (120, 200, 255), .5 * k); u = seg(t, .5, d); im = oldpriest(im, 130 + 270 * u, t, on=True); return cam(im, 1.10 + .14 * ease(t / d), 480, 400)
 def C065(t, d):
@@ -380,12 +385,12 @@ def C067(t, d): im = cv2.GaussianBlur(bedset(t, True), (0, 0), 9); im = (im * .6
 def C068(t, d): im = bedset(t, True, look=(.3 * osc(t, .4), 0), b=bl(t, .8, 1.9)); im = court(im, t, 6, 60, .55); return cam(im, 1.15 + .25 * ease(t / d), 640, 330)
 def C069(t, d):
     im = bedset(t, True, look=(-.6 if t < d * .5 else .6, 0), b=bl(t, 1.6))
-    for i, (n, j, x) in enumerate((("COURT3", 3, 200), ("COURT3", 0, 330), ("COURT3", 4, 960), ("COURT3", 2, 1100))): im = stand(im, scaled(n, j, 440), x + 9 * math.sin(t * 10 + i) * (t > d * .55), 745, 3 * math.sin(t * 10 + i) * (t > d * .55), 1, 0)
+    for i, (n, j, x) in enumerate((("COURT3", 3, 200), ("COURT3", 0, 330), ("COURT3", 4, 960), ("DOC2", 2, 1110))): im = stand(im, scaled(n, j, 640 if n == "DOC2" else 440), x + 9 * math.sin(t * 10 + i) * (t > d * .55), 950 if n == "DOC2" else 745, 3 * math.sin(t * 10 + i) * (t > d * .55), 1, 0)
     r = cam(im, 1.05, 640, 380); return say(r, t, "SORRY THIS IS|TAKING SO LONG.", 1010, 300, .25, d * .62, 66, True) if t < d * .75 else say(r, t, "NO, NO!", 520, 330, d * .72, size=80)
 @functools.lru_cache(None)
 def roll_(L): p = Pad(150, L, 1); p.shape([(10, 4), (140, 4), (140, L - 6), (10, L - 6)], (244, 232, 202), 5, (5, 5), .85, 1.03); [p.line([(28, 30 + 26 * i), (60 + 60 * ((i * 7) % 3) / 2, 30 + 26 * i)], 5, (120, 80, 90)) for i in range(int((L - 40) / 26))]; [p.flat(ell(124, 30 + 26 * i, 6, 6), (206, 36, 60)) for i in range(int((L - 40) / 26))]; return p.out()
 def C070(t, d):
-    im = room(t, .74); im = headbed(im, t); u = ease(seg(t, d * .28, d * .95)); im = stand(im, scaled("C-BROTHER", 1, 530), 430, 712, 1.6 * osc(t, .8)); im = P.draw(im, (560, 600, 1280, 716), lambda dd, q: (dd.polygon(q([(590, 640), (590 + 690 * u, 640 + 10 * u), (590 + 700 * u, 694), (580, 690)]), fill=(244, 232, 202)), dd.line(q([(590, 640), (590 + 690 * u, 640 + 10 * u), (590 + 700 * u, 694), (580, 690), (590, 640)]), fill=INK, width=int(5 * dd.S)), [dd.line(q([(x, 652), (x - 4, 682)]), fill=(120, 80, 90), width=int(4 * dd.S)) for x in range(610, int(590 + 690 * u) - 20, 22)]), 2) if u > .03 else im
+    im = room(t, .74); im = headbed(im, t); u = ease(seg(t, d * .28, d * .95)); im = stand(im, scaled("C-JAMES", 1, 530), 430, 712, 1.6 * osc(t, .8)); im = P.draw(im, (560, 600, 1280, 716), lambda dd, q: (dd.polygon(q([(590, 640), (590 + 690 * u, 640 + 10 * u), (590 + 700 * u, 694), (580, 690)]), fill=(244, 232, 202)), dd.line(q([(590, 640), (590 + 690 * u, 640 + 10 * u), (590 + 700 * u, 694), (580, 690), (590, 640)]), fill=INK, width=int(5 * dd.S)), [dd.line(q([(x, 652), (x - 4, 682)]), fill=(120, 80, 90), width=int(4 * dd.S)) for x in range(610, int(590 + 690 * u) - 20, 22)]), 2) if u > .03 else im
     im = spr(im, coil(), 590 + 696 * u, 662, .8, 700 * u) if u > .01 else im; return cam(im, 1.05, 680, 400)
 @functools.lru_cache(None)
 def coil(): p = Pad(110, 110, 2); p.shape(ell(55, 55, 46, 46), (240, 226, 192), 5, (6, 7), .75, 1.05); p.line([(55 + (40 - 1.3 * i) * math.cos(i * .5), 55 + (40 - 1.3 * i) * math.sin(i * .5)) for i in range(28)], 3, (120, 90, 80)); return p.out()
@@ -393,15 +398,15 @@ def C071(t, d): im = room(t, .55); im = light(im, 420, 380, 260, (100, 190, 255)
 @functools.lru_cache(None)
 def paid(): p = Pad(420, 170, 2); p.line([(14, 14), (406, 14), (406, 156), (14, 156), (14, 14)], 12, (178, 30, 44)); p.text(210, 88, "PAID", 130, (178, 30, 44)); return p.out()
 def C072(t, d):
-    im = soft("P-BEDROOM", 3, .8); im = light(im, 640, 400, 460, (90, 190, 255), .28); T = d * .42; x = go(t, d, -120, 330, 0, .35); im = hop(im, scaled("C-BROTHER", 2, 520), x, 712, t, 2., 2, t < d * .35); im = stand(im, scaled("C-BROTHER", 4 if t > T else 3, 500), 900, 712, (4 if t > T else 1) * osc(t, 1.6)); r = cam(im, 1.05, 640, 390); q = seg(t, T, T + .16); return over(r, turn(paid(), -12, 1.8 - .8 * q), 1000, 250, min(1, 2 * q)) if q > 0 else r
-def C073(t, d): u = ease(seg(t, d * .25, d * .85)); im = (I("C-SUN") * (.30 + .70 * u)).astype(np.uint8); im = light(im, 960, 300, 420, (110, 210, 255), .35 * u); im = curtain2(im, u); im = hop(im, scaled("SERV", 2, 420) if 0 else scaled("COURT3", 3, 430), 1230 + 160 * u, 712, t, 2., 2, 0 < u < 1); return cam(im, 1.04, 640, 360)
+    im = soft("P-BEDROOM", 3, .8); im = light(im, 640, 400, 460, (90, 190, 255), .28); T = d * .42; x = go(t, d, -120, 330, 0, .35); im = hop(im, scaled("C-JAMES", 2, 520), x, 712, t, 2., 2, t < d * .35); im = stand(im, scaled("C-BROTHER", 4 if t > T else 3, 500), 900, 712, (4 if t > T else 1) * osc(t, 1.6)); r = cam(im, 1.05, 640, 390); q = seg(t, T, T + .16); return over(r, turn(paid(), -12, 1.8 - .8 * q), 1000, 250, min(1, 2 * q)) if q > 0 else r
+def C073(t, d): u = ease(seg(t, d * .25, d * .85)); im = (I("C-SUN") * (.30 + .70 * u)).astype(np.uint8); im = light(im, 957, 218, 420, (110, 210, 255), .35 * u); im = curtain2(im, u); im = hop(im, scaled("SERV", 2, 420) if 0 else scaled("COURT3", 3, 430), 1230 + 160 * u, 712, t, 2., 2, 0 < u < 1); return cam(im, 1.04, 640, 360)
 def curtain2(im, u): c = curt(); w = int(300 * (1 - u)); im = im.copy(); w > 4 and im.__setitem__((slice(0, 720), slice(800 - 0, 800 + w)), cv2.resize(c, (w, 720), interpolation=cv2.INTER_AREA)); w > 4 and im.__setitem__((slice(0, 720), slice(1280 - w, 1280)), cv2.resize(c, (w, 720), interpolation=cv2.INTER_AREA)[:, ::-1]); return im
-def C074(t, d): im = light(I("C-SUN"), 960, 300, 460, (110, 210, 255), .28 + .10 * ease(t / d)); im = motes(im, t); return cam(im, 1.12 + .30 * ease(t / d), 640 - 260 * ease(t / d), 360 + 20 * ease(t / d))
+def C074(t, d): im = light(I("C-SUN"), 957, 218, 460, (110, 210, 255), .28 + .10 * ease(t / d)); im = motes(im, t); return cam(im, 1.12 + .30 * ease(t / d), 640 - 130 * ease(t / d), 360 - 20 * ease(t / d))
 def motes(im, t, n=30):
     g = np.random.default_rng(5); o = im.copy()
     for i in range(n): x = (g.uniform(0, 1280) + 16 * t * g.uniform(-1, 1)) % 1280; y = (g.uniform(0, 720) - 10 * t) % 720; cv2.circle(o, (int(x), int(y)), 2 + i % 2, (190, 236, 255), -1, cv2.LINE_AA)
     return cv2.addWeighted(o, .55, im, .45, 0)
-CLK = (640, 330, 190)                                                              # centre and radius of the empty dial, tuned to the picture
+CLK = (638, 321, 122)                                                              # centre and radius of the empty dial, tuned to the picture
 def clock(im, t, hour, minute, tick_=True):
     x, y, R = CLK; mm = minute + (int(t * 1) if tick_ else 0) / 60.
     def f(dd, q):
@@ -410,11 +415,11 @@ def clock(im, t, hour, minute, tick_=True):
         if tick_: s = int(t * 2) * math.pi / 30 + 3.4; dd.line(q([(x - 22 * math.sin(s), y + 22 * math.cos(s)), (x + R * .84 * math.sin(s), y - R * .84 * math.cos(s))]), fill=(178, 36, 48), width=int(4 * dd.S))
         dd.polygon(q(ell(x, y, 13, 13)), fill=(200, 150, 60), outline=INK)
     return P.draw(im, (int(x - R), int(y - R), int(x + R), int(y + R)), f, 2)
-def C075(t, d): im = clock(I("C-CLOCK"), t, 7, 12); h = sp("C-HANDS", 5); u = back(seg(t, .15, .5)); im = spr(im, h, CLK[0] + 190 + 420 * (1 - u), CLK[1] + 90, 300 / h.shape[1], 16 * math.sin(max(0, t - .55) * 8) * (t > .55)); return cam(im, 1.04 + .06 * t / d, 660, 360)
+def C075(t, d): im = clock(I("C-CLOCK"), t, 7, 12); h = sp("C-HANDS", 5); u = back(seg(t, .15, .5)); im = spr(im, h, CLK[0] + 152 + 420 * (1 - u), CLK[1] + 68, 300 / h.shape[1], 16 * math.sin(max(0, t - .55) * 8) * (t > .55)); return cam(im, 1.04 + .06 * t / d, 660, 360)
 def C076(t, d): im = clock(I("C-CLOCK"), t, 11, 45, True); im = light(im, 640, 330, 380, (120, 210, 255), .12); T = d * .55; k = ease(seg(t, T, d)); return (cam(im, 1.02 + .22 * ease(t / d), 640, 340) * (1 - .45 * k)).astype(np.uint8)
 # ================================================================ cards
 def C077(t, d): u = back(seg(t, 0, .4)); r = light(table(t), 520, 540, 620, (90, 180, 255), .36); r = over(r, turn(lc("C"), 5 * (1 - u) + 2.2 + .8 * osc(t, .5), 1.52), 520, 560 - 700 * (1 - u)); return deal(r, t)
-def C078(t, d): return one(t, d, "silly", 8, C051(.8 + t, 3.)[60:960, 226:1693], 1)
+def C078(t, d): return one(t, d, "silly", 8, C051(.8 + t, 99.)[60:960, 226:1693], 1)
 @functools.lru_cache(None)
 def spoon2(): p = Pad(230, 420, 2); p.shape([(102, 180), (128, 180), (134, 408), (96, 408)], (196, 204, 216), 5, (4, 6), .7, 1.2); p.shape(ell(115, 104, 88, 96), (196, 204, 216), 6, (10, 11), .62, 1.25); p.shape(ell(115, 100, 66, 74), (232, 236, 242), 4, (6, 7), .8, 1.05); p.text(115, 104, "2", 130, (178, 36, 48), ink=4); return p.out()
 def C079(t, d):
@@ -436,7 +441,7 @@ def C081(t, d):
 def C082(t, d):
     im = (I("P-NAVE") * 1.05).clip(0, 255).astype(np.uint8); u = t / d; im = spr(shadow(im, 640, 560, 210, 15, .6), bier(), 640, 500, .56); 
     for i, (n, j) in enumerate((("COURT3", 3), ("COURT3", 4), ("COURT3", 0))): im = stand(im, scaled(n, j, 330), 190 + 120 * i + 40 * u, 700, 1. * osc(t, .4, i))
-    for i, (n, j) in enumerate((("COURT3", 2), ("COURT3", 1), ("C-BROTHER", 0))): im = stand(im, scaled(n, j, 330, True), 1090 - 120 * i - 40 * u, 700, 1. * osc(t, .4, i))
+    for i, (n, j) in enumerate((("DOC1", 0), ("COURT3", 1), ("C-JAMES", 0))): im = stand(im, scaled(n, j, 330, True), 1090 - 120 * i - 40 * u, 700, 1. * osc(t, .4, i))
     im = spr(im, candle(True), 470, 590, .7); im = spr(im, candle(True), 810, 590, .7); return cam(im, 1.05 + .05 * u, 640, 400)
 def C083(t, d):
     im = I("P-NAVE")

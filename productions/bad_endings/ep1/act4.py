@@ -79,14 +79,23 @@ def W004(t, d):
     im = I("P-STREET"); im = folk(im, t, [(5, 150), (0, 290)], 390, r=5); im = folk(im, t, [(1, 1190, True)], 390, r=5); im = stand(im, scaled("W-BODY", 0, 500), 700, 716, 1.2 * osc(t, .6)); q = 14 * math.sin(t * 11); im = spr(im, sp("HANDS1", 7), 390, 320, .62, q); im = spr(im, np.ascontiguousarray(sp("HANDS1", 7)[:, ::-1]), 1030, 320, .62, -q); r = cam(im, 1.05, 640, 380); return say(r, t, "GOOD MORNING, SIR!", 420, 300, .25, size=70)
 # ================================================================ Christmas Day 1066
 def crowncome(im, t, d, x, y0, y1, w): u = ease(seg(t, .1, d * .8)); return spr(im, sp("PROP-CART", 5), x, y0 + (y1 - y0) * u, w / sp("PROP-CART", 5).shape[1], 2 * osc(t, .8))
-def W005(t, d): im = nave(t, .9); im = light(im, 640, 330, 330, (90, 200, 255), .3); im = stand(im, scaled("CLERGY", 2, 460), 900, 712, 1 * osc(t, .5)); im = stand(im, scaled("W-BODY", 0, 500), 640, 716, .8 * osc(t, .6)); im = crowncome(im, t, d, 640, 20, 190, 130); return label(cam(im, 1.05 + .12 * ease(t / d), 660, 330), t, "CHRISTMAS DAY, 1066", y=965, t0=.3, size=96)
+@functools.lru_cache(None)
+def bare(h):
+    """William before the crown: the same drawing with his own round bowl haircut on top."""
+    s = sp("W-BODY", 0).copy(); H, W = s.shape[:2]; cut_ = int(.128 * H); s[:cut_] = 0; o = np.zeros_like(s); c = (int(.5 * W), int(.150 * H)); cv2.ellipse(o, c, (int(.188 * W), int(.105 * H)), 0, 180, 360, (30, 16, 26, 255), -1, cv2.LINE_AA); cv2.ellipse(o, c, (int(.188 * W) - 4, int(.105 * H) - 4), 0, 180, 360, (92, 52, 34, 255), -1, cv2.LINE_AA)
+    for i in range(-3, 4): cv2.ellipse(o, (c[0] + int(i * .045 * W), c[1]), (6, int(.075 * H)), i * 5, 200, 330, (58, 32, 26, 255), 2, cv2.LINE_AA)
+    a = s[..., 3:] / 255.; s = np.dstack([(s[..., :3] * a + o[..., :3] * (1 - a)).astype(np.uint8), np.maximum(s[..., 3], o[..., 3])]); k = h / H; return cv2.resize(np.ascontiguousarray(s), None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+def W005(t, d): im = nave(t, .9); im = light(im, 640, 330, 330, (90, 200, 255), .3); im = stand(im, scaled("CLERGY", 2, 460), 900, 712, 1 * osc(t, .5)); im = stand(im, bare(500), 640, 716, .0); im = crowncome(im, t, d, 640, 20, 243, 132); return label(cam(im, 1.05 + .12 * ease(t / d), 660, 330), t, "CHRISTMAS DAY, 1066", y=965, t0=.3, size=96)
 def W006(t, d):
     im = nave(t); im = stand(im, scaled("W-BODY", 0, 330), 640, 560, .8 * osc(t, .6)); a = abs(math.sin(t * 7)); im = folk(im, t, [(0, 110), (5, 290), (6, 980), (4, 1180)], 430, 760 - 26 * a, r=5)
     for i, x in enumerate((200, 390, 890, 1080)): s = sp("HANDS1", (5, 7)[i % 2]); im = spr(im, s, x, 500 - 40 * abs(math.sin(t * 7 + i)), .55, 10 * math.sin(t * 8 + i))
     r = cam(im, 1.05, 640, 370); return say(r, t, "HURRAY!", 860, 380, .2, size=96)
 def W007(t, d):
     im = square(t, .62); im = light(im, 625, 480, 150, (90, 200, 255), .4 + .1 * math.sin(t * 9)); q = seg(t, d * .5, d * .6) * math.sin(t * 30) * 2; im = stand(im, scaled("SOL1", 0, 440), 330, 712, q + 1 * osc(t, .7)); im = stand(im, scaled("SOL1", 1, 420, True), 930, 712, -q + 1 * osc(t, .8)); r = cam(im, 1.05, 640, 380); r = say(r, t, "HURRAY!", 940, 560, .15, d * .45, 60); return say(r, t, "RIOT?!", 620, 330, d * .5, size=96)
-def W008(t, d): im = firecity(t, .55 + .5 * ease(seg(t, .1, .7))); im = trot3(im, scaled("SOL4", 0, 390), go(t, d, -160, 900), 712, t); im = trot3(im, scaled("SOL4", 0, 370), go(t, d, -520, 540), 700, t + .2); return cam(im, 1.04, 640, 370)
+def torchman(im, i, h, x, y, t):
+    """A Norman guard who runs with fire on his long pole."""
+    s = scaled("SOL1", i, h); w = s.shape[1]; j = abs(math.sin(t * 3.4 * math.pi)) * 14; im = hop(im, s, x, y, t, 3.4, 5); fx, fy = x - w * .46, y - h - 6 - j * .4; im = light(im, fx, fy, 150, (70, 160, 255), .5); return spr(im, flame(int(t * 9 + i) % 2), fx, fy, .62, 4 * math.sin(t * 9))
+def W008(t, d): im = firecity(t, .55 + .5 * ease(seg(t, .1, .7))); im = torchman(im, 0, 420, go(t, d, -160, 940), 712, t); im = torchman(im, 1, 400, go(t, d, -520, 560), 700, t + .2); return cam(im, 1.04, 640, 370)
 def trot3(im, s, x, y, t): return hop(im, s, x, y, t, 3.4, 5)
 def W009(t, d): im = nave(t, .62); im = light(im, 640, 60, 420, (60, 130, 255), .35 + .08 * math.sin(t * 9)); im = smokes(im, t, 260, 420, 6, h=360); im = smokes(im, t + 1, 1040, 420, 6, h=360); im = stand(im, scaled("W-BODY", 1, 560), 640 + 3 * math.sin(t * 40), 716, .6 * math.sin(t * 33)); im = spr(im, sp("PROP-CART", 5), 640 + 5 * math.sin(t * 40), 168, .55, 4 * math.sin(t * 36)) if 0 else im; return label(cam(im, 1.06 + .1 * t / d, 640, 360), t, "MERRY CHRISTMAS", y=965, t0=.15, size=112)
 def W010(t, d): im = np.zeros((720, 1280, 3), np.uint8) + np.uint8([30, 14, 26]); im = light(im, 640, 340, 420, (70, 170, 255), .5 + .06 * osc(t, 3)); u = ease(seg(t, d * .1, d * .45)); s = flame(int(t * 8) % 2); im = spr(im, candle(True), 640, 420, 1.9, 0, u) if u > 0 else im; im = spr(im, s, 640, 330 - 70 * u, 2.3 * (1 - .80 * u), 3 * math.sin(t * 11), 1 - u); r = cam(im, 1.0, 640, 360); return pinned3(label(r, t, "REMEMBER THIS", y=960, t0=d * .5, size=96), t, d * .48)
@@ -293,12 +302,22 @@ def W063(t, d): im = nave(t, .6); im = cof(im, 640, 600, 1.4); r = cam(im, 1.08,
 # ================================================================ the hole
 def W064(t, d): return cam(tomb1(t * .5, d), 1.02 + .10 * ease(t / d), 640, 370)
 def W065(t, d): return label(cam(tomb1(t + d * .2, d), 1.5, 640 - 60 * ease(seg(t, d * .5, d)), 400 - 60 * ease(seg(t, d * .5, d))), t, "KING IN HOLE", x=1440, y=930, t0=.25, size=88)
+@functools.lru_cache(None)
+def trough():
+    """The open stone coffin, front view."""
+    p = Pad(520, 260, 2); p.shape([(62, 30), (458, 30), (504, 92), (16, 92)], (176, 184, 194), 6, (6, 8)); p.shape([(92, 44), (428, 44), (460, 82), (60, 82)], (34, 24, 40), 5); p.shape([(16, 90), (504, 90), (478, 244), (42, 244)], (142, 152, 164), 6, (9, 12), .74, 1.14)
+    for x in (150, 260, 370): p.shape([(x - 34, 122), (x + 34, 122), (x + 32, 212), (x - 32, 212)], (124, 134, 148), 4, (5, 6), .8, 1.1); p.line([(x, 136), (x, 198)], 6, (92, 100, 116)); p.line([(x - 15, 158), (x + 15, 158)], 6, (92, 100, 116))
+    return p.out()
+@functools.lru_cache(None)
+def lump():
+    """The king under his sheet, without the bier."""
+    s = sp("W-PROPS", 1).copy(); H, W = s.shape[:2]; n = int(.735 * H); g = (s[..., :3].astype(int).max(2) - s[..., :3].astype(int).min(2) < 62) & (s[..., :3].min(2) > 120); m = np.zeros((H, W), np.uint8); m[:int(.60 * H)] = 255; k, J, st, _ = cv2.connectedComponentsWithStats(g.astype(np.uint8)); j = 1 + int(np.argmax(st[1:, 4])); q = cv2.dilate((J == j).astype(np.uint8), np.ones((9, 9), np.uint8)) * 255; m = np.maximum(m, q); m[n + 14:] = 0; s[..., 3] = np.minimum(s[..., 3], cv2.GaussianBlur(m, (0, 0), .8)); return np.ascontiguousarray(s[:n + 16])
 def W066(t, d):
-    im = chart().copy(); s = sp("W-PROPS", 3); im = spr(im, s, 640, 560, 460 / s.shape[1]); y = 330 + 60 * ease(seg(t, .2, d * .5)); q = sp("W-PROPS", 1); im = spr(im, q, 640, y, 760 / q.shape[1])
+    im = chart().copy(); s = trough(); im = spr(im, s, 640, 590, 460 / s.shape[1]); y = 240 + 110 * ease(seg(t, .2, d * .42)) + 14 * math.sin(t * 16) * (d * .42 < t < d * .62); q = lump(); im = spr(im, q, 640, y, 740 / q.shape[1])
     def f(dd, q_):
-        for x0, x1, yy, c in ((260, 1020, 140, (178, 36, 48)), (410, 870, 678, (60, 110, 70))):
+        for x0, x1, yy, c in ((270, 1010, 92, (178, 36, 48)), (424, 856, 700, (60, 110, 70))):
             u = ease(seg(t, d * .35, d * .6)); m = (x0 + x1) / 2; a, b = m + (x0 - m) * u, m + (x1 - m) * u; dd.line(q_([(a, yy), (b, yy)]), fill=c, width=int(9 * dd.S)); [dd.line(q_([(e, yy - 18), (e, yy + 18)]), fill=c, width=int(9 * dd.S)) for e in (a, b)]
-    im = P.draw(im, (230, 100, 1050, 706), f, 2); return label(cam(im, 1.0 + .03 * t / d, 640, 370), t, "TOO SMALL", x=1590, y=560, t0=d * .6, size=110)
+    im = P.draw(im, (230, 60, 1050, 720), f, 2); return label(cam(im, 1.0 + .03 * t / d, 640, 370), t, "TOO SMALL", x=1590, y=560, t0=d * .6, size=110)
 def W067(t, d): im = tomb1(t, d); r = cam(im, 1.22, 700, 330); r = flies(r, t, 5, (300, 200, 1500, 520), .5); return label(r, t, "WARM", x=1500, y=930, t0=d * .4, size=110)
 def balloon(im, t, u, wob__=1.):
     """The happy germs in the round green balloon; u 0..1 = how full."""
@@ -314,7 +333,7 @@ def W069(t, d):
     for i in range(7): a = i * .9 + t * .5; im = spr(im, germ(i % 3), 640 + 140 * u * math.cos(a) * (.35 + .65 * ((i * .4) % 1)), 370 + 120 * u * math.sin(a) * (.35 + .65 * ((i * .7) % 1)), .68, 8 * math.sin(t * 5 + i))
     s = 4 * u * math.sin(t * 34); r = cam(im, 1.05, 640 + s, 370); r = label(r, t, "GAS", x=330, y=330, t0=d * .30, size=130); return label(r, t, "MORE GAS", x=1620, y=900, t0=d * .62, size=130)
 def push(im, t, k):
-    q = k * 5 * math.sin(t * 26); s = sp("W-PROPS", 3); im = shadow(im, 640, 690, 300, 20, .6); im = spr(im, s, 640, 610, 430 / s.shape[1]); w = sp("W-PROPS", 1); im = spr(im, w, 640, 480 + 14 * k * abs(math.sin(t * 6)), 620 / w.shape[1], q * .25)
+    q = k * 5 * math.sin(t * 26); s = trough(); im = shadow(im, 640, 700, 300, 20, .6); im = spr(im, s, 640, 606, 450 / s.shape[1]); w = lump(); im = spr(im, w, 640, 408 + 14 * k * abs(math.sin(t * 6)), 620 / w.shape[1], q * .25)
     im = stand(im, scaled("CLERGY", 1, 400), 255 + 24 * k * abs(math.sin(t * 6)) + q, 712, 9 * k); im = stand(im, scaled("CLERGY", 1, 400, True), 1025 - 24 * k * abs(math.sin(t * 6)) - q, 712, -9 * k); s = scaled("CLERGY", 0, 330) if 0 else scaled("W-PEOPLE", 2, 300); return im
 def W070(t, d): im = nave(t, .85); im = push(im, t, .8); return label(cam(im, 1.05 + .05 * t / d, 640, 420), t, "PUSH", y=150, t0=.3, size=120)
 def W071(t, d): im = nave(t, .75 - .2 * t / d); im = push(im, t, 1.2 + t / d); q = 3 + 5 * t / d; im = light(im, 640, 460, 330, (90, 200, 180), .3 * t / d); return label(cam(im, 1.12 + .25 * ease(t / d), 640 + q * math.sin(t * 43), 440 + q * math.cos(t * 37)), t, "HARDER", y=150, t0=.2, size=130)
@@ -354,7 +373,11 @@ def night(t, k=.75, l=1.): im = fires(tomb_(), t, [(846, 262, 12, 22), (904, 326
 @functools.lru_cache(None)
 def bone(up=False): s = np.array(Image.fromarray(sp("PROP-SKULL", 1)).rotate(BONE + (90 if not up else 0), expand=True, resample=Image.BICUBIC)); a = np.argwhere(s[..., 3] > 20); return np.ascontiguousarray(s[a[:, 0].min():a[:, 0].max() + 1, a[:, 1].min():a[:, 1].max() + 1])
 BONE = 17
-def slab(im, x, y, k=1., r=0.): s = sp("W-PROPS", 4); return spr(im, s, x, y, 420 * k / s.shape[1], r)
+@functools.lru_cache(None)
+def flat_():
+    """The painted slab, lying on the floor instead of standing."""
+    s = sp("W-PROPS", 4); H, W = s.shape[:2]; w, h = 520, 250; M = cv2.getPerspectiveTransform(np.float32([(0, 0), (W, 0), (W, H), (0, H)]), np.float32([(66, 8), (w - 66, 8), (w - 6, h - 30), (6, h - 30)])); o = cv2.warpPerspective(s, M, (w, h), flags=cv2.INTER_AREA); e = np.zeros_like(o); e[22:] = o[:-22]; e[..., :3] = (e[..., :3] * .42).astype(np.uint8); a = o[..., 3:] / 255.; return np.ascontiguousarray(np.dstack([(o[..., :3] * a + e[..., :3] * (1 - a)).astype(np.uint8), np.maximum(o[..., 3], e[..., 3])]))
+def slab(im, x, y, k=1., r=0.): s = flat_(); return spr(im, s, x, y, 420 * k / s.shape[1], r)
 def W078(t, d): im = night(t, .62); im = light(im, 250, 300, 300, (60, 160, 240), .35 * ease(seg(t, d * .4, d))); u = seg(t, d * .35, d); im = stand(im, tint_(scaled("CLERGY", 1, 330), .28), -90 + 230 * u, 640, 1.5 * math.sin(t * 6)) if u > 0 else im; return label(cam(im, 1.05 + .12 * ease(t / d), 640, 420), t, "NOT OVER", y=150, t0=d * .5, size=96)
 def W079(t, d): im = night(t, .85); im = light(im, 640, 460, 260, (80, 190, 255), .35); im = stand(im, scaled("CLERGY", 1, 400), 230, 712, 5 * abs(math.sin(t * 3))); u = ease(seg(t, .3, d * .85)); im = slab(im, 640 + 250 * u, 480 + 40 * u, .9, 8 * u); im = stand(im, scaled("CLERGY", 0, 380), 1090, 712, 1.4 * osc(t, .7)); return label(cam(im, 1.05, 650, 400), t, "1522", y=150, t0=.3, size=130)
 def peek(im, t, up=1.):
