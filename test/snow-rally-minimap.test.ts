@@ -9,9 +9,9 @@ import { ORDER, courseOf } from "../productions/games/snow-rally/src/courses.js"
 import { makeTrack } from "../productions/games/snow-rally/src/track.js";
 
 type P = { s: number; x: number; z: number; bend: number };
-const tracks = ORDER.map((k: string) => [k, makeTrack(courseOf(k))] as const), loops = tracks.filter(([, T]: any) => T.loop), stages = tracks.filter(([, T]: any) => !T.loop);
+const tracks = ORDER.map((k: string) => [k, makeTrack(courseOf(k))] as [string, any]), loops = tracks.filter(([, T]: [string, any]) => T.loop), stages = tracks.filter(([, T]: [string, any]) => !T.loop);
 
-describe.each(tracks)("snow rally map: %s", (_k: string, T: any) => {
+describe.each(tracks as [string, any][])("snow rally map: %s", (_k: string, T: any) => {
   const road = readRoad(T);
   it("draws the road the car really drives, in order, 300 m far", () => {
     for (let s = T.start; s < T.finish - 1; s += 37) {
@@ -35,10 +35,10 @@ describe.each(tracks)("snow rally map: %s", (_k: string, T: any) => {
 });
 
 describe("snow rally map: where it ends", () => {
-  it.each(loops)("%s goes on over the lap line, the same road every lap", (_k: string, T: any) => {
+  it.each(loops as [string, any][])("%s goes on over the lap line, the same road every lap", (_k: string, T: any) => {
     const road = readRoad(T), a: P[] = roadAhead(road, T.loop - 40), b: P[] = roadAhead(road, 2 * T.loop - 40); expect(a.at(-1)!.s).toBeCloseTo(T.loop - 40 + AHEAD); expect(a.length).toBe(b.length); a.forEach((p, i) => expect(Math.hypot(p.x - b[i]!.x, p.z - b[i]!.z)).toBeLessThan(0.5));
   });
-  it.each(stages)("%s stops at the finish", (_k: string, T: any) => { const road = readRoad(T); expect(roadAhead(road, T.finish - 50).at(-1).s).toBe(T.finish); expect(roadAhead(road, T.finish + 100)).toEqual([]); });
+  it.each(stages as [string, any][])("%s stops at the finish", (_k: string, T: any) => { const road = readRoad(T); expect(roadAhead(road, T.finish - 50).at(-1).s).toBe(T.finish); expect(roadAhead(road, T.finish + 100)).toEqual([]); });
   it("stops at the line of a qualifying lap", () => { const T: any = loops[0]![1], end = 66 + T.loop, road = readRoad(T, end); expect(roadAhead(road, end - 100).at(-1).s).toBe(end); expect(Math.max(...road.jumps)).toBeLessThan(end); });
 });
 

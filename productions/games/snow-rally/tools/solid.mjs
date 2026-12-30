@@ -68,7 +68,7 @@ export function races(T, P, sim, { level = "professional", player = "beginner", 
     n++; const w = depthOf(T, sk, dr, c); if (w.worst > out.player) { out.player = w.worst; out.playerCase = { seed, what: w.what, s: +c.s.toFixed(1), d: +c.d.toFixed(2), down: c.down > 0 }; }
     for (const a of list) { const q = depthOf(T, sk, dr, a); if (q.worst > out.rival) { out.rival = q.worst; out.rivalCase = { seed, id: a.id, what: q.what, s: +a.s.toFixed(1), d: +a.d.toFixed(2), down: a.down > 0, spin: a.spin, wide: a.wide }; }
       if (!(c.safe > 0) && !(c.down > 0) && !(a.safe > 0) && !(a.down > 0) && Math.abs(a.y - c.y) < 1.2) { const o = overlap(c.x, c.z, c.h, HW, HL, shape(boxOut(HW, HL), a.x, a.z, a.h, 1)); if (o && o.depth > out.cars) out.cars = o.depth; } }
-  }, { spec, drivers: crew ? crew(seed) : undefined });
+  }, { spec, drivers: crew ? crew(seed) : undefined, grid: process.env.GRID ? { player: 1 + (seed + Number(process.env.GRID)) % 5, rivals: [1, 2, 3, 4].map((i) => 1 + (seed + Number(process.env.GRID) + i) % 5) } : null });
   return { ...out, steps: n };
 }
 if (process.argv[1]?.endsWith("solid.mjs")) {

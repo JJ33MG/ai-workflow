@@ -412,5 +412,12 @@ export function collide(player, list, T) {
     rivalContacts(a, T);
   }
   if (player.x !== x0 || player.z !== z0) contacts(player, T, player.down > 0 ? rolled(player.tum).hw : HW, true); // never pushed into a rock
+  // between two cars or against a wall: whatever still overlaps, the other car gives way
+  if (player.x !== x0 || player.z !== z0) for (let n = 0; n < 3; n++) { let still = false;
+    for (const a of list) {
+      if (a.safe > 0 || a.down > 0 || (player.x - a.x) ** 2 + (player.z - a.z) ** 2 > 30 || Math.abs(player.y - a.y) > 1.6) continue;
+      const q = overlap(player.x, player.z, player.h, HW, HL, shape(boxOut(HW, HL), a.x, a.z, a.h, 1)); if (!q || q.depth < 0.01) continue;
+      still = true; a.x -= q.nx * (q.depth + 0.004); a.z -= q.nz * (q.depth + 0.004); rivalContacts(a, T); const w = T.locate(a.x, a.z, a.s); a.s = w.s; a.d = w.d;
+    } if (!still) break; }
   return hit;
 }

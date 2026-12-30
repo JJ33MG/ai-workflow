@@ -57,7 +57,7 @@ export function makeFrontUI({ onSeason, onSingle, onCalendar, onGarage, level, s
   // No key reaches the driving keys while one of these screens is open, except M. Arrows walk over the buttons. A key still held from driving does nothing.
   document.addEventListener("keydown", (e) => {
     const at = open(); if (!at || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code !== "KeyM") e.stopPropagation();
-    const press = ["Space", "Enter", "NumpadEnter"].includes(e.code), on = document.activeElement, mine = at.contains(on) && on.tagName === "BUTTON";
+    const press = ["Space", "Enter", "NumpadEnter"].includes(e.code) || (at === grid && e.code === "KeyR"), on = document.activeElement, mine = at.contains(on) && on.tagName === "BUTTON";
     if (press) { if (e.repeat || (at === grid && performance.now() - shownAt < 400)) e.preventDefault(); else if (on === body || !on) { e.preventDefault(); main?.click(); } return; }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.code]; if (!step) return; e.preventDefault(); if (e.repeat && performance.now() - shownAt < 1000) return;
     const all = [...at.querySelectorAll("button")]; (mine ? all[(all.indexOf(on) + step + all.length) % all.length] : main)?.focus();
@@ -130,7 +130,7 @@ export const CSS = `
 .fr-course{display:flex;align-items:center;gap:.5em;justify-content:space-between;width:100%;border:0;border-left:4px solid var(--w,var(--cream));cursor:pointer;text-align:left;min-height:44px;padding:.5em .7em;color:var(--cream);background:rgba(9,24,36,.88);font-size:1em}.fr-course:hover{background:rgba(24,52,72,.98)}.fr-course b{display:block;font:italic 700 1.35em/1.05 "Barlow Condensed"}.fr-course span{display:block;font-size:1em;line-height:1.15;margin-top:.1em}.fr-w .fr-course{min-height:4.4em}
 .fr-best{color:var(--ice);font-variant-numeric:tabular-nums}.fr-course .fr-medal{flex:none;width:1.4em;height:1.4em;margin:0;border-radius:50%}.fr-medal.gold{background:var(--gold)}.fr-medal.silver{background:var(--silver)}.fr-medal.bronze{background:var(--bronze)}
 .fr-course.daily{width:min(100%,calc(50% - 5px))}
-#grid{pointer-events:auto;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:0 clamp(18px,4vw,64px);align-items:center;padding:var(--st) var(--sr) var(--sb) calc(var(--sl) + .8em);background:linear-gradient(90deg,rgba(9,22,34,.88),rgba(9,22,34,.62));animation:in .3s cubic-bezier(.2,.9,.3,1) both}
+#grid{pointer-events:auto;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:0 clamp(18px,4vw,64px);align-items:center;padding:var(--st) var(--sr) var(--sb) calc(var(--sl) + .8em);background:linear-gradient(90deg,rgba(9,22,34,.88),rgba(9,22,34,.62));animation:fr-in .25s both}@keyframes fr-in{from{opacity:0}}
 .fr-left{display:flex;flex-direction:column;gap:1.1em;min-width:0}#grid h2{font:italic 700 clamp(38px,11vmin,96px)/.88 "Barlow Condensed";letter-spacing:-.02em;margin:.08em 0 .15em}#grid p{font-size:1.3em;line-height:1.3}#grid .go{min-width:0;width:min(100%,21em)}
 .fr-right{min-width:0;max-width:44em}#grid h3{font:italic 700 1.35em/1 "Barlow Condensed";color:var(--ice);margin-bottom:.5em}
 .fr-grid{list-style:none;padding:0;display:grid;gap:4px}.fr-grid li{display:flex;align-items:center;gap:.7em;padding:.5em .9em;min-height:2.9em;background:rgba(9,24,36,.80);width:91%}.fr-grid li:nth-child(even){margin-left:9%}.fr-grid .me{background:rgba(29,138,146,.85)}
