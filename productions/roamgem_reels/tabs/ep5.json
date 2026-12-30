@@ -1,0 +1,18 @@
+{"title": "Tom's Dolomites campervan is 3 metres high. The car park isn't.",
+ "voice": [
+  ["h1", "Tom's Dolomites campervan is three metres high.", "build", 0.2, 1.06],
+  ["h2", "The car park isn't.", "dry", 0.55, 1.0],
+  ["r1", "So he lets the air out of the tyres.", "plain", 0.3, 1.04],
+  ["r2", "Two metres ninety-eight.", "dry", 0.5, 1.0],
+  ["n1", "Nina told RoamGem she drives a campervan.", "plain", 0.2, 1.06, "Nina told Roam Gem she drives a campervan."],
+  ["n2", "So every night is a campsite, with its rating.", "build", 0.35, 1.04],
+  ["d1", "Day three: a hike to a turquoise lake.", "hush", 0.25, 1.04],
+  ["d2", "Then the Falzarego Pass.", "build", 0.3, 1.04, "Then the Falzaraygo Pass."],
+  ["t1", "Tom does a pass in reverse.", "dry", 0.5, 1.02],
+  ["k1", "And the height signs? She reads those herself.", "plain", 0.35, 1.06],
+  ["b1", "Nina sleeps under the peaks.", "hush", 0.3, 1.02],
+  ["b2", "Tom sleeps under the barrier.", "dry", 0.5, 1.0],
+  ["e1", "Tom closes the laptop.", "hush", 1.45, 1.04],
+  ["e3", "Don't, Tom.", "dry", 0.5, 1.0],
+  ["z1", "Plan yours free, at roam gem dot com.", "plain", 1.15, 1.02]
+ ]}

@@ -48,7 +48,7 @@ real customers, and never the family of The Sticks. (The older story reels: SERI
 6. **Pictures**: `epN.js` sets `EP = {bg, img, flash, cap, build()}`; a scene is `scene(start, async (t, u) => …)`, t = film time, u = scene time.
    Ready to use: `kit.js` (person, tab, laptop, phoneProp, car, cow), `common.js` (bg, pageCard, phoneScreen, ring, finger, stars, place, tabStorm,
    popup, reachArm, endWords), `props.js` (sea, sand, deckChair, gull, rampart, chateau, carTop, carFront, busFront, ztl, tree, clock, back2,
-   paintedHouse, waterfall, bedPic). New things go in `props.js` for the next episode. Captions: `*gold*`, `|word` starts a new row;
+   paintedHouse, waterfall, bedPic; since episode 5 camperFront, camperSide, barrier, measure, marmot, peaks, firs, tentPic; since 6 domino, lakes, church). New things go in `props.js` for the next episode. Captions: `*gold*`, `|word` starts a new row;
    A = the spoken words, B = shorter and readable without sound.
 7. **Stills first**: `EP=N node $T/render.cjs $W a out_dir 0.1,2,4.5,…` for A and B; look at them side by side before any full render.
 8. **Sound**: `epN_sound.py` on `band.py` (our own instruments and effects, nothing to clear). Music out where a joke lands (`quiet`).
@@ -65,6 +65,7 @@ A = with voice (YouTube), B = captions and louder music, no voice (Instagram, Fa
 - [ ] Nothing paid shown as free; no planning time; no claim for a date
 - [ ] First line = famous place + something wrong; joke before second 5; two reasons to use RoamGem
 - [ ] Contact sheet clear without sound; essentials not in the lowest 400 px or the right 120 px
+- [ ] After a rest day the dates and costs move, the gems do NOT (30 Dec): never show the gem of a moved day
 - [ ] No half line of text in a card, no caption with one lonely word on a row
 - [ ] 1080x1920, 30 fps, 30-38 s, -14 LUFS, peak at most -1 dBTP, no tone of 0.6 s or longer (a `ding` is too long: use `short(ding(..))`)
 - [ ] Different world, camera, pace and music from the last three
@@ -92,10 +93,13 @@ the clip ids, the five hooks and which one was used. With every episode also han
 | 2 | Paris → Mont-Saint-Michel `cmy8xcil5003r4jad8f07xour` | Tom read 31 tabs about Mont-Saint-Michel. Not one about the tide. | the sea takes his deck chair; five times round a roundabout | hour by hour, free gem on day 1, a day for the old walls | wide, calm sky and rising water; waltz |
 | 3 | Munich → Neuschwanstein `cmy8xh0if00494jad0seh4lvj` | Tom is at Neuschwanstein. His ticket is in tab 23. | queues for the toilets; sleeps under two tabs | hour + ticket link, free gem, three places to sleep | forest and castle, upward and a whip pan; Bavarian march |
 | 4 | Naples → Amalfi `cmy8xjyeq00614jad365gilog` | Tom has been in Amalfi for 3 hours. He's still in the car. | the coach, the ZTL camera, a parking space in Naples | hour by hour, ZTL warning, free gem | blue coast, locked windscreen against wide views, a clock; tarantella |
+| 5 | Innsbruck → Cortina, campervan `cmy9lj3tj001411wwf53dawsg` | Tom's Dolomites campervan is 3 metres high. The car park isn't. | a barrier of 2.1 m, air out of the tyres (2.98 m), the pass in reverse, a night under the barrier | planned for a campervan, a campsite with rating every night, day by day | pale peaks, up and down, evening and night; whistled western |
+| 6 | Zagreb → Split `cmy9ljh9b001711ww36ogum26` | Tom added one night at Plitvice Lakes. 31 tabs fell over. | 31 tabs as dominoes, at the hotel a day late | one tap adds a day and the dates move along, the cost too, free gem | terraced lakes and a boardwalk, sideways; pizzicato and mallets |
 
 ## Open ideas (plan the trip first; drop the idea if the page does not carry it)
-- **Dolomites by campervan**: "Tom's campervan is 3 metres high. The car park isn't." Reasons: planned for your vehicle, campsites with rating. (Costs may appear here.)
-- **Scotland, North Coast**: "Nina moved one night. Tom moved 31 tabs." Reason: change the plan and the rest follows. Pace: one long travelling shot.
+- **Scotland, North Coast**: world still unused. The idea "change the plan" went to episode 6, so find another reason ("Move tonight's stop" on the trip page is still free).
+- **Slovenia or Austria in the rain**: Tom's 31 tabs all say sunshine. Check first what the page says about weather, and never promise a forecast.
+- **Paris by car**: Tom has a table for eight and no way in (low-emission zone). Reason: warnings on the page. Read the page's own text first.
 - **Prague to Dresden with children**: the back seat asks "are we there yet?" on every tab. Reasons: stops near the route, games for the road.
 - **Lisbon to Algarve by electric car**: Tom's cable is 2 metres short. Reason: planned for an EV. Check first what the page says about charging.
 - **Tom tries it**: Tom plans his first RoamGem trip, and closes 31 tabs for real. Keep it for episode 8-10, when viewers know the joke.

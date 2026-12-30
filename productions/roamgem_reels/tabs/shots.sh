@@ -16,4 +16,9 @@ case $2 in
 4) C ama2_d3 gods 20 3962 320 100; C ama2_d3 rav 20 4212 320 68; C ama2_d2 ztl 24 2806 312 78; C ama2_d3 gem 40 3130 280 114; C ama2_d3 din 20 4434 320 66; C ama2_d3 plan 0 3890 360 740
    X 1 5 269940 null r; X 1 4 396628 "crop=ih*9/16:ih:iw*.42:0,eq=saturation=1.2:brightness=.05" m; X 1 3 339020 "crop=ih*9/16:ih:iw*.4:0" p; X 1 3.4 331689 "crop=ih*9/16:ih:iw*.3:0" v
    X 1 4 331704 "crop=ih*9/16:ih:iw*.05:0" g; X 1 3 338717 "crop=ih*9/16:ih:iw*.42:0" d; X 0.5 7 396629 "crop=ih*9/16:ih:iw*.3:0,eq=saturation=1.25:brightness=.03" e;;
+5) C dol_d3 sorapis 20 4124 320 186; C dol_d3 falz 20 4320 320 98; C dol_d2 c1 37 5530 288 171; C dol_d2 c2 37 5719 288 171; C dol_d2 c3 37 5907 288 171; C planner0 car 30 674 300 418; C planner camper 30 674 300 418
+   X 9 6 11947 "crop=607:1080:930:0,eq=saturation=1.15:contrast=1.04" k; X 0 6 228925 "crop=607:1080:300:0,eq=saturation=1.15" g; X 1 6 228925 "crop=607:1080:40:0,eq=saturation=1.2:brightness=.03" p
+   X 0 9 228921 "crop=607:1080:830:0,eq=saturation=1.2:brightness=.02" e;;
+6) C own_d1 btn 20 6216 320 164; C af_d2 day2 20 2006 320 80; C af_d2 rest 20 4328 320 158; C hr_d2 t2 20 2098 320 36; C hr_d3 t3 20 2098 320 36; C hr_d4 t4 20 2098 320 36; C af_d2 t0 20 2042 320 36; C hr_d1 eur0 24 810 270 94; C af_d1 eur1 24 810 270 94; C af_d1 gem 40 3594 280 150
+   X 24 12 178862 "crop=607:1080:760:0,eq=saturation=1.25:brightness=.06" e; X 0 8 172594 "crop=607:1080:300:0,eq=saturation=1.15" c;;
 esac
