@@ -106,3 +106,12 @@ dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnig
 - Under 60: "We took 47 photos for one family picture." 18, "I forgot my one line in the school play" 21, "I got lost in the supermarket" 57: the whole family or the child alone, embarrassment instead of closeness.
 - So: put one parent (or Grandpa) and the child in the title, and the thing nobody said. Test it on the next six and compare at 48 hours.
 - The first Short in the new style (S3E1, online 29 Dec 19:45) showed 0 views after 6 hours; it is public. Judge at 48 hours (31 Dec 19:45), not before.
+
+## Running test: which opening works (30 Dec to 5 Feb 2027, decided in the Overleg of 29 Dec)
+- New episodes alternate. **Even numbers open direct**: the event itself happens on screen in second one (it falls, breaks, is
+  found) with at most five words. **Odd numbers open as a story**: Finn's line about the event ("Mum said sorry. To me."), the
+  event is seen by second 3. Lesson, length (35-55 s) and upload time (19:45) stay the same.
+- The rule "hook in the first second" holds for both. Write `opening: direct` or `opening: story` in the episode's docstring
+  and in the library note.
+- Compare the median views at 48 hours, at least 5 episodes of each, before choosing. Subscribers are only a second look: they
+  cannot be tied to one opening.
