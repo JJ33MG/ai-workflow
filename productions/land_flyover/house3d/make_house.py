@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """One command from a folder to both films:
-  python3 make_house.py <house.json file> <aerial build dir> <photo dir> <build dir> <out dir> [--draft] [--steps model,ground,photos,film,check,poster,render,teaser] [--sizes 1920x1080,1080x1920]
+  python3 make_house.py <house.json file> <aerial build dir> <photo dir> <build dir> <out dir> [--draft] [--steps model,ground,photos,film,check,poster,render,sound,teaser] [--sizes 1920x1080,1080x1920]
+  python3 make_house.py ... --steps film,check,render,sound,teaser --patch 9:13   after a changed text: only those seconds are rendered again
   python3 make_house.py ... --shot open|inside|roof_closing|rise|12.6:12.2 [--dur 2.4] [--clean | --labels] [--sizes 1080x1920]
                   one piece of the film for an ad (12.6:12.2 = backwards), without our name; --clean: no words, only the outline; --labels: only the room names and areas;
                   --down .15: everything that part of the picture lower, to leave room for words on top (not for the photographed rooms)
@@ -40,17 +41,21 @@ def whooshes(film, wav, sr=48000):
     x = np.clip(x, -1, 1)
     with wave.open(wav, 'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(sr); f.writeframes((x * 32000).astype('<i2').tobytes())
 def sound(silent, out, music, film, T, start=0.):
-    w = out + '.wav'; whooshes(film, w); mix = f"[1:a]atrim={start}:{start + T},asetpts=PTS-STARTPTS,afade=t=in:d=.5,afade=t=out:st={T - 2.2:.2f}:d=2.2,volume=-15dB[m];[2:a]atrim={start}:{start + T},asetpts=PTS-STARTPTS[s];[m][s]amix=2:duration=first:normalize=0[a]"; tmp = out + '.a.wav'
+    w = out + '.wav'; whooshes(film, w); mix = f"[1:a]atrim={start}:{start + T},asetpts=PTS-STARTPTS,afade=t=in:d=0.5,afade=t=out:st={T - 2.2:.2f}:d=2.2,volume=-15dB[m];[2:a]atrim={start}:{start + T},asetpts=PTS-STARTPTS[s];[m][s]amix=2:duration=first:normalize=0[a]"; tmp = out + '.a.wav'
     sh('ffmpeg', '-v', 'error', '-y', '-i', silent, '-i', music, '-i', w, '-filter_complex', mix, '-map', '[a]', '-ar', 48000, tmp); L = loud(tmp)
     af = f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={L['input_i']}:measured_TP={L['input_tp']}:measured_LRA={L['input_lra']}:measured_thresh={L['input_thresh']}:offset={L['target_offset']}:linear=true,aresample=48000"
     sh('ffmpeg', '-v', 'error', '-y', '-i', silent, '-i', tmp, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '192k', '-t', f'{T:.3f}', '-movflags', '+faststart', out)
     for f in (w, tmp): os.remove(f)
     L = loud(out); return dict(lufs=float(L['input_i']), peak=float(L['input_tp']))
+def small(f, T):
+    """a copy of at most about 28 MB, to send"""
+    k = int(min(6000, 27.5 * 8000 / T - 200)); a = ['nice', 'ffmpeg', '-v', 'error', '-y', '-i', f, '-c:v', 'libx264', '-preset', 'medium', '-b:v', f'{k}k', '-maxrate', f'{2 * k}k', '-bufsize', f'{4 * k}k', '-pix_fmt', 'yuv420p', '-passlogfile', f + '.log']
+    sh(*a, '-pass', 1, '-an', '-f', 'null', '-'); sh(*a, '-pass', 2, '-c:a', 'copy', '-movflags', '+faststart', f[:-4] + '_send.mp4'); [os.remove(f + '.log' + e) for e in ('-0.log', '-0.log.mbtree')]
 def render(size, out, build, q, log=True): w, h = size.split('x'); sh('nice', 'node', NODE, 'video', w, h, out, build, '&scene=house' + q, stdout=None if log else subprocess.DEVNULL)
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for a in ('house', 'aerial', 'photos', 'build', 'out'): ap.add_argument(a)
-    ap.add_argument('--draft', action='store_true'); ap.add_argument('--steps', default='model,ground,photos,film,check,poster,render,teaser'); ap.add_argument('--sizes', default='1920x1080,1080x1920'); ap.add_argument('--music'); ap.add_argument('--shot'); ap.add_argument('--dur', type=float); ap.add_argument('--clean', action='store_true'); ap.add_argument('--labels', action='store_true'); ap.add_argument('--down', type=float, default=0); ap.add_argument('--jobs', type=int, default=2)
+    ap.add_argument('--draft', action='store_true'); ap.add_argument('--steps', default='model,ground,photos,film,check,poster,render,sound,teaser'); ap.add_argument('--sizes', default='1920x1080,1080x1920'); ap.add_argument('--music'); ap.add_argument('--shot'); ap.add_argument('--dur', type=float); ap.add_argument('--clean', action='store_true'); ap.add_argument('--patch', default=''); ap.add_argument('--labels', action='store_true'); ap.add_argument('--down', type=float, default=0); ap.add_argument('--jobs', type=int, default=2)
     o = ap.parse_args(); H = json.load(open(o.house)); os.makedirs(o.build, exist_ok=True); os.makedirs(o.out, exist_ok=True); py = lambda s, *a: sh('nice', sys.executable, os.path.join(HERE, s), *a); times = {}; tools(); steps = [] if o.shot else o.steps.split(','); name = H['id'].replace('_', '-')
     if o.shot:
         F = json.load(open(f'{o.build}/film.json')); a, b = F['shots'][o.shot] if o.shot in F['shots'] else map(float, o.shot.split(':'))
@@ -65,7 +70,7 @@ def main():
             for s in ('upper', 'ground'): sh('cp', f'{o.build}/lm_closed.png', f'{o.build}/lm_{s}.png')      # never seen: without a plan the house stays shut
     def photos():
         with ThreadPoolExecutor(o.jobs) as ex: list(ex.map(lambda r: py('photo_room.py', o.house, r, o.photos, o.build), H.get('photos', {})))
-    step('model', model); step('ground', lambda: py('site_ground.py', o.house, o.aerial, o.build)); step('photos', photos); step('film', lambda: py('film.py', o.house, o.build)); F = json.load(open(f'{o.build}/film.json')); T = F['T']; rep = dict(house=H['title'], seconds=T, ok=True, formats={})
+    step('model', model); step('ground', lambda: py('site_ground.py', o.house, o.aerial, o.build)); step('photos', photos); step('film', lambda: py('film.py', o.house, o.build)); F = json.load(open(f'{o.build}/film.json')); T = F['T']; rep = dict(house=H['title'], seconds=T, ok=True, formats={}); old = f'{o.out}/checks.json'; rep = json.load(open(old)) if 'check' not in steps and os.path.exists(old) else rep; tf = f'{o.out}/times.json'; times.update({k: v for k, v in (json.load(open(tf)) if os.path.exists(tf) else {}).items()})
     def check():
         for s in o.sizes.split(','):
             f = f'{o.build}/check_{s}.json'; w, h = s.split('x'); sh('nice', 'node', NODE, 'check', w, h, f, o.build, f'&scene=house&T={T}', stdout=subprocess.DEVNULL); R = json.load(open(f)); bad = {}
@@ -79,11 +84,24 @@ def main():
         if not os.path.exists(music): sh('curl', '-sf', '-m', '120', '-o', music, MUSIC)
         cut = round((F['brand']['a'] - .1) * 30) / 30; J = [(s, b) for s in o.sizes.split(',') for b in ('shared', 'brand', 'plain')]; part = lambda s, b: f'{o.build}/part_{s}_{b}.mp4'
         def one(j): s, b = j; render(s, part(s, b), o.build, f'&T={T}&from=0&to={cut}' if b == 'shared' else f"&T={T}&from={cut}&to={T}&brand={int(b == 'brand')}")
-        with ThreadPoolExecutor(o.jobs) as ex: list(ex.map(one, J))
+        def patch(s):
+            """only the seconds that changed: a new piece between two key frames of the shared part, the rest copied"""
+            a, b = [float(v) for v in o.patch.split(':')]; p = part(s, 'shared'); d = f'{o.build}/patch_{s}'; os.makedirs(d, exist_ok=True)
+            K = [round(float(l.split(',')[0]) * 30) for l in subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', p], capture_output=True, text=True).stdout.split() if ',K' in l]; n = round(cut * 30)
+            k0 = max(k for k in K if k <= a * 30); k1 = min([k for k in K if k >= b * 30] or [n]); at = [k for k in (k0, k1) if 0 < k < n]
+            sh('ffmpeg', '-v', 'error', '-y', '-i', p, '-c', 'copy', '-f', 'segment', '-segment_frames', ','.join(map(str, at)), '-reset_timestamps', 1, f'{d}/%d.mp4')
+            render(s, f'{d}/new.mp4', o.build, f'&T={T}&from={k0 / 30}&to={k1 / 30}'); L = ([f'{d}/0.mp4'] if k0 else []) + [f'{d}/new.mp4'] + ([f'{d}/{len(at)}.mp4'] if k1 < n else [])
+            open(f'{d}/l.txt', 'w').write(''.join(f"file '{os.path.abspath(f)}'\n" for f in L)); sh('ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', 0, '-i', f'{d}/l.txt', '-c', 'copy', f'{d}/all.mp4')
+            c = int(subprocess.run(['ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', f'{d}/all.mp4'], capture_output=True, text=True).stdout)
+            if c != n: raise SystemExit(f'patch: {c} frames, expected {n}')
+            os.replace(f'{d}/all.mp4', p); shutil.rmtree(d)
+        with ThreadPoolExecutor(o.jobs) as ex: list(ex.map(patch, o.sizes.split(',')) if o.patch else ex.map(one, J))
+    def sounds():
+        music = o.music or f'{o.build}/music_184.mp3'; part = lambda s, b: f'{o.build}/part_{s}_{b}.mp4'
         for s in o.sizes.split(','):
             for b in ('brand', 'plain'):
                 l = f'{o.build}/list.txt'; open(l, 'w').write(''.join(f"file '{os.path.abspath(part(s, p))}'\n" for p in ('shared', b))); raw = f'{o.build}/raw_{s}.mp4'; out = f"{o.out}/{name}_{s}{'' if b == 'brand' else '_unbranded'}.mp4"
-                sh('ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', 0, '-i', l, '-c', 'copy', raw); rep['formats'].setdefault(s, {}).setdefault('sound', {})[os.path.basename(out)] = q = sound(raw, out, music, F, T); rep['ok'] = bool(rep['ok'] and abs(q['lufs'] + 14) <= .7 and q['peak'] <= -1); os.remove(raw)
+                sh('ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', 0, '-i', l, '-c', 'copy', raw); rep['formats'].setdefault(s, {}).setdefault('sound', {})[os.path.basename(out)] = q = sound(raw, out, music, F, T); rep['ok'] = bool(rep['ok'] and abs(q['lufs'] + 14) <= .7 and q['peak'] <= -1); os.remove(raw); small(out, T)
         json.dump(rep, open(f'{o.out}/checks.json', 'w'), indent=1)
     def teaser():
         B = 60 / 118.; q = lambda t: round(t * 30) / 30; L = F['labels']; P = F['photos']; c = F['cards']; end = next((k for k in c if k.get('end')), None); seg = [(c[1]['a'] - .05, 8)]
@@ -97,5 +115,5 @@ def main():
         if not F['shots'].get('open'): return
         t = round(F['shots']['open'][0] + 1, 2)
         for s, z in (('3200x1800', ''), ('1800x3200', '')): w, h = s.split('x'); sh('nice', 'node', NODE, 'stills', w, h, t, o.build, o.build, '&scene=house&still=1&jpg=1', stdout=subprocess.DEVNULL); g = f'{o.build}/still_{s}_{t:04}.jpg'; g = g if os.path.exists(g) else sorted((os.path.join(o.build, q) for q in os.listdir(o.build) if q.startswith(f'still_{s}_')), key=os.path.getmtime)[-1]; shutil.move(g, f'{o.out}/{name}_poster_{s}.jpg')
-    step('poster', poster); step('render', films); step('teaser', teaser); json.dump(times, open(f'{o.out}/times.json', 'w')); print('seconds per step', times)
+    step('poster', poster); step('render', films); step('sound', sounds); step('teaser', teaser); json.dump(times, open(f'{o.out}/times.json', 'w')); print('seconds per step', times)
 if __name__ == '__main__': main()

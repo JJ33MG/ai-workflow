@@ -366,6 +366,9 @@ python3 -m pytest test_house3d.py
 - Music: Mixkit track 184 (<https://assets.mixkit.co/music/184/184.mp3>), Mixkit Free License, 118.0 beats a minute, first beat at
   0.488 s. The whooshes are made from noise in `make_house.py`.
 
+A text changed after the render: `--steps film,check,render,sound,teaser --patch 9:13` renders only those seconds again (about 4 min for
+both formats instead of 50) and copies the rest.
+
 Time, measured on the example (4 cores shared with other renders): light 6.5 to 10 min (draft 1 min), ground 15 s, photos 20 to 30 s
 each, film plan and checks 15 s, one frame of film about 1 s, so roughly an hour and a half of rendering for both formats, all in the
 background. A fresh start from the plan picture alone (7 rooms, 1 floor, hip roof, default furniture): tracing 1 s, draft in 3D 75 s;
