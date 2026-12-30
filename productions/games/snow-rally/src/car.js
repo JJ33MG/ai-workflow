@@ -142,6 +142,8 @@ export function makeCarModel(l, { ghost = false } = {}) {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 5.2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { k: { value: 1 } }, vertexShader: "varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 v; uniform float k; void main(){ vec2 q=max(abs(v)-vec2(.36,.52),0.)/vec2(.64,.48); float a=1.-smoothstep(0.,1.,length(q)); gl_FragColor=vec4(.03,.05,.10,a*a*.72*k); }" })); sh.position.y = 0.04; if (!ghost) root.add(sh);
   root.traverse((o) => { if (o.isMesh) { if (o !== sh) o.layers.enable(LAYER_MIRROR); if ((o === opaque || wheels.some((w) => w.w === o)) && !ghost) { o.castShadow = true; o.receiveShadow = true; } } });
   return { root, body, wheels, beam, shade: sh, u, spin: 0,
+    /** Another body takes its place: give back what only this car used. */
+    free() { opaque.geometry.dispose(); wg.dispose(); mat.dispose(); tex?.dispose(); beam.geometry.dispose(); beam.material.dispose(); sh.geometry.dispose(); sh.material.dispose(); },
     /** Put the model where the simulation says. st: { x, y, z, h, steer, speed, pitch, roll, up } */
     pose(st, dt) {
       root.position.set(st.x, st.y, st.z); root.rotation.set(st.pitch, st.h, st.roll, "YXZ"); this.spin += st.speed * dt / AXLE.r;

@@ -231,7 +231,8 @@ export function stepCar(c, input, T, dt = STEP) {
   if (c.down > 0) return;
   // back to the road only when it is hopeless: down in the canyon, far off, or standing still against something
   const pit = T.gapAt(c.s, 6), lost = T.pitLost(c) || (pit && !pit.floor && c.y < T.yAt(pit.a) - 9) || (T.deckAt(c.s) && c.y < T.yAt(c.s) - 3.2) || T.drowned(c.s, c.d, c.x, c.z, c.y), far = Math.abs(c.d) > T.limit(c.s) + 27;
-  c.stuck = input.gas > 0.3 && Math.hypot(c.vx, c.vz) < 1.6 && !c.air ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
+  // (or bouncing on top of something: hanging in the air without moving on)
+  c.stuck = Math.hypot(c.vx, c.vz) < 1.6 && (c.air ? c.airTime > 1.2 : input.gas > 0.3) ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
   if (lost) { c.event = { grade: "crash", kind: pit?.floor === "lava" || T.pool ? "lava" : T.sea && c.y < T.sea.y ? "sea" : "fall", n: 20, x: c.x, z: c.z }; c.crashes++; respawn(c, T); c.speed = c.vf; return; }
   if (far || c.stuck > 1.6) { respawn(c, T); return; }
   c.comp *= 1 - 5 * dt; c.bump *= 1 - 4 * dt;

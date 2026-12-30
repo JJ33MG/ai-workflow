@@ -1,0 +1,7 @@
+// Win chance per level with the career's own drivers, and the slowest and fastest legal car: node tools/season_odds.mjs [course] [races]
+import { makeTrack } from "../src/track.js"; import { ORDER, courseOf } from "../src/courses.js"; import * as P from "../src/physics.js"; import { race } from "./sim.mjs"; import { newCareer, nextRace } from "../src/career.js"; import { SAFE } from "../src/garage.js";
+const n = Number(process.argv[3] ?? 20), end = (i) => Object.fromEntries(Object.entries(SAFE).map(([k, v]) => [k, k === "mass" ? 1 : v[i]]));
+for (const k of (process.argv[2] ?? ORDER.join()).split(",")) { const T = makeTrack(courseOf(k)), ref = P.referenceRun(T).time, seed = T.seed;
+  const go = (lv, pl, spec = null) => { let w = 0, pts = 0, lost = 0, air = 0; for (let i = 1; i <= n; i++) { const c = { ...newCareer(i * 7919, lv), calendar: [k] }, r = nextRace(c); T.seed = r.seed; const x = race(T, ref, lv, pl, i, null, { drivers: r.drivers, spec }); w += x.place === 1; pts += x.place; lost += x.crashes; if (!x.done) air++; } T.seed = seed; return `${Math.round(w / n * 100)}% (${(pts / n).toFixed(1)}, cr ${(lost / n).toFixed(1)}${air ? ", NOT FINISHED " + air : ""})`; };
+  console.log(k.padEnd(7), "beg/beg", go("beginner", "beginner"), "| ama/ave", go("amateur", "average"), "| pro/exp", go("professional", "expert"), "| ama/ave slow", go("amateur", "average", end(0)), "fast", go("amateur", "average", end(1)), "| pro/exp slow", go("professional", "expert", end(0)), "fast", go("professional", "expert", end(1)));
+}
