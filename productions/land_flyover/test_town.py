@@ -47,12 +47,12 @@ def test_words_for_a_town_you_are_in():
     from test_film_v2 import LANDF
     T = lambda **k: dict(LANDF, near=dict(LANDF['near'], town=dict(name='Crescent City', straight_mi=.7, drive_mi=.6, xy=[0, 0], **k)))
     a, b, c = T(inside=True), T(inside=None), T(inside=False); title = lambda f: v2.moments(f)[0]
-    assert title(a)['v'].endswith(' in Crescent City') and title(a)['labels'] == ['Centre of Crescent City, 0.6 miles by road']
-    assert title(b)['v'].endswith(' near Crescent City') and title(b)['labels'] == ['Centre of Crescent City, 0.6 miles by road']        # close by and unknown: true either way
+    assert title(a)['v'].endswith(' in Crescent City') and title(a)['labels'] == ['Center of Crescent City, 0.6 miles by road']
+    assert title(b)['v'].endswith(' near Crescent City') and title(b)['labels'] == ['Center of Crescent City, 0.6 miles by road']        # close by and unknown: true either way
     assert title(c)['labels'] == ['Crescent City, 0.6 miles by road']
     row = lambda f: {k: v for k, v, _ in mo.sheet_rows(f)}['Town & schools']
-    assert row(b).startswith('Centre of Crescent City ≈ 0.6 miles by road')
-    assert row(a).startswith('in Crescent City, ≈ 0.6 miles by road to its centre') and row(c).startswith('Crescent City ≈ 0.6 miles by road')
+    assert row(b).startswith('Center of Crescent City ≈ 0.6 miles by road')
+    assert row(a).startswith('in Crescent City, ≈ 0.6 miles by road to its center') and row(c).startswith('Crescent City ≈ 0.6 miles by road')
 
 
 if __name__ == '__main__':

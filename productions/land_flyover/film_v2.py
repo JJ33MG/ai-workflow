@@ -153,14 +153,14 @@ def town_label(town):
     """The way to town. The measured point is the town's centre: for a lot in the town, or so close that the data does not
     say, the label names it, else the film says "in Immokalee" and "1.2 miles to Immokalee"."""
     d = town.get('drive_mi')
-    name = ('Centre of ' if town.get('inside') or _close(town) else '') + town['name']
+    name = ('Center of ' if town.get('inside') or _close(town) else '') + town['name']
     return f"{name}, {miles(d)} by road" if d else f"{name}, {miles(town['straight_mi'])} in a straight line"
 
 
 def town_row(town):
     """The same for the sheet."""
     d = town.get('drive_mi'); by = f"≈ {miles(d)} by road" if d else f"{miles(town['straight_mi'])} in a straight line"
-    return f"in {town['name']}, {by} to its centre" if town.get('inside') else f"{'Centre of ' if _close(town) else ''}{town['name']} {by}"
+    return f"in {town['name']}, {by} to its center" if town.get('inside') else f"{'Center of ' if _close(town) else ''}{town['name']} {by}"
 
 
 # ---------------------------------------------------------------- the moments

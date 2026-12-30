@@ -109,5 +109,5 @@ def test_a_plan_leaves_out_what_was_not_given_and_one_floor_opens_up():
 
 def test_a_house_in_town_is_not_told_the_town_is_miles_away():
     import film; t = dict(name='Immokalee', miles='1.2 miles', xy=[1, 2])
-    a = film.town_card(dict(place='12.9 acres in Immokalee, Florida', town=t)); assert (a['k'], a['s'], a['show']['label']) == ('Town centre', 'by road to the centre of Immokalee', 'Town centre')
+    a = film.town_card(dict(place='12.9 acres in Immokalee, Florida', town=t)); assert (a['k'], a['s'], a['show']['label']) == ('Town center', 'by road to the center of Immokalee', 'Town center')
     b = film.town_card(dict(place='12.9 acres near Boone', town=dict(t, name='Mabel'))); assert (b['k'], b['s']) == ('Nearest town', 'by road to Mabel')

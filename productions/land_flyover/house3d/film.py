@@ -16,8 +16,8 @@ def town_card(S):
     """S['town'] = {name, miles, xy, inside}: xy and miles run to the town's centre (Overture's point). A house in the town
     never hears that the town lies 1.2 miles away."""
     t = S['town']; near = t.get('inside') or t['name'] in S.get('place', '').split(',')[0]
-    return dict(k='Town centre' if near else 'Nearest town', v=t['miles'], s=f"by road to {'the centre of ' if near else ''}{t['name']}", src=t.get('src', 'Open road data (Overture Maps, OpenStreetMap)'),
-                show=dict(kind='town', xy=t['xy'], label='Town centre' if near else t['name']))
+    return dict(k='Town center' if near else 'Nearest town', v=t['miles'], s=f"by road to {'the center of ' if near else ''}{t['name']}", src=t.get('src', 'Open road data (Overture Maps, OpenStreetMap)'),
+                show=dict(kind='town', xy=t['xy'], label='Town center' if near else t['name']))
 
 def dirv(az, p): a, p = np.radians(az), np.radians(p); return np.array([-np.sin(a) * np.cos(p), -np.sin(p), np.cos(a) * np.cos(p)])
 def ndc(X, to, d, az, p, fov, asp):
@@ -81,7 +81,7 @@ def make(H, B, O, cams):
         for i, (az, p) in enumerate(Z): key(f, t_in + (t_out - t_in) * i / n, pc, far * (1.05 - .05 * i / n) * (1.3 if f == 'port' and i == n and ids[-1:] == ['town'] else 1), az, p, 32, fit(plot, pc, az, p, 32, f, BOX[f]['plot'])[1])
         d2, s2 = fit(body, mid, a1, 46, 32, f, (.20, .12, .80, .72) if f == 'land' else (.08, .16, .92, .60)); key(f, t_house, mid, d2 * 1.12, a1, 46, 32, s2)
     if S.get('built'): cards.append(dict(S['built'], a=t_out + .2, b=t_house - 2.1, show=dict(kind='house', label=S['built'].get('label', 'The house'))))
-    INK = dict(ink=True); src = S.get('plan_source', 'Built from the floor plan. Furniture simplified, colours approximate.'); names = lambda k: [r for r in B['labels'] if r['floor'] == k and not r['quiet']]
+    INK = dict(ink=True); src = S.get('plan_source', 'Built from the floor plan. Furniture simplified, colors approximate.'); names = lambda k: [r for r in B['labels'] if r['floor'] == k and not r['quiet']]
     t = t_house; Lb = {}; tr = dict(closed=[[0, 1]], upper=[[0, 0]], ground=[[0, 0]], exposure=[[0, .92]], paper=[[t_house - 3.3, 0], [t_house - 1.1, 1]], line=[[0, 1], [t_out + .6, 1], [t_out + 2.6, 0]]); az_h = dict(land=FA - 30, port=FA - 6) if long_ns else dict(land=FA - 24, port=FA + 84)
     sw = lambda n, *p: tr.setdefault(n, []).extend([[float(a), float(b)] for a, b in p])
     if plan:

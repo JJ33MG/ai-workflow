@@ -3785,7 +3785,7 @@
    "src": "Historic American Buildings Survey, HABS FL-612-A",
    "label": "Main house"
   },
-  "plan_source": "Built from the measured drawings HABS FL-612-A, Library of Congress. Furniture simplified, colours approximate.",
+  "plan_source": "Built from the measured drawings HABS FL-612-A, Library of Congress. Furniture simplified, colors approximate.",
   "rooms": [
    "living",
    "dining",
@@ -3843,7 +3843,7 @@
    }
   },
   "closing": "Main house of 1926 on 12.9 acres, Immokalee, Florida",
-  "credits": "House: measured drawings and photos HABS FL-612-A, Library of Congress (photos Robert Lawson, 2020, tinted). Aerial photo: USGS / USDA NAIP, February 2023. Land: Collier County Property Appraiser via Florida Department of Revenue, USGS lidar, FEMA NFHL, Overture Maps, \u00a9 OpenStreetMap contributors. The outline is the mapped tax parcel, not a survey. House built from the drawings; furniture and grounds simplified, colours approximate.",
+  "credits": "House: measured drawings and photos HABS FL-612-A, Library of Congress (photos Robert Lawson, 2020, tinted). Aerial photo: USGS / USDA NAIP, February 2023. Land: Collier County Property Appraiser via Florida Department of Revenue, USGS lidar, FEMA NFHL, Overture Maps, \u00a9 OpenStreetMap contributors. The outline is the mapped tax parcel, not a survey. House built from the drawings; furniture and grounds simplified, colors approximate.",
   "labelScale": {
    "land": 0.94,
    "port": 1.3

@@ -74,7 +74,7 @@ def acres_txt(a):
 
 
 def is_home(f):
-    """A house on a subdivision lot (product "Home neighbourhood video"): improvements on the tax roll, at most 2 acres,
+    """A house on a subdivision lot (product "Home neighborhood video"): improvements on the tax roll, at most 2 acres,
     and a residential state land-use code (A single-family, B multi-family) when the county gives one."""
     lu = str(f.get('land_use') or '').strip().upper()
     return (f.get('imp_value') or 0) > 0 and f['gis_acres'] <= 2 and (not lu or lu[0] in 'AB')
@@ -322,7 +322,7 @@ def overlay(f, cards, public_sample=False):
     sub = []
     if town:
         d = town.get('drive_mi')
-        sub.append(f"approx. {film_v2.miles(d)} drive to {'the centre of ' if town.get('inside') else ''}{town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
+        sub.append(f"approx. {film_v2.miles(d)} drive to {'the center of ' if town.get('inside') else ''}{town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
     sc = near.get('schools') or []
     if sc:
         sub.append(f"school ~{max(1, round(sc[0][1]))} mi")
