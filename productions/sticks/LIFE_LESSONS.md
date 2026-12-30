@@ -100,3 +100,9 @@ heartbreak, tooth, Grandma's visit, power cut, balloon, lost in the shop, bike l
 dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnight, Dad at 5 AM.
 
 **The family (fixed, 29 Dec):** Finn is six and tells every story; Mia is his older sister; Mum; Dad (Rob); Grandpa; Biscuit the dog.
+
+**What the numbers say (30 Dec, 02:25; views of the whole life of a Short, so newer ones are still growing; small sample, a hint and no proof):**
+- Above 500: "Mum cried more than me on my first day of school." 1,212 after 31 hours, "Dad let go of my bike. He didn't tell me." 1,040, "I swallowed my gum" 691, "I spent all my money on Mum's present." 539. Three of these four show love between the child and ONE parent, with a small turn that somebody kept quiet.
+- Under 60: "We took 47 photos for one family picture." 18, "I forgot my one line in the school play" 21, "I got lost in the supermarket" 57: the whole family or the child alone, embarrassment instead of closeness.
+- So: put one parent (or Grandpa) and the child in the title, and the thing nobody said. Test it on the next six and compare at 48 hours.
+- The first Short in the new style (S3E1, online 29 Dec 19:45) showed 0 views after 6 hours; it is public. Judge at 48 hours (31 Dec 19:45), not before.
