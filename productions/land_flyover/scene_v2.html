@@ -74,7 +74,7 @@ const P = new URLSearchParams(location.search);
 const W = +P.get('w') || 1920, H = +P.get('h') || 1080;
 const FMT = P.get('fmt') || (H > W ? 'port' : W > H ? 'land' : 'sq');
 const PORT = FMT === 'port', SQ = FMT === 'sq', LAND = FMT === 'land';
-const CLEAN = !!P.get('clean');
+const CLEAN = !!P.get('clean'), WASH = !!P.get('wash');      // wash=1: a clean film that keeps the washes on the land (flood, gentle ground)
 const ZM = +P.get('zm') || 1;                                  // zoom-out multiplier (frame checks raise it)
 const LO = CLEAN ? 0 : (P.has('lo') ? +P.get('lo') : (LAND ? 0.12 : 0));        // the parcel sits this share of the width right of centre
 const VO = CLEAN ? 0 : (P.has('vo') ? +P.get('vo') : (PORT ? 0.13 : SQ ? 0.12 : 0.05));   // and this share of the height above it
@@ -462,7 +462,7 @@ function poseShot(s, t) {
   uniforms.fogNear.value = r * 1.0; uniforms.fogFar.value = r * 4.5;
   uniforms.lineK.value = Math.min(film.spot ? 1.5 : 1.15, Math.max(0.9, r / (14 * RP)));               // the line stays visible in the wide shots
   let fill = 0, tg_ = 0, tf = 0, tn = 0, tp = 0, tz = 0;
-  if (!CLEAN) for (const m of MOMENTS) {
+  if (!CLEAN || WASH) for (const m of MOMENTS) {
     if (m.shot !== s.id || !m.show) continue;
     const o = opOf(m, t);
     if (m.show.kind === 'fill') fill = Math.max(fill, o * 0.28);

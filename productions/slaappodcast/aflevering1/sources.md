@@ -1,0 +1,30 @@
+# Sources, "The Lamplighter" (trial episode)
+
+**How this was checked.** Every claim was looked up on 30 December 2026 through web search, and the search tool's quotes and summaries of the pages were read. The pages themselves were NOT opened: this machine's network refused them, and no other route was taken. Before publication somebody should open each link once.
+"Weak pair" means that the two pages may go back to the same origin, or that one of them is a minor site.
+
+| # | Paragraph(s) | Claim in the script | Source 1 | Source 2 | Note |
+|---|---|---|---|---|---|
+| 1 | 4, 5 | Lamplighters lit gas lamps by hand every evening with a pole that carried a flame | https://www.londonmuseum.org.uk/collections/london-stories/gas-lamps-illuminated-london/ | https://1900s.org.uk/lamp-lighter.htm | The second is a memoir of the early 1900s |
+| 2 | 6 | Before the mantle, street gas lamps burned with an open flame: batswing (narrow slit) and fishtail burners | https://www.nps.gov/parkhistory/online_books/hcrs/myers/plate1.htm | https://collection.ingeniumcanada.org/en/id/1998.0340.001 | Also Merriman, Gas Burners: https://www.gutenberg.org/files/37928/37928-h/37928-h.htm |
+| 3 | 8 | The bar on the post was a rest for the ladder | https://en.wikipedia.org/wiki/Lamplighter | https://thevictorianist.blogspot.com/2010/10/victorian-lamplighter.html | |
+| 4 | 9 | Before gas: dark streets, some oil lamps, the moon | https://www.londonmuseum.org.uk/collections/london-stories/gas-lamps-illuminated-london/ | https://www.english-heritage.org.uk/visit/inspire-me/blog/blog-posts/history-of-lighting/ | The candle in a window is marked "perhaps" |
+| 5 | 9 | The moon was called the "parish lantern" | https://greensdictofslang.com/entry/kxqpcpa | https://wehd.com/farmer/Parish-lantern.html | A slang and dialect name; not specific to London |
+| 6 | 10 | Winsor lit part of Pall Mall with gas in 1807 | https://www.gracesguide.co.uk/Gas-Light_and_Coke_Co | https://thehistoryoflondon.co.uk/?p=5872 | Month disputed (January or June), so no month is given |
+| 7 | 11 | Pall Mall is named after a 17th-century ball and mallet game played there | https://en.wikipedia.org/wiki/Pall_Mall,_London | https://www.merriam-webster.com/wordplay/the-history-of-the-word-mall | |
+| 8 | 12 | Gas Light and Coke Company, royal charter, 1812 | https://en.wikipedia.org/wiki/Gas_Light_and_Coke_Company | https://www.londonmuseum.org.uk/collections/v/object-93504/fred-a-winsor-originator-of-public-gas-lighting-founder-of-the-gas-light-and-coke-company-incorporated-by-charter-ad-1812 | |
+| 9 | 13 | Westminster Bridge lit by gas at the very end of 1813 | https://www.gracesguide.co.uk/Gas_Lighting | https://www.londonmuseum.org.uk/collections/london-stories/gas-lamps-illuminated-london/ | EBSCO gives New Year's Day 1813; most sources give 31 December |
+| 10 | 14 | Gasholders floated in water tanks, rising as they filled and sinking as gas was used | https://en.wikipedia.org/wiki/Gas_holder | https://heritagecalling.com/2020/07/15/a-brief-introduction-to-gasholders | |
+| 11 | 15 | The tide reaches central London; two high and two low tides a day | https://en.wikipedia.org/wiki/Tideway | https://ntslf.org/node/4 | The second gives the pattern around the UK in general |
+| 12 | 16 | In cold weather people often bought a baked potato to warm their hands | https://dl.tufts.edu/teiviewer/parent/73666f96f/chapter/c13s10 | https://www.londonmuseum.org.uk/collections/london-stories/henry-mayhew-brings-victorian-london-life/ | Weak pair: the first is Mayhew himself, the museum page is about Mayhew |
+| 13 | 18 | Plane bark comes off in flakes and leaves paler patches | https://gwct.org.uk/wildlife/species-of-the-month/2017/london-plane-tree/ | https://www.londonmuseum.org.uk/collections/london-stories/whats-london-plane-tree/ | The exact colours (cream, grey, green) are descriptive |
+| 14 | 19 | Berkeley Square planes, thought to have been planted in 1789, still standing | https://historicengland.org.uk/listing/the-list/list-entry/1000516 | https://en.wikipedia.org/wiki/Berkeley_Square | A 1907 guide already says "it is said", hence "thought to have been" |
+| 15 | 20 | Bow bell rang at nine for hundreds of years, and still did in the 19th century | https://thehistoryoflondon.co.uk/?p=1115 | https://time.com/archive/6753033/great-britain-bow-bells | The end year 1876 has one source and is not in the script |
+| 16 | 21 | Curfew comes from old French, "cover the fire" | https://www.etymonline.com/word/curfew | https://www.merriam-webster.com/wordplay/a-short-history-of-curfew | Standard derivation; the OUP blog mentions one old dissenting view |
+| 17 | 23 | Stevenson's poem: child, window, tea nearly ready, sun gone, lamplighter with lantern and ladder | https://en.wikipedia.org/wiki/The_Lamplighter_(poem) | https://www.gutenberg.org/ebooks/136 | Paraphrased, not quoted; 1885 |
+| 18 | 25 | More than a thousand gas lamps left in London, looked after by a small team | https://www.centrica.com/media-centre/stories/2025/lighting-up-london-for-200-years/ | https://londonist.com/london/features/london-by-gaslight | Figures differ: 1,100 (British Gas, 2025), about 1,300 (Londonist). The voice sample's "thirteen hundred" was therefore dropped |
+| 19 | 25 | Clocks in the lamps bring up the light and are wound every two weeks | https://www.centrica.com/media-centre/stories/2025/lighting-up-london-for-200-years/ | https://www.dawn.com/news/1160247 | Dawn/AFP 2015: about half the lamps then had such clocks, hence "many" |
+
+Looked up but left out: link boys and torch extinguishers (cut for length), pipes made from musket barrels, the number of lamps in the 1820s (sources disagree by a factor of ten), 25,000 Victorian lamplighters (one source), the hiss of a gas lamp and gasholders filling by day (not confirmed), pelicans in St James's Park (confirmed, not needed).
+
+Imagined, and worded as such ("imagine", "perhaps", "picture"): the evening, the rain, the lamplighter himself, the potato seller, the room with the embers, the window and the nod.

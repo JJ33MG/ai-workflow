@@ -36,3 +36,9 @@ Eerst de kosten van de stem per uur narekenen. Jarne: een keer account + Stripe-
 
 Bronnen: support.spotify.com/us/creators (spotify-partner-program, setting-up-subscriptions, monetization-policies), podcastcharts.byspotify.com,
 ibtimes.co.uk (Nicolai), slumberstudios.com/partners/advertising, omr.com, ppc.land, podnews.net (Inception Point), 404media.co (YouTube vol met dezelfde soort).
+
+## Automatisch plaatsen (30 dec, webonderzoek)
+
+- Spotify haalt nieuwe afleveringen vanzelf op uit een RSS-feed van een externe host. Onze eigen server kan zo'n feed maken: gratis afleveringen kunnen dus zonder handwerk online.
+- Voor geld moet de show bij Spotify for Creators zelf staan (voor lidmaatschappen ook Megaphone); een show die alleen via een feed binnenkomt, telt niet. Daar is geen automatische upload voor gevonden. Dus: elke aflevering is één keer met de hand opladen (bestand, titel, tekst), of eerst gratis via een feed testen zonder geld.
+- Bronnen: support.spotify.com (Monetizing your show with Spotify for Creators), thepodcastconsultant.com/blog/spotify-for-creators, buzzsprout.com/blog/submit-podcast-spotify. De drempels verschillen per pagina: voor de start de live pagina lezen.
