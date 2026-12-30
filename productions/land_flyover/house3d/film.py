@@ -12,6 +12,13 @@ from shapely.ops import unary_union
 BEAT, FIRST = 60 / 118.0, .488                                                        # Mixkit track 184, measured
 snap = lambda t: FIRST + round((t - FIRST) / BEAT) * BEAT
 ASP = dict(land=16 / 9, port=9 / 16)
+def town_card(S):
+    """S['town'] = {name, miles, xy, inside}: xy and miles run to the town's centre (Overture's point). A house in the town
+    never hears that the town lies 1.2 miles away."""
+    t = S['town']; near = t.get('inside') or t['name'] in S.get('place', '').split(',')[0]
+    return dict(k='Town centre' if near else 'Nearest town', v=t['miles'], s=f"by road to {'the centre of ' if near else ''}{t['name']}", src=t.get('src', 'Open road data (Overture Maps, OpenStreetMap)'),
+                show=dict(kind='town', xy=t['xy'], label='Town centre' if near else t['name']))
+
 def dirv(az, p): a, p = np.radians(az), np.radians(p); return np.array([-np.sin(a) * np.cos(p), -np.sin(p), np.cos(a) * np.cos(p)])
 def ndc(X, to, d, az, p, fov, asp):
     f = dirv(az, p); c = np.asarray(to, float) - f * d; r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f); q = np.asarray(X, float) - c; z = q @ f; k = 1 / np.tan(np.radians(fov / 2)); return np.c_[q @ r / z * k / asp, q @ u / z * k]
@@ -61,7 +68,7 @@ def make(H, B, O, cams):
     ids = [i for i in S.get('facts', ['size', 'frontage', 'elevation', 'flood', 'town']) if i == 'town' and S.get('town') or any(c['id'] == i for c in O['cards'])]; t = snap(5.3); step = 8 * BEAT; t_in = t
     cards.append(dict(k=S.get('kind', 'The house and its land'), v=S.get('title', H['title']), s=S.get('place', H['place']), src=S.get('notice', ''), a=.7, b=t - .1))
     for i in ids:
-        if i == 'town': c = dict(k='Nearest town', v=S['town']['v'], s=S['town']['s'], src=S['town']['src'], show=dict(kind='town', xy=S['town']['xy'], label=S['town']['label']))
+        if i == 'town': c = town_card(S)
         else:
             c0 = next(c for c in O['cards'] if c['id'] == i); c = {k: c0.get(k) for k in ('k', 'v', 's', 'src')}; sh = c0.get('show'); c.update(S.get('fact_text', {}).get(i, {}))
             if sh: c['show'] = sh

@@ -107,6 +107,23 @@ def pieces(lot, roads, neighbours=(), reach=25.0, centre=0.0):
     return out
 
 
+def road_names(by, least=5.0, keep=()):
+    """{road name or None: metres} -> {access_roads: the two longest names, road_count: every road that counts, one
+    without a name included, unnamed_longest}. The same rule for the US, Flanders and the Netherlands."""
+    by = {n: m for n, m in by.items() if m > least or n in keep}
+    names = sorted((n for n in by if n), key=lambda n: -by[n]); rest = by.get(None, 0.0)
+    return {'access_roads': names[:2], 'road_count': len(by), 'unnamed_longest': bool(names) and rest > by[names[0]]}
+
+
+def along_text(f, name=str, word='along'):
+    """"along A and B"; with more roads than names never the whole length on the names: "along 3 roads, the longest
+    stretch on A"."""
+    names = [n for n in f.get('access_roads') or [] if n]
+    if names and (f.get('road_count') or 0) > len(names):
+        return f"along {f['road_count']} roads, " + ('one of them ' if f.get('unnamed_longest') else 'the longest stretch on ') + name(names[0])
+    return f'{word} ' + ' and '.join(map(name, names))
+
+
 def frontage(lot, roads, neighbours=(), reach=25.0, centre=0.0):
     """The facts: frontage_m, access_road, access_roads (longest first, at most two), road_count (how many named roads count), frontage_end (the roads that only
     end at the lot), service_road (True when only a driveway or private lane is mapped here), lines (what the film draws)."""
@@ -122,10 +139,10 @@ def frontage(lot, roads, neighbours=(), reach=25.0, centre=0.0):
                 runs.append(r); total += r.length
                 kinds.setdefault(key[0], {}).setdefault(key[1], 0.0)
                 kinds[key[0]][key[1]] += r.length
-    names = sorted((n for n, k in kinds.items() if n and (sum(k.values()) > 10 or 'end' in k)), key=lambda n: -sum(kinds[n].values()))
-    count, names = len(names), names[:2]
+    got = road_names({n: sum(k.values()) for n, k in kinds.items()}, 10.0, [n for n, k in kinds.items() if 'end' in k])
+    names = got['access_roads']
     joined = linemerge(runs) if len(runs) > 1 else runs[0] if runs else None
-    return {'frontage_m': round(float(total), 1), 'access_road': names[0] if names else None, 'access_roads': names, 'road_count': count,
+    return {'frontage_m': round(float(total), 1), 'access_road': names[0] if names else None, **got,
             'frontage_end': [n for n in names if 'along' not in kinds[n]] or ([''] if kinds and all('along' not in k for k in kinds.values()) else []),
             'service_road': not runs and any((_text(c) or '').lower() == 'service' and g.distance(lot) <= 5 for g, _, c in roads),
             'lines': [[[float(x), float(y)] for x, y in g.simplify(0.3).coords] for g in (getattr(joined, 'geoms', [joined]) if joined is not None else [])]}
@@ -149,10 +166,10 @@ def where(f, public=False, home=False):
     what = 'the street' if home else 'the road'
     end, names = f.get('frontage_end') or [], [n for n in f.get('access_roads') or [] if n]
     along = [n for n in names if n not in end]
-    if (f.get('road_count') or 0) > len(names) and along and not public:       # never the whole length on two names when there are more
-        return f"along {f['road_count']} roads, the longest stretch on {road_name(along[0])}"
     if public or not names:
         return ('at the end of ' + (what if public else 'an unnamed road')) if end and not along else 'along ' + (what if public else 'an unnamed road')
+    if (f.get('road_count') or 0) > len(names) and along:
+        return along_text(dict(f, access_roads=along), road_name)
     parts = (['along ' + ' and '.join(map(road_name, along))] if along else []) + (['at the end of ' + ' and '.join(road_name(n) for n in end)] if end else [])
     return ' and '.join(parts)
 

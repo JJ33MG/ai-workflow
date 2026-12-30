@@ -15,6 +15,7 @@ import copy, io, json, math, os, re, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import sheet_english as en
+import us_frontage
 from photo_tiles import cut_out
 from public_sample import name_leaks, school_kind
 
@@ -194,10 +195,9 @@ def frontage(parcel, roads, reach=12, neighbours=()):
         return {'frontage_m': 0.0, 'access_road': None, 'access_roads': []}
     by = {}
     for g, n in pcs:
-        if n:
-            by[n] = by.get(n, 0) + g.length
-    names = [n for n, L in sorted(by.items(), key=lambda x: -x[1]) if L > 5]
-    return {'frontage_m': round(float(sum(g.length for g, _ in pcs)), 1), 'access_road': names[0] if names else None, 'access_roads': names[:2]}
+        by[n or None] = by.get(n or None, 0) + g.length
+    got = us_frontage.road_names(by); names = got['access_roads']
+    return {'frontage_m': round(float(sum(g.length for g, _ in pcs)), 1), 'access_road': names[0] if names else None, **got}
 
 
 def frontage_edge(parcel, roads, reach=12, neighbours=()):
@@ -385,7 +385,7 @@ def make_cards(f, public_sample=False):
     if fr >= 5:
         names = f.get('access_roads') or []
         cards.append({'k': f'{kind.title()} frontage', 'v': f'≈ {dist_text(fr)}',
-                      's': f'of {kind} frontage · GRB road data' if public_sample else ('on ' + ' and '.join(names)) if names else 'on an unnamed public road (GRB)'})
+                      's': f'of {kind} frontage · GRB road data' if public_sample else us_frontage.along_text(f, word='on') if names else 'on an unnamed public road (GRB)'})
     else:
         cards.append({'k': 'Road frontage', 'v': 'None found', 's': 'No public road in the GRB along the boundary · check access'})
     fs = flood_summary(f.get('flood'))
@@ -585,7 +585,7 @@ def moments(f, public_sample=False):
     roads = 'GRB road map, Digitaal Vlaanderen'
     if fr >= 5:
         names = [n for n in (f.get('access_roads') or []) if n]
-        s = ('The side of the lot along the street.' if home else 'The sides of the lot along a public road.') if public_sample or not names else 'Along ' + ' and '.join(names) + '.'
+        s = ('The side of the lot along the street.' if home else 'The sides of the lot along a public road.') if public_sample or not names else 'A' + us_frontage.along_text(f)[1:] + '.'
         out.append({'id': 'frontage', 'k': kf, 'v': f'≈ {dist_text(fr)}', 's': s, 'src': roads, 'labels': [dist_text(fr)]})
     else:
         out.append({'id': 'frontage', 'k': kf, 'v': 'None found', 's': 'No public road touches the boundary. Check the right of way.', 'src': roads})
@@ -822,7 +822,7 @@ def sheet_rows(f):
     dem = 'DHM Vlaanderen II, 1 m lidar terrain model' if f.get('dem') == '1m' else 'DHM Vlaanderen I, 5 m (no 1 m lidar for this parcel)'
     rows.append(('Elevation & slope', f"{e[0]:.1f}–{e[1]:.1f} m above sea level (TAW) · median slope {s['median_pct']:.0f}% · under 15%: {area_text(s['acres_lt15'] * ACRE)} · 15–30%: {area_text(s['acres_15_30'] * ACRE)} · 30%+: {area_text(s['acres_ge30'] * ACRE)}", f'{dem} ({DV})'))
     fr = f.get('frontage_m') or 0
-    rows.append(('Road frontage', (f"≈ {dist_text(fr)}" + (' on ' + ' and '.join(f['access_roads']) if f.get('access_roads') else ' on an unnamed public road')) if fr >= 5
+    rows.append(('Road frontage', (f"≈ {dist_text(fr)}" + (' ' + us_frontage.along_text(f, word='on') if f.get('access_roads') else ' on an unnamed public road')) if fr >= 5
                  else 'No public road found along the boundary; check access and rights of way (erfdienstbaarheden).', f'GRB road segments (wegsegment), {DV} + parcel outline'))
     z = f.get('zoning') or {}
     if z.get('status') == 'ok' and z.get('gewestplan'):

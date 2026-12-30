@@ -304,7 +304,7 @@ def sheet_rows(f):
     rows.append(('Landslide hazard', c.get('landslide', 'Not in this sheet: ask the N.C. Geological Survey (landslidesncgs.org covers part of the mountains).'), 'N.C. Geological Survey (DEQ)'))
     near = f.get('near') or {}
     t = near.get('town')
-    parts = [f"{t['name']} ≈ {film_v2.miles(t['drive_mi'])} by road" if t.get('drive_mi') else f"{t['name']} {film_v2.miles(t['straight_mi'])} in a straight line"] if t else []
+    parts = [film_v2.town_row(t)] if t else []
     parts += [f'{n} {film_v2.miles(d)} (straight line)' for n, d in (near.get('schools') or [])[:2]]
     if near.get('grocery'):
         parts.append(f"grocery: {near['grocery'][0]} {film_v2.miles(near['grocery'][1])}")

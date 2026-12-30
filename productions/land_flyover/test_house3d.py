@@ -106,3 +106,8 @@ def test_a_broken_tile_in_the_aerial_is_mended_and_a_good_one_left_alone():
 def test_a_plan_leaves_out_what_was_not_given_and_one_floor_opens_up():
     a, b = [[0, 0], [10, 0], [10, 10], [0, 10]], [[10.4, 0], [20, 0], [20, 6], [10.4, 6]]; f = trace_plan.outline([a, b], .4); assert len(f) == 1 and abs(Polygon(f[0]).area - (10.8 * 10.8 + 9.6 * 6.8 + .0)) < 3 and not Polygon(f[0]).contains(__import__('shapely').Point(15, 9)); assert trace_plan.written(12 + 3.5 / 12) == "12'3½\"" and trace_plan.written(12) == "12'0\""
     H = dict(units='ft', ground=-1.2, wall=.4, floors=[dict(level=0, height=8, footprint=f, rooms=[dict(id='a', name='A', poly=a), dict(id='b', name='B', poly=b)], openings=[])], roofs=[dict(group='roof', type='hip', x=[-.4, 20.4], z=[-.4, 10.4], plate=8, ridge=12, over=1)], furniture=[]); M = house3d.build(H)[0]; assert {q['grp'] for q in M.F if q['mat'] == 'ceil'} == {'roof'}
+
+def test_a_house_in_town_is_not_told_the_town_is_miles_away():
+    import film; t = dict(name='Immokalee', miles='1.2 miles', xy=[1, 2])
+    a = film.town_card(dict(place='12.9 acres in Immokalee, Florida', town=t)); assert (a['k'], a['s'], a['show']['label']) == ('Town centre', 'by road to the centre of Immokalee', 'Town centre')
+    b = film.town_card(dict(place='12.9 acres near Boone', town=dict(t, name='Mabel'))); assert (b['k'], b['s']) == ('Nearest town', 'by road to Mabel')

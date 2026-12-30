@@ -505,6 +505,21 @@ def pick_town(div):
     return towns.iloc[0] if len(towns) else None
 
 
+def town_of(div, areas, lot):
+    """(the town to name, is the lot in it?). A lot inside a town's outline belongs to that town, also when another town's
+    centre is nearer. None = the town has no outline in the data (a place without its own government), so not known."""
+    t = pick_town(div)
+    A = areas[areas.subtype == 'locality'] if len(areas) else areas
+    for _, a in A.iterrows():
+        if a.geometry.intersection(lot).area >= 0.5 * lot.area:
+            own = div[div['name'] == a['name']].sort_values('dist')
+            if len(own):
+                return own.iloc[0], True
+    if t is None:
+        return None, None
+    return t, False if (A['name'] == t['name']).any() else None
+
+
 def nearest_things(lon, lat, poly_utm, epsg):
     """Towns (with road distance), schools, water and the access road from Overture."""
     d = 0.35
@@ -515,8 +530,13 @@ def nearest_things(lon, lat, poly_utm, epsg):
         div['name'] = div.names.apply(name_of)
         div = div.to_crs(epsg)
         div['dist'] = div.distance(poly_utm.centroid)
-        t = pick_town(div)
-        res['town'] = {'name': t['name'], 'straight_mi': round(float(t.dist) / 1609.34, 1),
+        try:
+            ar = overture('divisions', 'division_area', (lon - d, lat - d, lon + d, lat + d), columns=['names', 'subtype', 'geometry', 'bbox'])
+            ar = ar[ar.subtype == 'locality'].to_crs(epsg); ar['name'] = ar.names.apply(name_of)
+        except Exception as e:
+            log('town outlines failed', e); ar = div.iloc[:0]
+        t, inside = town_of(div, ar, poly_utm)
+        res['town'] = {'inside': inside, 'name': t['name'], 'straight_mi': round(float(t.dist) / 1609.34, 1),
                        'xy': [float(t.geometry.x), float(t.geometry.y)]} if t is not None else None
     except Exception as e:
         res['town'] = None

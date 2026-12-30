@@ -141,6 +141,28 @@ def need(m):
     return max(MIN_READ, PER_WORD * words(m))
 
 
+def in_or_near(town):
+    return (' in ' if town.get('inside') else ' near ') + town['name'] if town else ''
+
+
+def _close(town):
+    return town.get('inside', False) is None and town['straight_mi'] < 3
+
+
+def town_label(town):
+    """The way to town. The measured point is the town's centre: for a lot in the town, or so close that the data does not
+    say, the label names it, else the film says "in Immokalee" and "1.2 miles to Immokalee"."""
+    d = town.get('drive_mi')
+    name = ('Centre of ' if town.get('inside') or _close(town) else '') + town['name']
+    return f"{name}, {miles(d)} by road" if d else f"{name}, {miles(town['straight_mi'])} in a straight line"
+
+
+def town_row(town):
+    """The same for the sheet."""
+    d = town.get('drive_mi'); by = f"≈ {miles(d)} by road" if d else f"{miles(town['straight_mi'])} in a straight line"
+    return f"in {town['name']}, {by} to its centre" if town.get('inside') else f"{'Centre of ' if _close(town) else ''}{town['name']} {by}"
+
+
 # ---------------------------------------------------------------- the moments
 def moments(f, public_sample=False):
     """The film's texts in order: one fact each, in the words a careful estate agent would use."""
@@ -154,14 +176,13 @@ def moments(f, public_sample=False):
     ac = acres_txt(f['gis_acres'])
     out = []
 
-    where = f" near {town['name']}" if town else ''
+    where = in_or_near(town)
     if home and f.get('city'):
         where = f" in {str(f['city']).title()}"
     what = f'Home on {ac} acres' if home else f'{ac} acres of land'
     title = {'id': 'title', 'k': f"{f['county']} County, Texas", 'v': what + where, 's': '', 'src': None}
     if town and not (home and f.get('city')):       # the way to town is drawn on the land, with its distance
-        d = town.get('drive_mi')
-        title['labels'] = [f"{town['name']}, {miles(d)} by road" if d else f"{town['name']}, {miles(town['straight_mi'])} in a straight line"]
+        title['labels'] = [town_label(town)]
     out.append(title)
 
     la = f.get('legal_acres') or None

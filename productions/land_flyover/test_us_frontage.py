@@ -146,6 +146,8 @@ def test_more_roads_than_names_are_counted():
     assert f['access_roads'][0] == 'A Road' and len(f['access_roads']) == 2 and f['road_count'] == 3
     assert uf.where(f) == 'along 3 roads, the longest stretch on A Road'
     assert uf.where(dict(f, road_count=2)).count(' and ') == 1
+    g = uf.frontage(box(0, 0, 200, 100), [(LineString([(-50, -10), (250, -10)]), None, 'residential'), (LineString([(210, -50), (210, 150)]), 'B Road', 'residential')])
+    assert g['road_count'] == 2 and uf.where(g) == 'along 2 roads, one of them B Road'      # a road without a name is a road too
 
 
 if __name__ == '__main__':

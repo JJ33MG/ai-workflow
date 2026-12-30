@@ -322,7 +322,7 @@ def overlay(f, cards, public_sample=False):
     sub = []
     if town:
         d = town.get('drive_mi')
-        sub.append(f"approx. {film_v2.miles(d)} drive to {town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
+        sub.append(f"approx. {film_v2.miles(d)} drive to {'the centre of ' if town.get('inside') else ''}{town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
     sc = near.get('schools') or []
     if sc:
         sub.append(f"school ~{max(1, round(sc[0][1]))} mi")
@@ -334,7 +334,7 @@ def overlay(f, cards, public_sample=False):
         credit1 = [c.replace('Parcel & value:', 'Parcel:') for c in credit1 if not c.startswith('Texas Comptroller')]
         credit2 = credit2.replace(' · Tax is an estimate before exemptions', '')
     home = is_home(f)
-    where = f" near {town['name']}" if town else ''
+    where = film_v2.in_or_near(town)
     if home and f.get('city'):          # a house inside a city: say the city of its address, not the nearest small town
         where = f" in {str(f['city']).title()}"
         sub = [f"{school_kind(sc[0]) if public_sample else sc[0][0]} {sc[0][1]:.1f} mi"] if sc else []
@@ -403,7 +403,7 @@ def sheet_rows(f):
     town = near.get('town')
     tparts = []
     if town:
-        tparts.append(f"{town['name']} ≈ {film_v2.miles(town['drive_mi'])} by road" if town.get('drive_mi') else f"{town['name']} {town['straight_mi']:.0f} mi (straight line)")
+        tparts.append(film_v2.town_row(town))
     for n, d in (near.get('schools') or [])[:2]:
         tparts.append(f"{n} {d:.1f} mi")
     if near.get('grocery'):

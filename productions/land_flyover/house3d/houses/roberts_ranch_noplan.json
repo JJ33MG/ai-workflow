@@ -1522,14 +1522,14 @@
    }
   },
   "town": {
-   "v": "1.2 miles",
-   "s": "by road to Immokalee",
+   "name": "Immokalee",
+   "miles": "1.2 miles",
    "src": "Open road data (Overture Maps, OpenStreetMap)",
    "xy": [
     1397.3,
     -312.2
    ],
-   "label": "Immokalee"
+   "inside": true
   },
   "built": {
    "k": "The main house",
