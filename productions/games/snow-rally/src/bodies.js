@@ -103,7 +103,7 @@ const BODY = {
     bumper(p, 1, 2.1, 0.33, 0.50, 0.86, c.stripe); bumper(p, -1, 2.14, 0.38, 0.59, 0.87, c.stripe); p.add(box(1.2, 0.1, 0.1), BLACK, { r: 0.8, at: M(0, 0.29, 1.97) }); p.add(box(1.2, 0.12, 0.16), BLACK, { r: 0.8, at: M(0, 0.31, -2.0) });
     p.both(() => box(0.11, 0.46, 0.05), RED, { em: -1, r: 0.3, at: M(0.70, 0.86, -2.085, -0.04), snow: 0.2 }); p.add(box(1.24, 0.16, 0.03), BLACK, { r: 0.5, at: M(0, 0.78, -2.085) }); p.add(box(1.2, 0.045, 0.2), c.stripe, { r: 0.4, at: M(0, 1.33, -2.02, 0.1) });
     p.both(() => box(0.012, 0.06, 1.55), c.stripe, { r: 0.4, at: M(0.829, 0.795, 0.02) });
-    doors(p, [0.72, -0.36, -0.86], 0.833, 0.35, 0.82); mirrors(p, c.paint, 0.88, 0.96, 0.52); flaps(p, c); sill(p); pipe(p, -0.5, 0.31, -2.07); aerial(p, -0.3, 1.34, -0.2);
+    doors(p, [0.72, -0.36, -0.86], 0.833, 0.35, 0.82); mirrors(p, c.paint, 0.88, 0.96, 0.52); flaps(p, c); sill(p); pipe(p, -0.5, 0.31, -2.055); aerial(p, -0.3, 1.34, -0.2);
     return { side: 0.835, y: -0.05, k: 0.84, bonnet: [0.928, 0.96, 0.868, 1.5], plateY: 0.485, plateZ: -2.146, tail: [0.78, -2.104] };
   },
   /** Buggy: a slim open tub in a cage of tubes, wheels outside, engine in the open at the back. */
