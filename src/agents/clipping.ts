@@ -23,6 +23,7 @@ import {
 } from "../lib/clipping.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { agentLogger } from "../lib/logger.js";
+import { isActiveBusiness } from "../businesses.js";
 import { clipsInstagram } from "../integrations/instagramClips.js";
 import { postReelToInstagram } from "../integrations/meta.js";
 import { tamePeaks } from "../lib/videoCheck.js";
@@ -328,6 +329,8 @@ const publishing = new Set<string>();
 /** Jarne tapped Publish on an Instagram clip: post the Reel now (Meta needs a minute or two to process it), then mark it
  *  live with its link and tell him on Telegram, because his 30 minutes to submit start then. Runs in the background. */
 export async function publishInstagramClip(videoUrl: string): Promise<string> {
+  // 30 Dec: this Instagram account is PlotFlight's now; a game clip never goes there again.
+  if (!isActiveBusiness("clipping")) throw new Error("Clipping is gestopt; dit Instagram-account is nu van PlotFlight.");
   const clip = (await loadPosted()).find((p) => p.videoUrl === videoUrl && p.platform === "instagram");
   if (!clip) throw new Error("Deze clip is geen Instagram-clip.");
   if (clip.liveAt) throw new Error(`Staat al online: ${clip.postedUrl ?? ""}`);

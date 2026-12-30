@@ -105,37 +105,24 @@ describe("the stats task", () => {
     expect(ig.posts).toHaveLength(1);
     expect(ig.error).toBeUndefined();
   });
-  // Jarne, 14 Dec: clipzss (business clipping) too. Its Instagram (clipssz83) has its own login (instagram.clips, 9 Dec);
-  // its Facebook Page only when one is linked through the normal Page connect. Never a borrowed or invented Page.
-  it("adds clipzss: Instagram from the clips login, Facebook only when its own Page is linked", async () => {
+  // Jarne, 30 Dec: the old clipping Instagram became PlotFlight's (same account id and login); it has no Facebook Page.
+  it("shows PlotFlight's Instagram from the old clips login, without a Facebook Page", async () => {
     settings.set("instagram.clips", { token: "ctok", igId: "IG9", username: "clipssz83", businessId: null, at: "x" });
     const seen: { kind: string; token: string; id: string | null }[] = [];
     const deps = {
-      instagram: async (c: { pageToken: string; instagramId: string | null }) => { seen.push({ kind: "ig", token: c.pageToken, id: c.instagramId }); return { followers: 55, posts: [{ id: "r1", title: "clip", kind: "Reel", url: "u", at: "2026-12-13T12:50:00Z", thumb: "", likes: 3, comments: 0, views: 1500, reach: 1200 }], insights: true }; },
+      instagram: async (c: { pageToken: string; instagramId: string | null }) => { seen.push({ kind: "ig", token: c.pageToken, id: c.instagramId }); return { followers: 55, posts: [], insights: true }; },
       facebook: async (c: { pageId: string }) => { seen.push({ kind: "fb", token: "", id: c.pageId }); return { followers: 9, posts: [], insights: false }; },
     };
-    await socialStatsTask({}, { log }, deps, new Date("2026-12-14T02:00:00Z"));
-    let s = settings.get("social.stats") as { pages: { business: string; page: string; facebook: unknown; facebookMissing?: string; instagram: { username: string; followers: number } | null }[] };
-    const clips = s.pages.find((p) => p.business === "clipping")!;
-    expect(clips.page).toBe("clipzss");
-    expect(clips.instagram).toMatchObject({ username: "clipssz83", followers: 55 });
-    expect(clips.facebook).toBeNull();
-    expect(clips.facebookMissing).toMatch(/clipzss/);
+    await socialStatsTask({}, { log }, deps, new Date("2026-12-30T16:00:00Z"));
+    const s = settings.get("social.stats") as { pages: { business: string; page: string; facebook: unknown; facebookMissing?: string; instagram: { username: string; followers: number } | null }[] };
+    expect(s.pages.map((p) => p.business)).not.toContain("clipping");
+    const pf = s.pages.find((p) => p.business === "plotflight")!;
+    expect(pf).toMatchObject({ page: "PlotFlight", facebook: null, instagram: { username: "plotflight", followers: 55 } });
+    expect(pf.facebookMissing).toMatch(/PlotFlight/);
     expect(seen).toEqual([{ kind: "ig", token: "ctok", id: "IG9" }]);
-
-    // once a clipzss Page is linked, its Facebook numbers come too; Instagram stays on the clips login that posts the reels
-    settings.set("meta.connection.clipping", { pageId: "CP", pageName: "clipzss", pageToken: "ptok", instagramId: "IGX", instagramUsername: "other" });
-    seen.length = 0;
-    await socialStatsTask({}, { log }, deps, new Date("2026-12-14T08:00:00Z"));
-    s = settings.get("social.stats") as typeof s;
-    const again = s.pages.find((p) => p.business === "clipping")!;
-    expect(again.facebook).toMatchObject({ followers: 9 });
-    expect(again.facebookMissing).toBeUndefined();
-    expect(again.instagram?.username).toBe("clipssz83");
-    expect(seen).toContainEqual({ kind: "ig", token: "ctok", id: "IG9" });
   });
 
-  it("leaves clipzss out when neither its Instagram nor a Page is linked", async () => {
+  it("leaves PlotFlight out when its Instagram is not linked", async () => {
     await socialStatsTask({}, { log }, { instagram: async () => { throw new Error("x"); }, facebook: async () => { throw new Error("x"); } }, new Date("2026-12-14T02:00:00Z"));
     expect((settings.get("social.stats") as { pages: unknown[] }).pages).toEqual([]);
   });

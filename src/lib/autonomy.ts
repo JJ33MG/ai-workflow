@@ -15,9 +15,10 @@ export const AUTONOMY_ROWS: { business: string; label: string; platforms: string
   { business: "the-sticks", label: "The Sticks", platforms: ["youtube"] },
   { business: "routify", label: "RoamGem", platforms: ["youtube", "instagram", "facebook"] },
   { business: "etsy-pod", label: "All You Can Wish", platforms: ["instagram", "facebook"] },
-  { business: "clipping", label: "clipzss", platforms: ["instagram"] },
+  // 30 Dec: clipping stopped and this Instagram account is PlotFlight's now; off, and publishInstagramClip refuses.
+  { business: "clipping", label: "clipzss (gestopt)", platforms: ["instagram"], startsOff: true },
   // 30 Dec: off until the channel carries PlotFlight's name and pictures and the old clips are private; then switched on once.
-  { business: "plotflight", label: "PlotFlight", platforms: ["youtube"], startsOff: true },
+  { business: "plotflight", label: "PlotFlight", platforms: ["youtube", "instagram"], startsOff: true },
 ];
 
 /** Jarne's decision of 12 Dec: every row above may go on its own (a new channel starts off until it is ready). */

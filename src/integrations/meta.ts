@@ -1,6 +1,7 @@
 // Meta Graph API: one Meta app posts to a Facebook Page and the Instagram business account linked
 // to it. Connect once with Facebook Login (open /auth/meta/start?token=ADMIN_TOKEN); the Page
 // token that comes out of it does not expire.
+import { clipsInstagram } from "./instagramClips.js";
 import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
@@ -50,14 +51,20 @@ export const metaConnection = () => getSetting<MetaConnection>(CONNECTION_KEY);
 // its own, under CONNECTION_KEY.<business>. A business without its own connection never borrows another's.
 const SHOP = "etsy-pod";
 // 14 Dec: clipzss (clipping) by its own Page name, once Jarne has a Page for it.
-const PAGE_NAME: Record<string, string> = { routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss" };
+const PAGE_NAME: Record<string, string> = { routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss", plotflight: "PlotFlight" };
 const connectionKey = (business: string) => {
   if (business === SHOP) return CONNECTION_KEY;
   return `${CONNECTION_KEY}.${business === "roadgem" ? "routify" : business}`;
 };
 /** The name of the business's own Facebook Page. */
 export const pageNameFor = (business: string) => (business === SHOP ? config.meta.pageName : PAGE_NAME[business] ?? business);
-export const metaConnectionFor = (business: string) => getSetting<MetaConnection>(connectionKey(business));
+export async function metaConnectionFor(business: string): Promise<MetaConnection | null> {
+  const own = await getSetting<MetaConnection>(connectionKey(business));
+  if (own || business !== "plotflight") return own;
+  // Jarne, 30 Dec: the old clipping Instagram (clipssz83) is PlotFlight's now. Same account and login (instagram.clips), no Facebook Page.
+  const link = await clipsInstagram();
+  return link?.igId ? { pageId: "", pageName: "", pageToken: link.token, instagramId: link.igId, instagramUsername: "plotflight" } : null;
+}
 
 const graph = () => `https://graph.facebook.com/${config.meta.graphVersion}`;
 const redirectUri = () => `${config.publicUrl}/auth/meta/callback`;

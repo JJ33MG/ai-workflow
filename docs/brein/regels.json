@@ -112,7 +112,9 @@
   "1739faa8c75a0e9d": "Learn from competitors' ads, then adapt ours (Jarne, 30 Dec: \"bekijk advertenties, onze concurrenten. En om te",
   "10d2d6909252969f": "No phone verification any more (Jarne, 30 Dec: \"mijn telefoonnummer kan maar 2 accounts verbonden en dus ik ka",
   "74e1c09a790ff44a": "PlotFlight on Instagram (Jarne, 30 Dec, with a screenshot of clipssz83: \"We zouden dit account moeten laten ve",
-  "0e11240280aff057": "YouTube and Instagram only show something special (Jarne, 30 Dec: \"voor YouTube en Instagram moeten we dan ech"
+  "0e11240280aff057": "YouTube and Instagram only show something special (Jarne, 30 Dec: \"voor YouTube en Instagram moeten we dan ech",
+  "5fefda528d26a51a": "YouTube and Instagram: a mix, with something special in it (Jarne, 30 Dec: \"voor YouTube en Instagram moeten w",
+  "7113402a7f1545e3": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit"
  },
  "vervallen": [
   {
@@ -126,6 +128,12 @@
    "regel": "Second brain (Jarne, 29 Dec, on Obsidian: \"gewoon het agency brain aanpassen aan sommige regels van Obsidian\";",
    "datum": "2026-12-29",
    "reden": "How it works toegevoegd aan de regel Second brain"
+  },
+  {
+   "hash": "0e11240280aff057",
+   "regel": "YouTube and Instagram only show something special (Jarne, 30 Dec: \"voor YouTube en Instagram moeten we dan ech",
+   "datum": "2026-12-30",
+   "reden": "30 dec: mix van gewoon en bijzonder op PlotFlight-kanalen; gratis stem A voor de slaappodcast (Jarne)"
   }
  ]
 }

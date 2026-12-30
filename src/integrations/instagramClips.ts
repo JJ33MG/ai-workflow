@@ -65,6 +65,7 @@ export async function probe(token: string) {
   return {
     me: await get("/me", { fields: "id,client_business_id", access_token: token }),
     instagram: await get("/me/assigned_instagram_accounts", { fields: "id,username", access_token: token }),
+    permissions: await get("/me/permissions", { access_token: token }),
   };
 }
 

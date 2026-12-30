@@ -77,7 +77,7 @@ function channelPanel(c) {
 }
 
 // ---------- Instagram and Facebook (6 Dec) ----------
-const PAGE_BIZ = { routify: "RoamGem", "etsy-pod": "Etsy-winkel", clipping: "clipzss" };
+const PAGE_BIZ = { routify: "RoamGem", "etsy-pod": "Etsy-winkel", plotflight: "PlotFlight" };
 function socialRow(p, withShares) {
   return h("tr", {},
     h("td", {}, p.thumb ? h("img", { class: "yt-thumb", src: p.thumb, alt: "", loading: "lazy" }) : null),
@@ -110,7 +110,7 @@ function pagePanel(p) {
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, `${PAGE_BIZ[p.business] ?? p.page}: Instagram en Facebook`),
     socialBlock(p.instagram ? `Instagram @${p.instagram.username}` : "Instagram", p.instagram, false,
-      p.business === "clipping" ? "Weergaven en bereik nog onbekend: de Instagram-login van de clips (Meta-app van clipzss) moet de toestemming 'instagram_manage_insights' krijgen en daarna één keer opnieuw gekoppeld worden." : undefined),
+      p.business === "plotflight" ? "Weergaven en bereik nog onbekend: de Instagram-login van PlotFlight moet de toestemming 'instagram_manage_insights' krijgen en daarna één keer opnieuw gekoppeld worden." : undefined),
     socialBlock(`Facebook-pagina ${p.page}`, p.facebook, true),
     p.facebook ? null : h("p", { class: "muted" }, `${p.facebookMissing ?? "Nog geen Facebook-pagina gekoppeld"}. Koppelen: Video's → "Instagram en Facebook koppelen" → "${p.page} opnieuw koppelen".`));
 }

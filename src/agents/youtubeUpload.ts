@@ -150,8 +150,9 @@ export const UPLOAD_SLOTS: Record<string, Slots> = {
   // Jarne, 12 Dec: 2 a day; 21 Dec: 3 a day; 25 Dec: back to 2 a day at the old fixed hours (views fell from ~1,000 to
   // 150-470 per Short after the third upload and the rotating hours started on 23 Dec).
   whatif: [[12, 45], [17, 30]],
-  // 30 Dec: 10:00 in New York and 9:00 in Texas, when US land agents are at their desk; at least 30 minutes from every other channel's slot.
-  plotflight: [[16, 0]],
+  // 30 Dec: 15:00 in New York and 14:00 in Texas, when US land agents are at their desk; Jarne wants the first one tonight.
+  // At least 30 minutes from every other channel's slot.
+  plotflight: [[21, 0]],
 };
 /** Estate agents watch at work: nothing goes up on a Saturday or Sunday. */
 const WEEKDAYS_ONLY = new Set(["plotflight"]);

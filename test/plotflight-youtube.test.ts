@@ -91,16 +91,16 @@ describe("the numbers", () => {
 });
 
 describe("when and whether it goes by itself", () => {
-  it("one a day at 16:00 Prague on weekdays (10:00 in New York), at least 45 minutes from every other channel", () => {
-    expect(UPLOAD_SLOTS.plotflight).toEqual([[16, 0]]);
+  it("one a day at 21:00 Prague on weekdays (15:00 in New York), at least 45 minutes from every other channel", () => {
+    expect(UPLOAD_SLOTS.plotflight).toEqual([[21, 0]]);
     const others = [...Object.entries(UPLOAD_SLOTS).filter(([b]) => b !== "plotflight").flatMap(([, s]) => s), [12, 15], [19, 45]].map(([h, m]) => h * 60 + m);
-    for (const o of others) expect(Math.abs(o - 960)).toBeGreaterThanOrEqual(45);
+    for (const o of others) expect(Math.abs(o - 1260)).toBeGreaterThanOrEqual(45);
     // Friday after the slot -> Monday
-    expect(nextFreeSlot(new Date("2027-01-08T16:00:00Z"), [], slotsOf("plotflight")).toISOString()).toBe("2027-01-11T15:00:00.000Z");
+    expect(nextFreeSlot(new Date("2027-01-08T21:00:00Z"), [], slotsOf("plotflight")).toISOString()).toBe("2027-01-11T20:00:00.000Z");
   });
   it("is off until switched on, the other channels stay as they were", async () => {
     const a = await autonomy();
-    expect(a.plotflight).toEqual({ youtube: false });
+    expect(a.plotflight).toEqual({ youtube: false, instagram: false });
     expect(a.whatif).toEqual({ youtube: true });
   });
 });

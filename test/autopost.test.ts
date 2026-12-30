@@ -68,6 +68,7 @@ describe.skipIf(!url)("autopost", async () => {
   beforeEach(async () => {
     await db.approval.deleteMany(); await db.task.deleteMany(); await db.log.deleteMany();
     await db.setting.deleteMany({ where: { key: { in: ["video.library", "youtube.planned", "video.approved", "autopost.log", "autonomy", "social.paused", "youtube.links", "video.checks"] } } });
+    await setSetting("autonomy", { clipping: { instagram: true } });  // the clip steps below need it; it is off by default since 30 Dec
     await setSetting("youtube.links", { UC1: { title: "The Black Box Files", refresh: { iv: "", tag: "", data: "" }, linkedAt: "x" } });
     sent.length = 0; videos.length = 0; captions.length = 0; published.length = 0; checked.length = 0; clips = []; verdict = {}; cfg.dryRun = false; onChannel = [];
     await db.setting.deleteMany({ where: { key: "youtube.uploadStarted" } });
@@ -78,8 +79,10 @@ describe.skipIf(!url)("autopost", async () => {
   };
 
   it("defaults follow Jarne's list of 12 Dec and can be switched", async () => {
+    await db.setting.deleteMany({ where: { key: "autonomy" } });
     expect(await autonomy()).toMatchObject({ "black-box-files": { youtube: true }, whatif: { youtube: true }, "the-sticks": { youtube: true },
-      routify: { youtube: true, instagram: true, facebook: true }, "etsy-pod": { instagram: true, facebook: true }, clipping: { instagram: true } });
+      routify: { youtube: true, instagram: true, facebook: true }, "etsy-pod": { instagram: true, facebook: true } });
+    expect((await autonomy()).clipping).toEqual({ instagram: false });  // 30 Dec: that Instagram is PlotFlight's now
     expect((await setAutonomy("roadgem", "instagram", false)).routify.instagram).toBe(false);
     await expect(setAutonomy("etsy-pod", "youtube", true)).rejects.toThrow(/Onbekend/);
   });

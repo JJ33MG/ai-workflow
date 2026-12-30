@@ -3,7 +3,6 @@
 import { getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { metaConnectionFor, pageNameFor, type MetaConnection } from "../integrations/meta.js";
-import { clipsInstagram } from "../integrations/instagramClips.js";
 import { facebookStats, instagramStats, type SocialAccount } from "../integrations/metaStats.js";
 import { keepLastGood } from "./freshPolicy.js";
 import { gainOver, remember, rememberSnapshot, type History, type Snapshot } from "./youtubeStats.js";
@@ -11,8 +10,7 @@ import { gainOver, remember, rememberSnapshot, type History, type Snapshot } fro
 export const SOCIAL_KEY = "social.stats";
 const HISTORY = "social.stats.history";
 const SNAPS = "social.stats.snapshots";
-const BUSINESSES = ["routify", "etsy-pod", "clipping"];
-const CLIPS = "clipping";
+const BUSINESSES = ["routify", "etsy-pod", "plotflight"];
 
 export interface SocialDeps { instagram: (c: MetaConnection) => Promise<SocialAccount>; facebook: (c: MetaConnection) => Promise<SocialAccount> }
 const real: SocialDeps = { instagram: (c) => instagramStats(c), facebook: (c) => facebookStats(c) };
@@ -31,13 +29,10 @@ export async function socialStatsTask(_p: Record<string, unknown>, { log, taskId
   const before = (await getSetting<{ at?: string; pages?: { business: string; facebook?: object | null; instagram?: object | null }[] }>(SOCIAL_KEY)) ?? {};
   for (const business of BUSINESSES) {
     const c = await metaConnectionFor(business);
-    // 14 Dec: clipzss's Instagram (clipssz83) has its own login (instagram.clips, 9 Dec), the one its reels are posted with;
-    // its Facebook Page comes only from its own Page connection. Neither is ever borrowed from another business.
-    const clips = business === CLIPS ? await clipsInstagram() : null;
-    const ig: MetaConnection | null = clips?.igId
-      ? { pageId: "", pageName: "", pageToken: clips.token, instagramId: clips.igId, instagramUsername: clips.username }
-      : c?.instagramId ? c : null;
-    if (!c && !ig) continue;
+    // 30 Dec: PlotFlight has the old clipping Instagram (metaConnectionFor), without a Facebook Page.
+    const ig = c?.instagramId ? c : null;
+    const page = c?.pageId ? c : null;
+    if (!page && !ig) continue;
     const one = async (kind: "instagram" | "facebook", conn: MetaConnection) => {
       try {
         const a = await deps[kind](conn);
@@ -53,9 +48,9 @@ export async function socialStatsTask(_p: Record<string, unknown>, { log, taskId
       }
     };
     pages.push({
-      business, page: c?.pageName ?? pageNameFor(business),
-      facebook: c ? await one("facebook", c) : null,
-      ...(c ? {} : { facebookMissing: `Nog geen Facebook-pagina van ${pageNameFor(business)} gekoppeld` }),
+      business, page: page?.pageName ?? pageNameFor(business),
+      facebook: page ? await one("facebook", page) : null,
+      ...(page ? {} : { facebookMissing: `Nog geen Facebook-pagina van ${pageNameFor(business)} gekoppeld` }),
       instagram: ig ? { username: ig.instagramUsername ?? "", ...(await one("instagram", ig)) } : null,
     });
   }
