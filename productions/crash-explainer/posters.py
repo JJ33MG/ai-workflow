@@ -23,6 +23,7 @@ POSTERS = [
     ("rear-end", "rear_end", -0.5, "Demo 2 · Rear-end at a red light"),
     ("sideswipe", "sideswipe", -0.3, "Demo 3 · Highway lane-change sideswipe"),
     ("stop-sign", "stop_sign", -0.3, "Demo 4 · Rolling through a stop sign"),
+    ("truck-turn", "truck_turn", 0.0, "Demo 5 · Truck right turn, car alongside"),
 ]
 
 

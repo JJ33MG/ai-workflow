@@ -7,6 +7,9 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
+- [x] (30 dec) Crash Explainer: vijfde demo (vrachtwagen met oplegger slaat rechtsaf, auto ernaast) en eigen pagina /truck-accident-animation; we mailden kantoren over vrachtwagenzaken zonder dat er een vrachtwagen te zien was. Aanhef in 11 klaarstaande mails hersteld, oorzaak ook.
+- [x] (30 dec) Valse alarmen in de sitecontrole weg: hreflang alleen waar een vertaling bestaat, Nederlandse bestelpagina telt als bestelpagina. RoamGem /plan heeft een titel die zegt wat je krijgt (6 talen).
+- [ ] (30 dec) Datawinkel: echt voorbeeld in de README van top-sights-ranked pas na de eerste echte run op Apify (Wikidata is vanuit de werkomgeving niet bereikbaar); geen verzonnen cijfers.
 - [ ] (29 dec, na de veiligheidscontrole) RoamGem: beloning voor uitnodigen pas na een bevestigd e-mailadres; wachtwoord vernieuwen logt andere toestellen uit; gratis voorproefje van het boekje noemt geen gesloten plekken; oude route /api/templates weg; sharp 0.35 en maplibre-gl bijwerken met beeldcontrole; CSP eerst alleen meten
 - [x] (29 dec, eerste grote verbetering na de 3D-proef) Tweede brein, zie de regel in CLAUDE.md (de getekende kaart is niet gemaakt: tegels per bedrijf en onderwerp doen dat werk op de telefoon): 1. CLAUDE.md opsplitsen in korte notities per bedrijf met verbindingen, geen regel verliezen; 2. agents lezen en schrijven ze; 3. dashboardpagina: inspreken, vragen stellen, kaart
 - [ ] (29 dec) eBay-hook uitzetten (eBay is gestopt; het antwoord hangt af van de admin-sleutel)

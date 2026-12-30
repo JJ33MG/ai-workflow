@@ -13,7 +13,7 @@ import { db, updateSetting } from "./db.js";
 import { postView } from "./lib/crashPost.js";
 import { CRASH_MAILS_KEY } from "./customers.js";
 import { loadPfSettings } from "./lib/productFailure.js";
-import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, renderTruckPage, TRUCK_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -31,6 +31,7 @@ const CLASSIC = path.join(DIR, "classic.html");
 const DEMO = path.join(DIR, "demo.html");
 const GUIDE = path.join(DIR, "demonstrative.html");
 const PROCESS = path.join(DIR, "how-it-works.html");
+const TRUCK = path.join(DIR, "truck-accident-animation.html");
 /** "" on crashexplainer.com (crashHost maps "/" to /crash-explainer), "/crash-explainer" when the page was opened under
  *  that path (any other host): the pages' own links then stay on the host they were opened on. */
 const rootOf = (req: Request) => (req.originalUrl.startsWith("/crash-explainer") ? "/crash-explainer" : "");
@@ -106,6 +107,13 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   // /how-it-works.
   app.get(`/crash-explainer${PROCESS_PATH}`, async (req, res) => {
     const html = renderProcessPage(await readFile(PROCESS, "utf8"), await loadSettings(), { assets: await assetsBase(), root: rootOf(req) });
+    res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
+    res.type("html").send(html);
+  });
+  // The truck page; without a truck demo in the settings it leads to the home page.
+  app.get(`/crash-explainer${TRUCK_PATH}`, async (req, res) => {
+    const root = rootOf(req), html = renderTruckPage(await readFile(TRUCK, "utf8"), await loadSettings(), { assets: await assetsBase(), root });
+    if (!html) { res.redirect(302, root || "/"); return; }
     res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
     res.type("html").send(html);
   });

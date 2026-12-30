@@ -1361,6 +1361,7 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{PF_LINK}}", pfLink)
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
+    .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s))
@@ -1469,6 +1470,7 @@ export function renderGuidePage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{H1}}", esc(GUIDE_NAME))
     .replaceAll("{{HOME}}", esc(home))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
+    .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
@@ -1551,6 +1553,7 @@ export function renderProcessPage(template: string, s: CrashSettings, o: { asset
     .replaceAll("{{TITLE}}", esc(PROCESS_TITLE))
     .replaceAll("{{H1}}", esc(PROCESS_NAME))
     .replaceAll("{{HOME}}", esc(home))
+    .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
@@ -1562,6 +1565,79 @@ export function renderProcessPage(template: string, s: CrashSettings, o: { asset
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
     .replaceAll("{{FAQ}}", faq)
     .replaceAll("{{SEO_HEAD}}", processSeoHead(s))
+    .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
+}
+
+// ------------------------------------------------------------------ the truck page
+// Proposal mkt-crash-explainer~68d1cebe (30 Dec): the search "truck accident animation". It went up together with the
+// first truck demo (productions/crash-explainer, truck_turn): we never offer what we cannot show. No statistics, no
+// rules about trucking, no promises about court. Template: src/crashExplainer/truck-accident-animation.html.
+export const TRUCK_PATH = "/truck-accident-animation";
+export const TRUCK_TITLE = "Truck Accident Animation for Injury Lawyers · Crash Explainer";
+const TRUCK_NAME = "Truck accident animation for personal injury lawyers";
+
+/** The page's own questions (none repeats the guide's or the process page's). */
+export function truckFaq(s: CrashSettings): { q: string; a: string }[] {
+  return [
+    { q: "Can you show how the trailer moved, not only the tractor?",
+      a: "Yes. The trailer is drawn as its own part, joined to the tractor, so it follows on its own path through a turn. We use the trailer length and the positions you give us. It stays an illustration and is not to scale." },
+    { q: "Is a truck animation more expensive than a car crash?",
+      a: `No. One crash with up to three vehicles costs ${usd(s.packages[0].priceUsdCents)}, whatever the vehicles are.` },
+    { q: "We have data from the truck. Can you use it?",
+      a: "Yes, if you give us the numbers you want shown, for example speed and braking in the last seconds. We do not read out, check or interpret a truck's data; that is work for your reconstruction expert." },
+    { q: "What if we do not know the truck's speed yet?",
+      a: "Tell us. We ask before we show a number, and never invent one. The animation can also show the sequence and the positions without a speed." },
+  ];
+}
+
+/** Canonical address, share tags and structured data, in the shape of the other two pages. */
+export function truckSeoHead(s: CrashSettings): string {
+  const home = `${crashSiteUrl()}/`, url = `${crashSiteUrl()}${TRUCK_PATH}`;
+  const ld = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "BreadcrumbList", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Crash Explainer", item: home },
+        { "@type": "ListItem", position: 2, name: "Truck accident animation", item: url },
+      ] },
+      { "@type": "Service", name: "Illustrative truck accident animation for personal-injury firms", serviceType: "Illustrative crash animation", url,
+        description: "Illustrative 2D/3D animations of truck crashes for personal-injury law firms, built only from the firm's case facts and labeled as illustrations.",
+        provider: { "@type": "Organization", name: "Crash Explainer", url: home }, areaServed: ["US", "GB", "IE", "CA"],
+        offers: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${home}?package=${p.id}#order` })) },
+      { "@type": "FAQPage", mainEntity: truckFaq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+    ],
+  };
+  return [
+    `<link rel="canonical" href="${esc(url)}">`,
+    `<meta property="og:type" content="article">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:title" content="${esc(TRUCK_NAME)}">`,
+    `<meta property="og:description" content="What a truck crash animation can show, what we need from your file, and a demo with a tractor-trailer.">`,
+    `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`,
+  ].join("\n");
+}
+
+/** Fills the truck page; null while there is no truck demo to show. `root` as for renderOfferPage. */
+export function renderTruckPage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string | null {
+  const demos = s.demos.filter((d) => /truck/i.test(d.title));
+  if (!demos.length) return null;
+  const home = o.root || "/";
+  return template
+    .replaceAll("{{TITLE}}", esc(TRUCK_TITLE))
+    .replaceAll("{{H1}}", esc(TRUCK_NAME))
+    .replaceAll("{{HOME}}", esc(home))
+    .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
+    .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
+    .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
+    .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
+    .replaceAll("{{PACKAGES}}", packageCards(s, home))
+    .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
+    .replaceAll("{{DEMOS}}", demoFigures({ ...s, demos }, o.assets ?? ""))
+    .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
+    .replaceAll("{{SERVED}}", esc(servedSentence()))
+    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
+    .replaceAll("{{FAQ}}", truckFaq(s).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n      "))
+    .replaceAll("{{SEO_HEAD}}", truckSeoHead(s))
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
 

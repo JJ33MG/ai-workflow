@@ -3,7 +3,7 @@
 // site summary and its KPIs, and the guarded fetch (byte cap, timeout, redirects only to the same host) with a fake fetch.
 import { describe, expect, it } from "vitest";
 import {
-  auditFingerprint, auditListing, auditMetrics, auditPage, extractPage, parseRobots, parseSitemap, resolveSameSite, samplePages, sameSite, siteSummary,
+  auditFingerprint, auditListing, auditMetrics, auditPage, extractPage, parseRobots, parseSitemap, resolveSameSite, needsHreflang, samplePages, sameSite, siteSummary,
 } from "../src/lib/siteAudit.js";
 import { crawlSite, guardedFetch } from "../src/lib/siteFetch.js";
 
@@ -259,5 +259,21 @@ describe("crawl", () => {
     expect(r.pages.map((p) => p.url)).toEqual(["https://crashexplainer.com/", "https://crashexplainer.com/terms"]);
     expect(r.siteIssues.map((i) => i.code)).toEqual(["robots-missing", "sitemap-missing"]);
     expect(r.sitemapPages).toBeNull();
+  });
+});
+
+// 30 Dec: a page that exists in one language (plotflight.com/pricing) was reported as "no hreflang" on every audit.
+describe("which pages need hreflang", () => {
+  const S = "https://plotflight.com";
+  it("a page per language: only the pages named as a translation, and the home page", () => {
+    const need = needsHreflang([{ url: `${S}/`, alternates: [`${S}/`, `${S}/nl`] }, { url: `${S}/nl`, alternates: [] }, { url: `${S}/pricing`, alternates: [] }], `${S}/`);
+    expect(need(`${S}/nl/`)).toBe(true);
+    expect(need(`${S}/`)).toBe(true);
+    expect(need(`${S}/pricing`)).toBe(false);
+  });
+  it("languages on one address (?lang=): every page; a site in one language: none", () => {
+    const need = needsHreflang([{ url: "https://roamgem.com/costs", alternates: ["https://roamgem.com/costs?lang=en", "https://roamgem.com/costs?lang=nl"] }], "https://roamgem.com/");
+    expect(need("https://roamgem.com/pricing")).toBe(true);
+    expect(needsHreflang([{ url: `${S}/`, alternates: [] }], `${S}/`)(`${S}/`)).toBe(false);
   });
 });

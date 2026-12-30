@@ -126,6 +126,55 @@ class Vehicle:
         return [(x + f[0] * a + n[0] * b, y + f[1] * a + n[1] * b) for a, b in ((hl, -hw), (hl, hw), (-hl, hw), (-hl, -hw))]
 
 
+def box(x, y, h, front, back, width):
+    """A rectangle on the ground: `front`/`back` metres ahead of/behind (x, y) along heading h."""
+    f, n = (math.cos(h), math.sin(h)), (math.sin(h), -math.cos(h)); hw = width / 2
+    return [(x + f[0] * a + n[0] * b, y + f[1] * a + n[1] * b) for a, b in ((front, -hw), (front, hw), (-back, hw), (-back, -hw))]
+
+
+def overlap(p, q):
+    """Do two convex polygons overlap (separating axis)?"""
+    for poly in (p, q):
+        for i in range(len(poly)):
+            ex, ey = poly[(i + 1) % len(poly)][0] - poly[i][0], poly[(i + 1) % len(poly)][1] - poly[i][1]
+            a, b = [ex * y - ey * x for x, y in p], [ex * y - ey * x for x, y in q]
+            if max(a) <= min(b) or max(b) <= min(a): return False
+    return True
+
+
+class Semi(Vehicle):
+    """A tractor with a 53 ft semitrailer (30 Dec). `path` is the tractor's; the trailer hangs on the fifth wheel and its
+    axle is pulled along behind it, so it cuts the corner the way a real trailer does. After T 0 it rolls on along the
+    path and stops after `roll` seconds."""
+    KING, AXLE, NOSE, TAIL = -1.5, 12.2, 1.0, 15.15      # fifth wheel from the tractor's centre; from the kingpin: axle, nose, tail
+
+    def __init__(self, *a, roll=1.2, **kw):
+        super().__init__(*a, length=6.6, width=2.55, **kw)
+        self.roll, p = roll, self.path
+        self.trail, ax = [], None
+        for s in p.cum:
+            x, y, h = p.at(s); kx, ky = x + self.KING * math.cos(h), y + self.KING * math.sin(h)
+            if ax is None: ax = (kx - self.AXLE * math.cos(h), ky - self.AXLE * math.sin(h))
+            r = math.hypot(kx - ax[0], ky - ax[1]); ax = (kx + (ax[0] - kx) * self.AXLE / r, ky + (ax[1] - ky) * self.AXLE / r)
+            self.trail.append(ax)
+        self.s0 = self.tab[-1][1]
+
+    def s_at(self, t):
+        if t <= 0: return self.tab[min(len(self.tab) - 1, max(0, int((t - self.t0) * 240)))][1]
+        k = min(t, self.roll); return self.s0 + self.v_impact * (k - k * k / (2 * self.roll))
+
+    def state(self, t):
+        if t <= 0: return super().state(t)
+        return (*self.path.at(self.s_at(t)), self.v_impact * max(0.0, 1 - t / self.roll))
+
+    def trailer_at(self, s):
+        x, y, h = self.path.at(s); kx, ky = x + self.KING * math.cos(h), y + self.KING * math.sin(h)
+        i = min(range(len(self.path.cum)), key=lambda j: abs(self.path.cum[j] - s)); ax, ay = self.trail[i]
+        return kx, ky, math.atan2(ky - ay, kx - ax)
+
+    def trailer(self, t): return box(*self.trailer_at(self.s_at(t)), self.NOSE, self.TAIL, 2.6)
+
+
 def contact_on_side(path2, w2, x_lane, behind=0.3, lo=None, hi=None):
     """Where the front centre of a car driving north in lane x_lane meets the right side of the turning vehicle on path2:
     returns (s2 on path2, y of that front point). Bisection on path2's arc length."""
@@ -238,7 +287,20 @@ def draw_signals(d, v, sc, t):
         d.text((px, py + r * 4.9), sig["label"], font=font("Bold", 13, mono=True), fill=DIM, anchor="mm")
 
 
+def draw_semi_top(d, v, car, t):
+    x, y, h, _ = car.state(t); kx, ky, th = car.trailer_at(car.s_at(t)); dark = tuple(int(c * 0.55) for c in car.color)
+    v.poly(d, box(x, y, h, 3.3, 3.3, 1.1), fill=(34, 38, 44))                                 # frame
+    for a in (-1.0, -2.3): v.poly(d, box(x, y, h, a + 0.5, -a + 0.5, 2.5), fill=(16, 18, 21))  # drive wheels
+    v.poly(d, box(x, y, h, 3.3, 0.1, 2.5), fill=car.color, outline=(15, 17, 20), width=SS * 2)
+    v.poly(d, box(x, y, h, 2.35, -1.65, 2.2), fill=(28, 34, 44))                              # windscreen
+    v.poly(d, car.trailer(t), fill=(222, 226, 230), outline=(15, 17, 20), width=SS * 2)
+    for a in range(1, 15, 2):                                                                 # roof ribs
+        v.poly(d, box(kx, ky, th, -a + 0.04, a + 0.04, 2.3), fill=(196, 201, 207))
+    v.poly(d, box(kx, ky, th, 1.0, -0.6, 2.6), fill=dark); v.poly(d, box(kx, ky, th, -14.75, 15.15, 2.6), fill=dark)
+
+
 def draw_car_top(d, v, car, t, alpha=1.0):
+    if isinstance(car, Semi): return draw_semi_top(d, v, car, t)
     pts = car.corners(t)
     col = tuple(int(c * alpha + ASPHALT[i] * (1 - alpha)) for i, c in enumerate(car.color))
     v.poly(d, pts, fill=col, outline=(15, 17, 20), width=SS * 2)
@@ -415,7 +477,23 @@ def frame_3d(sc, t, mode, cam):
 def frame_3d_rest(sc, t, mode, cam, im, d):
     # vehicles: a body box and a cabin box, faces painted far to near with simple light
     faces = []
+    def solid(base, z0, z1, col):
+        cx, cy = sum(p[0] for p in base) / 4, sum(p[1] for p in base) / 4
+        for i in range(4):
+            p, q = base[i], base[(i + 1) % 4]; mx, my = (p[0] + q[0]) / 2 - cx, (p[1] + q[1]) / 2 - cy
+            light = 0.55 + 0.35 * max(0.0, (mx * -0.6 + my * -0.8) / max(1e-6, math.hypot(mx, my)))
+            faces.append(([(*p, z0), (*q, z0), (*q, z1), (*p, z1)], tuple(int(c * light) for c in col)))
+        faces.append(([(*p, z1) for p in base], tuple(min(255, int(c * 1.05)) for c in col)))
     for car in sc["cars"]:
+        if isinstance(car, Semi):
+            x, y, h, _ = car.state(t); kx, ky, th = car.trailer_at(car.s_at(t))
+            solid(box(x, y, h, 3.3, 3.3, 1.1), 0.5, 1.0, (60, 64, 70))
+            for a in (-1.0, -2.3): solid(box(x, y, h, a + 0.5, -a + 0.5, 2.5), 0.05, 1.0, (40, 42, 46))
+            solid(box(x, y, h, 3.3, 0.1, 2.5), 0.4, 1.9, car.color); solid(box(x, y, h, 2.9, 0.1, 2.4), 1.9, 2.9, (62, 78, 96)); solid(box(x, y, h, 2.7, 0.1, 2.45), 2.9, 3.6, car.color)
+            for a in (11.6, 12.9): solid(box(kx, ky, th, -a + 0.5, a + 0.5, 2.5), 0.05, 1.0, (40, 42, 46))
+            n = 6; step = (car.NOSE + car.TAIL) / n     # in pieces, so the painter's order stays right along 16 m
+            for i in range(n): solid(box(kx, ky, th, car.NOSE - i * step, -(car.NOSE - (i + 1) * step), 2.6), 1.1, 4.1, (222, 226, 230))
+            continue
         cs, cl = getattr(car, "cabin", (-0.08, 0.55))   # cabin position (share of length, + is forward) and length share
         for (inset_l, z0, z1, shift, scale_l) in ((0.0, 0.25, 0.95, 0.0, 1.0), (0.0, 0.95, 1.5, cs, cl)):
             x, y, h, _ = car.state(t); f, n = (math.cos(h), math.sin(h)), (math.sin(h), -math.cos(h))
@@ -434,7 +512,7 @@ def frame_3d_rest(sc, t, mode, cam, im, d):
     faces.sort(key=lambda fc: -sum(cam.cam(p)[2] for p in fc[0]) / len(fc[0]))
     for quad, col in faces:
         pp = cam.poly(quad)
-        if pp: d.polygon(pp, fill=col, outline=(15, 17, 20))
+        if pp: d.polygon(pp, fill=col, outline=(15, 17, 20) if min(col) < 100 else (150, 156, 163))
     for sig in sc.get("signals", []):   # a pole with the lit lamp, so the signal state reads in this view too
         x, y = sig["at"]; state = sig["state"](t) if callable(sig["state"]) else sig["state"]
         a, b = cam.cam((x, y, 0.0)), cam.cam((x, y, 4.6))

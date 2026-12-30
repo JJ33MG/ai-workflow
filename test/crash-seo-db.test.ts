@@ -22,7 +22,7 @@ describe.skipIf(!url)("crashexplainer.com SEO score (DB)", async () => {
     await db.setting.deleteMany({ where: { key: ce.SETTINGS_KEY } });
     await setSetting(ce.SETTINGS_KEY, {
       postalAddress: "500 Congress Ave, Austin, TX 78701",
-      demos: [{ title: "Demo 1 · Left-turn failure to yield (T-bone)", url: "https://video.example.test/left.mp4" }, { title: "Demo 2 · Rear-end at a red light", url: "https://video.example.test/rear.mp4" }],
+      demos: [{ title: "Demo 1 · Left-turn failure to yield (T-bone)", url: "https://video.example.test/left.mp4" }, { title: "Demo 2 · Rear-end at a red light", url: "https://video.example.test/rear.mp4" }, { title: "Demo 5 · Truck right turn, car alongside", url: "https://video.example.test/truck.mp4" }],
     });
     const app = express();
     app.use(crashHost(["crashexplainer.com"]));
@@ -35,7 +35,7 @@ describe.skipIf(!url)("crashexplainer.com SEO score (DB)", async () => {
 
   it("every page in the sitemap scores at least 98 on the strategist's own audit", async () => {
     const { urls } = parseSitemap(await (await get("/sitemap.xml")).text());
-    expect(urls).toEqual([`${SITE}/`, `${SITE}${ce.GUIDE_PATH}`, `${SITE}${ce.PROCESS_PATH}`]);
+    expect(urls).toEqual([`${SITE}/`, `${SITE}${ce.GUIDE_PATH}`, `${SITE}${ce.PROCESS_PATH}`, `${SITE}${ce.TRUCK_PATH}`]);
     const pages = [];
     for (const u of urls) {
       const r = await get(new URL(u).pathname);
@@ -54,7 +54,7 @@ describe.skipIf(!url)("crashexplainer.com SEO score (DB)", async () => {
     const home = await (await get("/")).text();
     expect(home).toContain(`href="${ce.GUIDE_PATH}"`);
     expect(home).toContain(`href="${ce.PROCESS_PATH}"`);
-    for (const path of ["/", ce.GUIDE_PATH, ce.PROCESS_PATH]) {
+    for (const path of ["/", ce.GUIDE_PATH, ce.PROCESS_PATH, ce.TRUCK_PATH]) {
       const html = await (await get(path)).text();
       const f = extractPage(html, `${SITE}${path}`);
       for (const link of f.internalLinks) {

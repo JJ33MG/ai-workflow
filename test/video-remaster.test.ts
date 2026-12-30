@@ -76,7 +76,7 @@ describe.skipIf(!url)("remaster an approved video's file (14 Dec)", async () => 
     expect(approvals.map((a) => a.status)).toEqual(["executed", "executed"]);
     for (const a of approvals) expect(a.payload).toMatchObject({ videoUrl: V("fixed"), remasteredFrom: V("old") });
     expect(approvals[0].payload).toMatchObject({ channelId: "UC9" });
-    const tasks = await db.task.findMany({ orderBy: { createdAt: "asc" } });
+    const tasks = await db.task.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     expect(tasks.map((t) => [t.type, (t.payload as Record<string, unknown>).videoUrl, t.runAfter.toISOString(), t.status])).toEqual([
       ["youtube_upload", V("fixed"), SLOT, "pending"],
       ["video_publish", V("fixed"), "2026-12-14T18:45:00.000Z", "pending"],

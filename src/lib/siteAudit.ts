@@ -131,7 +131,7 @@ export function resolveSameSite(from: string, location: string | null | undefine
 
 export interface PageFacts {
   url: string; title: string | null; description: string | null; h1Count: number; h1: string | null; canonical: string | null; lang: string | null;
-  hreflang: string[]; noindex: boolean; viewport: boolean; og: boolean; jsonLd: { count: number; valid: number };
+  hreflang: string[]; /** where those hreflang links go */ alternates: string[]; noindex: boolean; viewport: boolean; og: boolean; jsonLd: { count: number; valid: number };
   internalLinks: string[]; /** internal links with their fragment, for "#order"-style money paths */ fragments: string[]; externalLinks: number;
   images: number; imagesNoAlt: number; words: number;
 }
@@ -175,6 +175,7 @@ export function extractPage(html: string, url: string): PageFacts {
     canonical: links.find((l) => (l.rel ?? "").toLowerCase().split(/\s+/).includes("canonical"))?.href?.trim() || null,
     lang: (htmlTag ? attrs(htmlTag).lang : "")?.trim() || null,
     hreflang: links.filter((l) => (l.rel ?? "").toLowerCase() === "alternate" && l.hreflang && l.hreflang !== "x-default").map((l) => l.hreflang),
+    alternates: links.filter((l) => (l.rel ?? "").toLowerCase() === "alternate" && l.hreflang && l.href).flatMap((l) => { try { return [new URL(l.href, url).toString()]; } catch { return []; } }),
     noindex: metas.some((m) => /^(robots|googlebot)$/i.test(m.name ?? "") && /noindex/i.test(m.content ?? "")),
     viewport: Boolean(meta("name", "viewport")),
     og: Boolean(meta("property", "og:title")),
@@ -344,6 +345,20 @@ export function auditFingerprint(s: SiteSummary, pages: PageAudit[]): string {
 const sameDoc = (u: string) => { try { const x = new URL(u); x.searchParams.delete("lang"); x.hash = ""; return x.toString(); } catch { return u; } };
 
 /** Home first, then the money pages, then an even spread over the rest (stable while the sitemap is stable). */
+/**
+ * Which pages should carry hreflang (30 Dec). A site that keeps its languages on one address (?lang=nl) should have it
+ * everywhere; a site with a page per language only where another page names this one as its translation, or at home.
+ * A page that exists in one language needs none.
+ */
+export function needsHreflang(pages: { url: string; alternates: string[] }[], home: string): (url: string) => boolean {
+  const key = (u: string) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + (x.pathname.replace(/\/+$/, "") || "/"); } catch { return u; } };
+  const withAlt = pages.filter((p) => p.alternates.length);
+  if (withAlt.some((p) => p.alternates.every((a) => key(a) === key(p.url)))) return () => true;
+  const named = new Set(withAlt.flatMap((p) => p.alternates.map(key)));
+  if (withAlt.length) named.add(key(home));
+  return (u) => named.has(key(u));
+}
+
 export function samplePages(urls: string[], o: { home: string; moneyPaths: string[]; max: number }): string[] {
   let host = "";
   try { host = new URL(o.home).hostname; } catch { return []; }

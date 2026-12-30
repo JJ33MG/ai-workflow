@@ -7,7 +7,7 @@ import math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from crashkit import ASPHALT, HALF, LANE, WHITE, YELLOW, Path, Vehicle, contact_on_side  # noqa: E402
+from crashkit import ASPHALT, HALF, LANE, WHITE, YELLOW, Path, Semi, Vehicle, contact_on_side, overlap  # noqa: E402
 
 BLUE, ORANGE, GREY = (64, 132, 230), (240, 140, 40), (130, 136, 146)
 MPH = 0.44704
@@ -211,7 +211,47 @@ def stop_sign():
     }
 
 
-SCENARIOS = {"left_turn": left_turn, "rear_end": rear_end, "sideswipe": sideswipe, "stop_sign": stop_sign}
+def truck_turn():
+    """Wide right turn (30 Dec): V2, a tractor-trailer in the left northbound lane, turns right at the light; its trailer
+    cuts the corner and closes on V1, a sedan beside it in the right lane."""
+    xt, x1, R = LANE / 2, 1.5 * LANE, 12.0
+    p2 = Path((xt, -260)).line(xt, -LANE / 2 - R).arc(xt + R, -LANE / 2 - R, R, math.pi, 0.5 * math.pi).line(240, -LANE / 2).done()
+    p1 = Path((x1, -260)).line(x1, 200).done()
+    y1 = -14.6                                            # V1's centre at contact: its front just past the stop bar
+    drive = [(-6.4, -2.2), (-2.75, 0.0)]                  # the truck slows from 25 mph to about 7 mph before the turn
+    s1 = p1.s_of(x1, y1)
+    v1 = Vehicle("V1", "Sedan", BLUE, p1, 20 * MPH, [(-6.0, -1.0), (-1.3, -2.0)], s1, post={"v": (0.95, 0.25), "spin": -5, "T": 1.3})
+    probe = Semi("V2", "Tractor-trailer", ORANGE, p2, 25 * MPH, drive, p2.s_of(xt, -LANE / 2 - R))
+    s2 = next(s for s in (p2.s_of(xt, -LANE / 2 - R) + i * 0.02 for i in range(2000))
+              if overlap(box_of(probe, s), v1.corners(0.0)))
+    v2 = Semi("V2", "Tractor-trailer", ORANGE, p2, 25 * MPH, drive, s2, roll=0.9)
+    v1.desc, v1.tag_offset, v1.tag3d = "Northbound · right lane", (40, 10), (60, 20)
+    v2.desc, v2.tag_offset, v2.tag3d = "Left lane · turning right", (-250, -60), (-60, -110)
+    t_turn = next(t for t, s, _ in v2.tab if s >= p2.s_of(xt, -LANE / 2 - R))
+    cx, cy, _, _ = v1.corners(0.0)[0] + v1.corners(0.0)[0]
+    return {
+        "title_lines": ["Truck right turn,", "car alongside"], "subtitle": "Demo 5 · Tractor-trailer from the left lane",
+        "cars": [v1, v2], "contact": (cx, cy), "scale": 13.0, "center": (6.0, -23.0),
+        "t_start": -6.0, "t_end": 2.5, "replay": (-2.5, 1.5), "obl": (-2.6, 2.0),
+        "camera": ((27.0, -37.0, 15.0), (5.0, -10.0, 0.0), 1350),
+        "streets": [("MARKET ST", (-HALF - 6.0, -47.0), 90), ("2ND AVE", (-32.0, -HALF - 6.0), 0)],
+        "signals": [{"at": (HALF + 6.5, HALF + 2.5), "state": "green", "label": "NB"}],
+        "events": [(-6.0, "Both northbound on green: V2 in the left lane, V1 beside its trailer in the right lane"),
+                   (round(t_turn, 1), f"V2 starts its right turn from the left lane at {round(next(v for t, s, v in v2.tab if t >= t_turn) / MPH)} mph"),
+                   (-1.3, "V1 driver brakes harder"),
+                   (0.0, f"Contact: V2 trailer side into V1 left front, V1 at {round(v1.v_impact / MPH)} mph"),
+                   (1.3, "Both vehicles at rest, V1 against the curb")],
+        "facts": ["V1: sedan, northbound, right lane, green signal", "V2: tractor with a 53 ft trailer, left lane, turning right",
+                  "Lanes, speeds and braking as stated in the (invented) report", "Dry road, daylight · the trailer follows the tractor, inside its path"],
+    }
+
+
+def box_of(semi, s):
+    from crashkit import box
+    return box(*semi.trailer_at(s), semi.NOSE, semi.TAIL, 2.6)
+
+
+SCENARIOS = {"truck_turn": truck_turn, "left_turn": left_turn, "rear_end": rear_end, "sideswipe": sideswipe, "stop_sign": stop_sign}
 
 if __name__ == "__main__":
     from crashkit import render

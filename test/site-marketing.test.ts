@@ -26,7 +26,7 @@ describe("one strategist per business with a site", () => {
       ["mkt-plotflight", "plotflight", "website"], ["mkt-roadgem", "roadgem", "website"],
     ]);
     const pf = list.find((s) => s.businessId === "plotflight");
-    expect(pf?.site).toEqual({ kind: "website", url: "https://plotflight.com", moneyPaths: ["/order"] });
+    expect(pf?.site).toEqual({ kind: "website", url: "https://plotflight.com", moneyPaths: ["/order", "/nl/bestellen"] });
     expect(hostOf(pf!.site)).toBe("plotflight.com");
     expect(list.find((s) => s.businessId === "roadgem")?.site.url).toBe("https://roamgem.com");
     expect(list.every((s) => s.active)).toBe(true);

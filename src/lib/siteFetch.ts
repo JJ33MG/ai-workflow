@@ -5,7 +5,7 @@
 import type { SiteDef } from "../businesses.js";
 import {
   type Broken, type Issue, type ListingAudit, type PageAudit, type PageFacts, auditListing, auditPage, extractPage, markDuplicates, parseRobots, parseSitemap,
-  resolveSameSite, samplePages, sameSite,
+  resolveSameSite, needsHreflang, samplePages, sameSite,
 } from "./siteAudit.js";
 
 export interface FetchResult {
@@ -148,10 +148,10 @@ export async function crawlSite(site: SiteDef, o: CrawlOpts = {}): Promise<Crawl
     }
   }
 
-  const multilingual = [...fetched.values()].some((x) => (x.facts?.hreflang.length ?? 0) > 0);
+  const translated = needsHreflang([...fetched].map(([url, x]) => ({ url, alternates: x.facts?.alternates ?? [] })), home);
   const pages = markDuplicates(order.map((u) => {
     const x = fetched.get(u)!;
-    return auditPage(x.facts ?? extractPage("", u), { status: x.res.status, bytes: x.res.bytes, moneyPaths: site.moneyPaths ?? [], multilingual });
+    return auditPage(x.facts ?? extractPage("", u), { status: x.res.status, bytes: x.res.bytes, moneyPaths: site.moneyPaths ?? [], multilingual: translated(u) });
   }));
 
   // Internal links of the audited pages that were not fetched yet: checked with HEAD (GET when HEAD is not allowed).

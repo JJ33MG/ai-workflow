@@ -348,7 +348,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "Dienst (3D-perceelvideo's)",
     description: "3D-flyovervideo's van percelen en woningen zonder drone, gemaakt uit officiële open kaartdata (kadaster, lidar-hoogte, luchtfoto's), met een fiche van 1 pagina met per feit de bron (overstromingszone, bebouwbaar deel, wegfront, bodem, waarde en belasting, voorzieningen). Per land de eigen bronnen en regels. Bundels voor makelaars en grondbeleggers, per woning of perceel voor particulieren.",
     phase: 3,
-    site: { kind: "website", url: "https://plotflight.com", moneyPaths: ["/order"] },
+    site: { kind: "website", url: "https://plotflight.com", moneyPaths: ["/order", "/nl/bestellen"] },
     channels: ["plotflight.com (live sinds 25 dec)", "Google Ads voor grond in 4 Amerikaanse staten (sinds 28 dec, €8 per dag, hoogstens €168)", "Koude e-mail naar kleine grondkantoren vanuit hello@plotflight.com (sinds 28 dec, 5 per dag)", "Fiverr (gig live sinds 29 dec), Upwork later", "SEO (land listing video, drone video for land, per staat en per land)", "YouTube-kanaal PlotFlight (het vroegere kanaal clipzss; start zodra Jarne het een nieuwe naam gaf)", "Meta- en YouTube-reclame binnen een budget van Jarne"],
     targetCents: [0, 150_000],
     liveSince: "2026-12-25",

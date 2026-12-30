@@ -179,6 +179,7 @@ html.immersive .panel.show-facts .facts-used { display: block; }
    native controls appear once a film is started (order.js), or from the start without the script */
 .demos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 @media (min-width: 720px) { .demos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 28px; } }
+.demos:has(> .demo:only-child) { grid-template-columns: minmax(0, 860px); }
 .demo { margin: 0; }
 .demo-media { position: relative; border-radius: 6px; overflow: hidden; background: #0f151c; box-shadow: 0 1px 0 var(--rule), 0 12px 28px -18px rgba(20, 32, 44, .55); }
 .demo video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0f151c; }

@@ -652,6 +652,7 @@ ${EXAMPLES.map(exCard).join('\n')}
     <p><strong>They are</strong> an accurate picture of where each property is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is ${secs} seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
     <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo${EXAMPLES.some((e) => e.raised) ? ', except where a film says its houses were raised from measured heights' : ''}. They are not surveys either. Where the data stops, the film and the sheet say so: ${numWord(EXAMPLES.filter((e) => e.facts.some((f) => f[1] === 'None found')).length)} parcels here have no road in open data along their boundary and no FEMA flood map, and both are printed as they are.</p>
     <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.${HOME_EX ? ' A home is somebody\'s address, so this page gives its town only: no street name, and its sheet on request.' : ''}</p>
+    <p>Want to know what yours would cost, or see it first? <a href="/pricing">All prices are on one page</a>, and a <a href="/free-preview">free still</a> shows your own property from above before you pay.</p>
   </div>
 </section>
 ${finalCta(art('watauga'))}`);

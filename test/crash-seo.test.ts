@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import express from "express";
 import { describe, expect, it } from "vitest";
 import { crashHost, crashSitemap, PAGE_CHANGED, SITEMAP_PATHS } from "../src/crashHost.js";
-import { crashSettings, DELIVERY_HOURS, GUIDE_PATH, guideFaq, PROCESS_PATH, processFaq, renderGuidePage, renderOfferPage, renderProcessPage, usd } from "../src/lib/crashExplainer.js";
+import { crashSettings, DELIVERY_HOURS, GUIDE_PATH, guideFaq, PROCESS_PATH, processFaq, renderGuidePage, renderOfferPage, renderProcessPage, renderTruckPage, TRUCK_PATH, truckFaq, usd } from "../src/lib/crashExplainer.js";
 import { inlineScriptHashes } from "../src/lib/crashSite.js";
 import { extractPage } from "../src/lib/siteAudit.js";
 
@@ -256,5 +256,38 @@ describe("what the home page promises, and the sitemap's dates (proposals ~48d78
       expect(PAGE_CHANGED[p] <= new Date().toISOString().slice(0, 10), p).toBe(true);
       expect(xml).toContain(`<loc>https://crashexplainer.com${p}</loc><lastmod>${PAGE_CHANGED[p]}</lastmod>`);
     }
+  });
+});
+
+// Proposal mkt-crash-explainer~68d1cebe (30 Dec): the page for truck cases, up together with the first truck demo.
+describe("the truck page", () => {
+  const tpl = () => readFile("src/crashExplainer/truck-accident-animation.html", "utf8");
+  const truck = { title: "Demo 5 · Truck right turn, car alongside", url: "https://videos.example.test/truck.mp4", poster: "demo-truck-turn.webp" };
+  const withTruck = { ...settings, demos: [...settings.demos, truck] };
+  it("shows only the truck demo, and does not exist without one", async () => {
+    expect(renderTruckPage(await tpl(), settings)).toBeNull();
+    const html = renderTruckPage(await tpl(), withTruck, { assets: "/a/1" })!;
+    expect(html).toContain(truck.url);
+    expect(html).not.toContain("left.mp4");
+    expect(html).not.toMatch(/\{\{/);
+  });
+  it("has a title, description and canonical in range, honest text, and links to order, guide and process", async () => {
+    const html = renderTruckPage(await tpl(), withTruck, { assets: "/a/1" })!;
+    const f = extractPage(html, `https://crashexplainer.com${TRUCK_PATH}`);
+    expect(f.title!.length).toBeLessThanOrEqual(65);
+    expect(f.description!.length).toBeLessThanOrEqual(160);
+    expect(f.canonical).toBe(`https://crashexplainer.com${TRUCK_PATH}`);
+    expect(f.words).toBeGreaterThan(400);
+    const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+    expect(text).not.toMatch(/\d+\s?(%|percent)|forensic(ally)? accurate|guarantee|testimonial/i);
+    for (const h of ["/#order", GUIDE_PATH, PROCESS_PATH]) expect(html).toContain(`href="${h}"`);
+    expect(inlineScriptHashes(html)).toHaveLength(0);
+    expect(typesOf(html).sort()).toEqual(["BreadcrumbList", "FAQPage", "Service"]);
+    expect(truckFaq(settings).filter((q) => [...guideFaq(settings), ...processFaq(settings)].some((g) => g.q === q.q))).toEqual([]);
+  });
+  it("is in the sitemap and linked from the other pages, also under /crash-explainer", async () => {
+    expect(SITEMAP_PATHS).toContain(TRUCK_PATH);
+    for (const h of [renderOfferPage(await offer(), settings), renderGuidePage(await guide(), settings), renderProcessPage(await process_(), settings)]) expect(h).toContain(`href="${TRUCK_PATH}"`);
+    expect(renderOfferPage(await offer(), settings, { root: "/crash-explainer" })).toContain(`href="/crash-explainer${TRUCK_PATH}"`);
   });
 });
