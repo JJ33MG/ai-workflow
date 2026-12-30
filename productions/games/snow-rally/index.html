@@ -7,7 +7,7 @@
 <style>
 @font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:700;src:url(fonts/barlow-condensed-latin-700-italic.woff2) format("woff2");font-display:block}
 @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-display:block}
-:root{--ink:#0b1a24;--cream:#f8f1e2;--coral:#f2553d;--teal:#1d8a92;--ice:#bfe9f2;--gold:#ffc94d;--silver:#dfe7ee;--bronze:#e39a63;--u:clamp(12px,2.1vmin + 4px,20px);--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom))}
+.touch{--pd:66px}:root{--ink:#0b1a24;--cream:#f8f1e2;--coral:#f2553d;--teal:#1d8a92;--ice:#bfe9f2;--gold:#ffc94d;--silver:#dfe7ee;--bronze:#e39a63;--u:clamp(12px,2.1vmin + 4px,20px);--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#223a52;color:var(--cream);font:600 var(--u)/1.2 "Barlow Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -44,10 +44,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
 #flash{position:absolute;left:50%;top:19%;transform:translateX(-50%);font:italic 700 1.9em/1 "Barlow Condensed";white-space:nowrap;opacity:0;transition:opacity .2s}
 #flash.on{opacity:1}
-#touch{position:absolute;inset:auto 0 calc(var(--sb) + 5.6em) 0;display:none;justify-content:space-between;padding:0 calc(var(--sl) + 6px)}
+#touch{position:absolute;inset:auto 0 calc(var(--sb) + var(--pd,66px) + 8px) 0;display:none;justify-content:space-between;padding:0 calc(var(--sl) + 6px)}
 .touch #touch{display:flex}
 #touch svg{width:4.6em;height:4.6em;opacity:.5;transition:opacity .1s}#touch svg.on{opacity:1}
-@media (orientation:landscape){#touch{bottom:calc(var(--sb) + 26vh)}}
+@media (orientation:landscape){#touch{bottom:max(calc(var(--sb) + 26vh),calc(var(--sb) + var(--pd) + 8px))}}
+.pedal{position:absolute;display:none;bottom:var(--sb);width:var(--pd);height:var(--pd);flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:6px;background:rgba(8,20,30,.55);font:italic 700 15px/1 "Barlow Condensed"}#bl{left:var(--sl)}#br{right:var(--sr)}.pedal svg{width:40px}.touch .pedal{display:flex}.pedal.on{background:var(--coral);transform:translateY(2px)}
+.touch #speed{right:calc(var(--sr) + var(--pd) + 12px)}
+@media (max-aspect-ratio:3/4){.touch #speed{right:calc(var(--sr) + var(--pd) + 8px)}.touch #speed .big{display:block;font-size:44px;line-height:.85}.touch #speed small{margin:0;font-size:15px}.touch #rev{gap:1.5px;margin-bottom:.6em}.touch #rev i{width:3px}}
 #btns{position:fixed;right:var(--sr);top:calc(var(--st) + 4px);display:flex;gap:8px;z-index:3}
 #btns button{width:41px;height:41px;border:0;padding:9px;background:rgba(8,20,30,.45);color:var(--cream);cursor:pointer;border-radius:4px}
 #btns button:focus-visible,.go:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -95,6 +98,7 @@ h1 em{font-style:inherit;color:var(--coral)}
   <div id="clock" class="sh"><div class="big" id="time">0:00.00</div><div id="delta"></div><div id="lap"></div><div id="beat"></div></div>
   <div id="call" class="big sh"></div><div id="flash" class="sh"></div>
   <div id="touch"><svg viewBox="0 0 48 48" id="tl"><path d="M30 8 12 24l18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg><svg viewBox="0 0 48 48" id="tr"><path d="m18 8 18 16-18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg></div>
+  <div id="bl" class="pedal"><svg viewBox="0 0 48 34"><path d="M34 2 27 10" fill="none" stroke="#f8f1e2" stroke-width="5"/><rect x="7" y="10" width="34" height="21" rx="4" fill="none" stroke="#f8f1e2" stroke-width="3.5"/><path d="M16 15v11M24 15v11M32 15v11" stroke="#f8f1e2" stroke-width="3.5"/></svg>Brake</div><div id="br" class="pedal"><svg viewBox="0 0 48 34"><path d="M34 2 27 10" fill="none" stroke="#f8f1e2" stroke-width="5"/><rect x="7" y="10" width="34" height="21" rx="4" fill="none" stroke="#f8f1e2" stroke-width="3.5"/><path d="M16 15v11M24 15v11M32 15v11" stroke="#f8f1e2" stroke-width="3.5"/></svg>Brake</div>
   <div id="speed" class="sh"><div id="rev"></div><span class="big" id="v">0</span><small>km/h</small></div>
 </div>
 <div id="btns"><button id="home" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M3 11.5 12 4l9 7.5"/><path d="M6 10v10h12V10"/></svg></button><button id="again" aria-label="Restart (R)" title="Restart (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 5v6h6"/><path d="M5 11a8 8 0 1 1 0 5"/></svg></button><button id="mute" aria-label="Sound on or off (M)" title="Sound (M)"></button></div>

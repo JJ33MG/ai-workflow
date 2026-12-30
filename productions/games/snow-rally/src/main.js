@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rng, dayKey, dailySeed, untilNextDay, stageName, medalTimes, medalFor, nextMedal, formatTime, formatDelta, GhostRecorder, validGhost, ghostAt, ghostTimeAt, betterGhost, LEVELS as TIERS, LEVEL_KEYS } from "./logic.js";
 import { makeTrack, smooth, DS, HALF } from "./track.js";
+import { Thumbs } from "./thumbs.js";
 import { STEP, makeCar, stepCar, makeDriver, helpSteer, referenceRun, dailyTrack, makeRivals, stepRivals, collide, resetField, respawn } from "./physics.js";
 import { U, light, setTime, setWorld, isNight } from "./shade.js";
 import { snowNoise } from "./textures.js";
@@ -248,12 +249,12 @@ function simulate() {
 }
 
 // ---------------------------------------------------------------- input: keys, or two thumbs
-const keys = new Set(), touches = new Map(); let touchSeen = false, auto = q.get("dev") === "auto", lastSide = 0;
+const keys = new Set(), touches = new Thumbs(); let touchSeen = false, auto = q.get("dev") === "auto";
 function input() {
   if (auto) return typeof auto === "function" ? auto(me, driver, T) : driver(me);
   const L = keys.has("ArrowLeft") || keys.has("KeyA"), R = keys.has("ArrowRight") || keys.has("KeyD"), up = keys.has("ArrowUp") || keys.has("KeyW"), dn = keys.has("ArrowDown") || keys.has("KeyS"), sp = keys.has("Space");
   let steer = (L ? 1 : 0) - (R ? 1 : 0), gas = up ? 1 : 0, brake = dn ? 1 : 0, hand = sp;
-  if (touchSeen && !L && !R && !up && !dn) { const s = [...touches.values()], l = s.includes(1), r = s.includes(-1); gas = 1; if (l && r) { hand = true; brake = 0.35; steer = lastSide * 0.85; } else steer = l ? 1 : r ? -1 : 0; }
+  if (touchSeen && !L && !R && !up && !dn) { const t = touches.read(); gas = t.gas; brake = t.brake; steer = t.steer; hand = sp || t.hand; }
   return { steer: helpSteer(me, steer, T, hand), gas, brake, hand };
 }
 /** Restart. Before the line of the qualifying as often as you like; after it the time counts and the race follows. */
@@ -270,10 +271,15 @@ addEventListener("keydown", (e) => {
   else if ((e.code === "KeyR" && !(tour && state === "done" && !quali)) || (state === "done" && shownOver && (e.code === "Space" || (e.code === "Enter" && document.activeElement === body)))) again();
 });
 addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => { keys.clear(); touches.clear(); }); addEventListener("contextmenu", (e) => e.preventDefault());
-const cv = renderer.domElement;
-cv.addEventListener("pointerdown", (e) => { audio.start(); if (e.pointerType === "mouse") return; touchSeen = true; body.classList.add("touch"); if (state === "title") return; const s = e.clientX < innerWidth / 2 ? 1 : -1; if (![...touches.values()].length) lastSide = s; touches.set(e.pointerId, s); });
-for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { touches.delete(e.pointerId); const l = [...touches.values()]; if (l.length === 1) lastSide = l[0]; });
-cv.addEventListener("pointermove", (e) => { if (touches.has(e.pointerId)) { const s = e.clientX < innerWidth / 2 ? 1 : -1; if (touches.size === 1) lastSide = s; touches.set(e.pointerId, s); } });
+const cv = renderer.domElement, side = (e) => (e.clientX < innerWidth / 2 ? 1 : -1);
+/** Which brake pedal is under this thumb: the pedals are only drawn, the picture behind them takes every touch, so a thumb can slide on and off. The corner around a pedal belongs to it. */
+/** Lights what is pressed, at the touch itself and not at the next turn of the numbers. */
+const showThumbs = () => { const t = touches.read(); [["tl", t.left], ["tr", t.right], ["bl", t.pads[0]], ["br", t.pads[1]]].forEach(([k, on]) => $(k).classList.toggle("on", on)); };
+let pedals = []; const findPedals = () => { pedals = ["bl", "br"].map((k) => $(k).getBoundingClientRect()); };
+const pad = (e) => (state !== "race" && state !== "count" ? -1 : pedals.findIndex((r, n) => r.width && e.clientY > r.top - 4 && (n ? e.clientX > r.left - 4 : e.clientX < r.right + 4)));
+cv.addEventListener("pointerdown", (e) => { audio.start(); if (e.pointerType === "mouse") return; touchSeen = true; body.classList.add("touch"); if (state === "title") return; findPedals(); touches.down(e.pointerId, side(e), pad(e)); showThumbs(); });
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (touches.up(e.pointerId)) showThumbs(); });
+cv.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" && touches.move(e.pointerId, side(e), pad(e))) showThumbs(); });
 for (const n of ["touchstart", "touchmove"]) cv.addEventListener(n, (e) => e.preventDefault(), { passive: false });
 
 // ---------------------------------------------------------------- screens
@@ -333,7 +339,7 @@ function hud(dt) {
   if (best && !quali && time > 2) { const g = ghostTimeAt(best, me.s), e = $("delta"); if (g != null) { const d = time - g; set("delta", formatDelta(d)); e.className = "on " + (d < 0 ? "up" : "down"); } }
   while (noteI < corners.length && (corners[noteI].s < me.s + 2 || (corners[noteI].skip && level === "beginner"))) noteI++; if (noteI > 0 && corners[noteI - 1]?.s > me.s + 60) noteI = 0; // after a respawn
   const c = corners[noteI], n = c && c.s - me.s < 26 + me.speed * 2.5 ? c : null; if (n !== noteShown) { noteShown = n; if (n) $("note").replaceChildren(NOTE(n), h("span", { className: "big", textContent: n.warn ? n.text : n.jump ? n.big ?? "Jump" : n.ice ? `Ice ${n.grade}` : String(n.grade) })); $("note").classList.toggle("on", !!n); }
-  $("tl").classList.toggle("on", [...touches.values()].includes(1)); $("tr").classList.toggle("on", [...touches.values()].includes(-1));
+  showThumbs();
 }
 
 // ---------------------------------------------------------------- picture
@@ -449,5 +455,5 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if ((dev ||
   // the course of the next round is ready behind the start screen, so Race starts at once
   if (!q.has("stage")) { const r = app.nextRace(); chosen = r?.course ?? (app.career ? chosen : "aurora"); }
   await openStage(chosen); state = "title"; front.show(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, menu, get halt() { return halt; }, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, gate: () => world.gateAt?.() ?? null, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { order: ORDER, input, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, menu, get halt() { return halt; }, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, gate: () => world.gateAt?.() ?? null, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();

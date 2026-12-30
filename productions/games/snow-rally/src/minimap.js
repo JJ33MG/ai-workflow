@@ -72,5 +72,5 @@ export function makeMinimap({ root }) {
 export const CSS = `
 .mm{position:absolute;left:var(--sl);bottom:var(--sb);width:clamp(118px,23vmin,190px);height:clamp(124px,25vmin,206px);background:rgba(8,20,30,.6);border-radius:4px;overflow:hidden;pointer-events:none;contain:strict}
 .mm canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.touch .mm{left:calc(var(--sl) + 4.6em + 16px);width:116px;height:124px}
+.touch .mm{left:calc(var(--sl) + var(--pd,66px) + 8px);width:min(116px,calc(100vw - var(--sl) - var(--sr) - 2*var(--pd,66px) - 86px));height:124px}
 `;
