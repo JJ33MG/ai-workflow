@@ -42,7 +42,7 @@ describe("PlotFlight to-do for Jarne", () => {
     expect(JSON.stringify(t)).not.toMatch(/[\w.+-]+@(?!plotflight\.com)[\w-]+\.[a-z]{2,}/i);   // no personal address in the repo
     // the 1-minute check comes first
     const urgent = plotflightTodo({ domainLive: true, payLinks: { home: "x", home_kit: "x", land: "x", land_kit: "x", bundle10: "x", bundle25: "x", plan5: "x" }, resendKey: true }).filter((i) => i.priority === "dringend").map((i) => i.id);
-    expect(urgent).toEqual(["pf-testmail", "pf-mailbox"]);
+    expect(urgent).toEqual(["pf-testmail", "pf-mailbox", "pf-gsc"]);
   });
   it("the mailbox goes by itself once the login test passed, never by a tick; a failed login is named; then the address moves up", () => {
     const at = (mailbox?: { live: boolean; error: string | null }) => plotflightTodo({ ...nothing, mailbox });
