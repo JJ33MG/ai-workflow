@@ -7,6 +7,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
+- [ ] FOCUS (Jarne, 30 dec): RoamGem, PlotFlight, Crash Explainer eerst. Crash Explainer stand 30 dec: 0 echte antwoorden (het ene was een afwezigheidsbericht), 14 van 117 mails kwamen terug. Voor 4 jan: nakijken hoeveel van de 82 klaarstaande mails echt mogen vertrekken (GET /api/crash-explainer, sending.queue zonder "wacht: bij deze mailprovider") en de nacht laten bijzoeken op adressen die het kantoor zelf linkt.
 - [ ] AGENTS BETER BENUTTEN (Jarne, 30 dec; live 18:20): besluiten uit het Overleg zijn nu werk. Open: `overleg:` Crash Explainer (eerste mail met een echt voorbeeld en andere openingszin; pas vanaf 4 jan, eerst kijken of de lopende mailtest "gratis preview vooraan" niet botst) en `overleg:` The Sticks (verhalende tegen directe hook, 2 Shorts per week, alleen nieuwe stijl). Op 31 dec: nakijken of de nachtrondes de onderzoekstesten sloten, en op 6 jan of er echte lessen zijn.
 - [ ] (30 dec, Jarne) PlotFlight YouTube/Instagram alleen met bijzondere gebouwen en percelen: twee proeven (Farnsworth House, Meteor Crater), eerst naar Jarne; gewone films mogen er ook bij (mix), start vanavond 21:00.
 - [ ] (30 dec, Jarne) Spotify-slaappodcast: Jarne koos stem A (gratis). Proefaflevering van 11 minuten (lantaarnopsteker, Londen) ligt sinds 30 dec 16:00 bij hem. Voor publicatie: elke bron in sources.md zelf openen; uitzoeken of plaatsen op Spotify automatisch kan. `docs/spotify-onderzoek-dec-2026.md`.

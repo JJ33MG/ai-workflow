@@ -155,6 +155,7 @@ export const LEARNED_BAD = 0.2;
 export const PROVEN_MIN = 20;
 export const PROVEN_GOOD = 0.02;
 
+const isLinked = (kind: string) => kind === "mailto" || kind === "footer-mailto";
 const hostTotals = (mailHost: string | null | undefined, buckets: Bucket[]) =>
   buckets.filter((b) => b.key.startsWith(`${mailHost || "?"}|`)).reduce((t, b) => ({ sent: t.sent + b.sent, bounced: t.bounced + b.bounced }), { sent: 0, bounced: 0 });
 
@@ -186,13 +187,20 @@ export function sendRisk(lead: { email: string; mailHost?: string | null; addres
  * While more than 5% of what we sent (90 days, from 50 mails on) turned out not to exist, a first mail goes only to a
  * provider where ours really arrive: at least 5 sent, at most 2% bounced. The others wait in the queue until the total
  * is back under 5%.
+ * 30 Dec: one mail back at Google (1 of 43, an address only its structured data named) held every Google firm, so nearly
+ * nothing would leave on 4 January. An address the firm itself links (mailto) is judged on the linked ones of its
+ * provider (Google: 31 of 31 arrived); at least 20 of those, at most 2% back.
  */
 export const HOLD_MIN = 50;
 export const HOLD_RATE = 0.05;
 export const HOLD_NL = "wacht: bij deze mailprovider kwamen te veel mails terug";
-export function holdForHost(mailHost: string | null | undefined, buckets: Bucket[]): boolean {
+export function holdForHost(mailHost: string | null | undefined, buckets: Bucket[], addressSource?: string | null): boolean {
   const all = buckets.reduce((t, b) => ({ sent: t.sent + b.sent, bounced: t.bounced + b.bounced }), { sent: 0, bounced: 0 });
   if (all.sent < HOLD_MIN || all.bounced / all.sent <= HOLD_RATE) return false;
+  if (mailHost && isLinked(sourceKind(addressSource))) {
+    const l = hostTotals(mailHost, buckets.filter((b) => isLinked(b.key.slice(b.key.lastIndexOf("|") + 1))));
+    if (l.sent >= PROVEN_MIN && l.bounced / l.sent <= PROVEN_GOOD) return false;
+  }
   const h = hostTotals(mailHost, buckets);
   return !(mailHost && h.sent >= LEARNED_MIN && h.bounced / h.sent <= PROVEN_GOOD);
 }

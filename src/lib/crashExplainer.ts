@@ -314,7 +314,7 @@ interface SiteCtx {
   /** Product failure outreach on (22 Dec): a defense firm the search looks at becomes a PF lead (lib/pfLeads.ts). */
   pf: boolean;
   /** Told of every new lead stored, with the provider that takes its mail. */
-  onLead?: (mailHost: string | null) => void;
+  onLead?: (mailHost: string | null, addressSource: string | null) => void;
 }
 
 /** checkSite outcomes for a firm that is not an injury firm (crashCheckedSite.outcome). */
@@ -396,7 +396,7 @@ async function checkSite(site: string, o: { name?: string; tags?: Record<string,
     focus: practiceFocus(pages.map((x) => x.text).join(" "), o.name ?? ""),
   } });
   await done("lead");
-  ctx.onLead?.(verified?.mailHost ?? null);
+  ctx.onLead?.(verified?.mailHost ?? null, pick.source);
   return "lead";
 }
 
@@ -552,7 +552,7 @@ export async function gatherLeads(o: { max?: number; states?: string[]; areas?: 
   // has to wait (holdForHost) is stored for later and does not fill the night's target.
   const buckets = await (await import("./crashSending.js")).bounceHistory();
   let ready = 0;
-  ctx.onLead = (mailHost) => { if (!holdForHost(mailHost, buckets)) ready++; };
+  ctx.onLead = (mailHost, source) => { if (!holdForHost(mailHost, buckets, source)) ready++; };
   return walkOsm(jobs, ctx, () => ready >= max, max * 25, { added: 0, pfAdded: 0, checked: 0, skipped }, SITES_AT_ONCE);
 }
 
@@ -787,7 +787,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   // 29 Dec: no draft for a firm whose mail provider sent too many of ours back (holdForHost); it stays "new" for later.
   const buckets = await (await import("./crashSending.js")).bounceHistory();
   const leads = (await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" } }))
-    .filter((l) => !holdForHost(l.mailHost, buckets)).slice(0, max * (refit ? 3 : 1));
+    .filter((l) => !holdForHost(l.mailHost, buckets, l.addressSource)).slice(0, max * (refit ? 3 : 1));
   let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, held = 0, invalid = 0, unchecked = 0, unfit = 0;
   const bounced = await bouncedDomains();
   // Experiment without asking (Jarne, 22 Dec): a running subject/copy test of the learning agent splits the new leads

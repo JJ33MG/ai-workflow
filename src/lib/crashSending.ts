@@ -317,12 +317,12 @@ export async function nightlyTargets(now = new Date()): Promise<{ need: number; 
   const need = Object.values(plan).reduce((a, b) => a + b, 0);
   // 29 Dec: an address that has to wait (holdForHost) fills no place in the queue, else nobody new would be written to.
   const buckets = await bounceHistory(now);
-  const free = (mailHost: string | null) => !holdForHost(mailHost, buckets);
+  const free = (l: { mailHost: string | null; addressSource: string | null }) => !holdForHost(l.mailHost, buckets, l.addressSource);
   const [queued, waiting] = await Promise.all([
-    db.crashEmail.findMany({ where: { status: "approved", lead: { source: { not: PF_SOURCE } } }, select: { kind: true, lead: { select: { mailHost: true } } } }),
-    db.crashLead.findMany({ where: { status: "new" }, select: { mailHost: true } }),
+    db.crashEmail.findMany({ where: { status: "approved", lead: { source: { not: PF_SOURCE } } }, select: { kind: true, lead: { select: { mailHost: true, addressSource: true } } } }),
+    db.crashLead.findMany({ where: { status: "new" }, select: { mailHost: true, addressSource: true } }),
   ]);
-  const approved = queued.filter((e) => e.kind === "followup" || free(e.lead.mailHost)).length, fresh = waiting.filter((l) => free(l.mailHost)).length;
+  const approved = queued.filter((e) => e.kind === "followup" || free(e.lead)).length, fresh = waiting.filter((l) => free(l)).length;
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(n)));
   return { need, draft: clamp(need * 1.3 - approved, 10, 50), gather: clamp(need * 1.5 - fresh, 25, 100) };
 }
@@ -538,7 +538,7 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     const warmed = warmupDay(m.warmupStart, now) >= c.rampDays;
     for (const e of candidates) {
       if (used.has(e.id) || suppressed.has(e.lead.email) || !leadGate(e.lead).ok) continue;
-      if (e.kind !== "followup" && holdForHost(e.lead.mailHost, buckets)) { skip(HOLD_NL); continue; }
+      if (e.kind !== "followup" && holdForHost(e.lead.mailHost, buckets, e.lead.addressSource)) { skip(HOLD_NL); continue; }
       if (!warmed && risk.get(e.id)! >= HIGH_RISK) { skip("adres met hoog bounce-risico wacht tot de mailbox opgewarmd is"); continue; }
       const isPf = e.lead.source === PF_SOURCE;
       if (isPf ? !pfGate.ok || pfLeft <= 0 : injuryLeft <= 0) continue;

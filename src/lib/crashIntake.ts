@@ -3,7 +3,7 @@
 // var names on the mailbox, values in Railway), else does nothing. Raw messages can also be posted to the endpoint.
 // Hard bounces and unsubscribes are suppressed for good; a reply stops further e-mails to that firm. The AI reply
 // step stays OFF (lib/crashExplainer.ts handleReply only catches unsubscribes while `aiReplies` is false).
-import { db } from "../db.js";
+import { db, getSetting } from "../db.js";
 import { TONE_PREFIX, replyTone } from "./crashAb.js";
 import { firmKey, handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
 import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
@@ -78,6 +78,8 @@ export async function processInbound(raws: string[], mailbox: { address: string;
   const counts: Record<InboundKind, number> = { hard_bounce: 0, soft_bounce: 0, complaint: 0, reply: 0, unsubscribe: 0, other: 0 };
   for (const raw of raws.slice(0, 500)) {
     const m = classifyInbound(raw);
+    // 30 Dec: "we are closed until 4 January" was counted as our first answer and stopped the follow-up. No person wrote it.
+    if (m.kind === "reply" && (await import("./plotOutreach.js")).readInbound(raw).kind === "auto_reply") { counts.other++; continue; }
     // Which of our e-mails this is about: header id, opt-out token, the bounced recipient, or the replying firm.
     const email = m.emailId ? await db.crashEmail.findUnique({ where: { id: m.emailId }, include: { lead: true } })
       : m.token ? await db.crashEmail.findUnique({ where: { unsubToken: m.token }, include: { lead: true } })
@@ -120,6 +122,22 @@ export interface ImapReader { read: (m: MailboxRow) => Promise<string[]> }
 /** Everything new in the inbox and the spam folder (29 Dec, lib/crashPost.ts), which also keeps what people wrote. */
 export const realImapReader: ImapReader = { read: async (m) => (await import("./crashPost.js")).readPost(m) };
 
+/** An out-of-office that was once filed as an answer (30 Dec): the firm is waiting for its follow-up again. Safe to re-run. */
+export async function undoAutoReplies(): Promise<number> {
+  const { POST_KEY } = await import("./crashPost.js");
+  const items = (await getSetting<{ items?: { from: string; kind: string }[] }>(POST_KEY))?.items ?? [];
+  const people = new Set(items.filter((i) => i.kind === "person" || i.kind === "unsubscribe").map((i) => i.from.toLowerCase()));
+  let n = 0;
+  for (const from of new Set(items.filter((i) => i.kind === "auto_reply").map((i) => i.from.toLowerCase()))) {
+    if (people.has(from)) continue;
+    const r = await db.crashLead.updateMany({ where: { email: from, status: "replied" }, data: { status: "sent" } });
+    if (!r.count) continue;
+    await db.crashSendEvent.deleteMany({ where: { recipient: from, kind: "reply" } });
+    n += r.count;
+  }
+  return n;
+}
+
 /** The dashboard button: every mailbox with IMAP credentials is read; the others are listed as skipped. */
 export async function processInboxes(o: { reader?: ImapReader; now?: Date; onReply?: OnReply } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {
   const reader = o.reader ?? realImapReader;
@@ -136,6 +154,7 @@ export async function processInboxes(o: { reader?: ImapReader; now?: Date; onRep
   }
   // Sending checks this (inboxStale): only a round in which every reachable mailbox was really read counts.
   if (Object.keys(read).length && !skipped.some((x) => !/geen IMAP-variabelen/.test(x))) await markInboxRead(o.now ?? new Date());
+  await undoAutoReplies();
   return { read, skipped };
 }
 

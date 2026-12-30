@@ -232,6 +232,29 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect(got).toEqual([expect.objectContaining({ firm: "b-law.test", email: "info@b-law.test", subject: "Re: Crash animations", text: expect.stringContaining("How much for two cars?") })]);
   });
 
+  it("an out-of-office is no answer: not counted, and one filed as such before gets its follow-up back (30 Dec)", async () => {
+    await ready({ boxes: 1 }); await approvedLead("info@b-law.test");
+    await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
+    const box = await db.crashMailbox.findFirstOrThrow(), got: unknown[] = [];
+    const away = "From: Info <info@b-law.test>\nSubject: Automatic reply: Crash animation\nAuto-Submitted: auto-generated\n\nWe are closed until January 4.";
+    expect(await ci.processInbound([away], box, async (r) => { got.push(r); })).toMatchObject({ reply: 0, other: 1 });
+    expect(got).toEqual([]);
+    const lead = () => db.crashLead.findFirstOrThrow({ where: { email: "info@b-law.test" } });
+    expect((await lead()).status).toBe("sent");
+    // The state of 30 Dec: counted as an answer by the old reader.
+    await db.crashLead.updateMany({ where: { email: "info@b-law.test" }, data: { status: "replied" } });
+    await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "info@b-law.test", kind: "reply", detail: "" } });
+    const item = (kind: string) => ({ key: kind, at: WED.toISOString(), folder: "inbox", from: "info@b-law.test", subject: "", text: "", kind });
+    await setSetting("crash.post", { items: [item("auto_reply"), item("person")] });
+    expect(await ci.undoAutoReplies()).toBe(0);          // a person wrote too: that answer stands
+    await setSetting("crash.post", { items: [item("auto_reply")] });
+    expect(await ci.undoAutoReplies()).toBe(1);
+    expect((await lead()).status).toBe("sent");
+    expect(await db.crashSendEvent.count({ where: { recipient: "info@b-law.test", kind: "reply" } })).toBe(0);
+    expect(await ci.undoAutoReplies()).toBe(0);
+    await db.setting.deleteMany({ where: { key: "crash.post" } });
+  });
+
   it("an e-mail stuck in sending for more than 15 minutes is found (and never put back in the queue)", async () => {
     await ready({ boxes: 1 });
     const e = await approvedLead("intake@a-law.test");

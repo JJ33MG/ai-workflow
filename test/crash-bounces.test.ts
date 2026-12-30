@@ -104,6 +104,12 @@ describe("prevention: which addresses go first", () => {
     expect(holdForHost("google", now)).toBe(false);
     expect(holdForHost("ppe-hosted.com", now)).toBe(false);           // 6 of 6 arrived
     for (const h of ["microsoft", "mimecast.com", "secureserver.net", "tigertech.net", "never-seen.com", null]) expect(holdForHost(h, now), String(h)).toBe(true);
+    // 30 Dec, our real numbers: one Google address from structured data came back; the ones a firm links all arrived.
+    const at = (host: string, source: string, sent: number, bad: number) => [...Array(sent)].map((_, i) => ({ mailHost: host, addressSource: source, bounced: i < bad }));
+    const link = "mailto-link op /contact", foot = "mailto-link in de voettekst op /", ld = "JSON-LD (schema.org) op /";
+    const real = bounceBuckets([...at("google", link, 22, 0), ...at("google", foot, 9, 0), ...at("google", ld, 9, 1), ...at("google", "zichtbare tekst op /", 3, 0), ...at("microsoft", link, 17, 1), ...at("microsoft", foot, 7, 1), ...at("microsoft", ld, 7, 2)]);
+    expect([link, foot, ld, null].map((s) => holdForHost("google", real, s))).toEqual([false, false, true, true]);
+    expect(holdForHost("microsoft", real, link)).toBe(true);
     // Once the total is down to 5% again, everyone may get mail again (risk order and the pause rules stay).
     expect(holdForHost("microsoft", bounceBuckets([...rows("google", 130, 0), ...rows("microsoft", 32, 4)]))).toBe(false);
     // A few mails prove nothing: the rule needs 50 sent.
