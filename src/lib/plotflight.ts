@@ -17,7 +17,7 @@ export type Package = (typeof PACKAGES)[number];
 export interface PlotOrder {
   name: string; email: string; role: string; country: string; address: string; package: Package;
   county?: string; listing?: string; notes?: string; kit?: boolean; source?: OrderSource;
-  /** Only on an order from the Dutch pages (/nl): its mails are Dutch. Same pay links and the same numbers, in euro (Jarne, 30 Dec). */
+  /** Only on an order from the Dutch pages (/nl): its mails are Dutch. Same dollar prices and pay links (Jarne, 29 Dec). */
   lang?: "nl";
   /** Only on a house film: the customer ticked that we may use the photos and that the seller agrees; and the photos. */
   photoRights?: true; house?: HousePhotos;
@@ -116,16 +116,13 @@ export function priceCentsOf(o: { package: string; kit?: boolean }): number | nu
   const base = BASE_PRICE[o.package];
   return base === undefined ? null : (base + (o.kit && KIT_PACKAGES.includes(o.package) ? KIT_PRICE : 0)) * 100;
 }
-const EURO_AREA = new Set(["Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Estonia", "Finland", "France", "Germany", "Greece", "Ireland", "Italy", "Latvia", "Lithuania", "Luxembourg", "Malta", "Netherlands", "Portugal", "Slovakia", "Slovenia", "Spain"]);
 /** What the customer pays for this order, as shown in mails. */
 export function priceOf(o: PlotOrder): string {
   const nl = o.lang === "nl";
   if (o.package === "preview") return nl ? "gratis" : "free";
   const base = BASE_PRICE[o.package];
   if (base === undefined) return nl ? "op maat" : "a quote";
-  // The same number in dollars and euros (30 Dec): Stripe shows the euro amount to a buyer in the euro area.
-  const n = base + (o.package === "plan5" ? 0 : o.kit ? KIT_PRICE : 0), per = o.package === "plan5" ? (nl ? " per maand" : " per month") : "";
-  return nl ? "€" + n + per : EURO_AREA.has(o.country) ? "€" + n + per + " (or $" + n + " when you pay from outside the euro area)" : "$" + n + per;
+  return o.package === "plan5" ? "$" + base + (nl ? " per maand" : " per month") : "$" + (base + (o.kit ? KIT_PRICE : 0));
 }
 export const SIGN = "PlotFlight · drone-free property flyovers · hello@plotflight.com";
 export const html = (paras: string[]) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${paras.map((p) => `<p>${p}</p>`).join("")}<p style="color:#777;font-size:12px">${esc(SIGN)}</p></div>`;
@@ -203,6 +200,7 @@ const NL_KIT = "het beeldpakket (5 beelden, een teaser van 15 seconden en een vi
 export const NL_COUNTRY: Record<string, string> = { Belgium: "België", Netherlands: "Nederland", "Other (tell us in the notes)": "ander land" };
 // The film and the sheet are in Dutch for a parcel in Flanders or the Netherlands (land_flyover --lang nl); elsewhere there is no Dutch text yet, and that is said before paying.
 export const nlEnglish = (o: PlotOrder) => o.country === "Belgium" || o.country === "Netherlands" ? [] : ["Voor een perceel in een ander land is de tekst in de film en op de fiche in het Engels."];
+const NL_DOLLAR = "De prijs is in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.";
 const nlLabel = (o: PlotOrder) => NL_LABEL[o.package] + (o.kit ? " met " + NL_KIT : "");
 const nlSign = "PlotFlight · video van grond en woningen zonder drone · hello@plotflight.com";
 export const nlMail = (subject: string, lines: string[], files: DeliveredFile[] = [], at = lines.length): MailParts => {
@@ -239,7 +237,7 @@ function nlConfirm(o: OrderLike, payUrl: string, price: string, note: string): M
     house ? `Goed nieuws: we hebben de officiële kaartgegevens en uw foto's van ${o.address} nagekeken en we kunnen uw woningfilm maken (bestelling ${o.id}).`
       : `Goed nieuws: de officiële kaartgegevens van ${o.address} zijn goed genoeg voor een scherpe video (bestelling ${o.id}).`,
     ...(note ? [note] : []),
-    `${nlLabel(o)}: ${price}. U betaalt veilig via Stripe: ${payUrl}`,
+    `${nlLabel(o)}: ${price}. ${NL_DOLLAR} U betaalt veilig via Stripe: ${payUrl}`,
     o.package === "plan5"
       ? "Met het kantoorplan krijgt u 5 video's per maand, elk met een feitenfiche en met uw logo. Stuur de adressen als antwoord op deze mail. Elke video komt binnen 24 uur nadat we het adres kregen. U kunt op elk moment opzeggen; de betaalde maand blijft van u."
       : `${nlWhen(o)} Klopt er iets niet, dan maken we de ${house ? "film" : "video"} opnieuw of krijgt u uw geld terug.`,

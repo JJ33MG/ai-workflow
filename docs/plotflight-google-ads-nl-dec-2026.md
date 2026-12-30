@@ -1,16 +1,14 @@
-# PlotFlight: Google-zoekadvertenties in Vlaanderen en Nederland (29 dec 2026)
+# PlotFlight: voorstel voor Google-zoekadvertenties in Vlaanderen en Nederland (29 dec 2026)
 
-**Goedgekeurd door Jarne op 30 december** ("Ja, doe maar"), met prijzen in euro (zelfde getal als in dollar) en meteen, niet
-pas op 6 januari. De drie groepen draaien in de bestaande campagne `pf-land-us-jan` (groepsnamen `nl-…` in
-`ads-plan.json`), zodat het maximum van €8 per dag en €168 vanzelf voor alles samen geldt. Jarne voegde Vlaanderen en
-Nederland zelf toe. Waar hieronder een aparte campagne, keuze A/B of een nieuw script staat, geldt dat dus niet meer.
+**Alleen een voorstel. Er is niets gestart, betaald of in Google Ads gezet.** Jarne leest eerst de teksten hieronder en
+zegt ja of past ze aan. De Nederlandse pagina's (/nl) moeten eerst live staan.
 
 ## Kort
 
 - **Wat:** advertenties boven de zoekresultaten, alleen als iemand in het Nederlands zoekt naar beeld van een perceel of grond.
 - **Voor wie:** makelaars, notarissen en eigenaars die grond verkopen. Eerst Vlaanderen, daarna Nederland.
 - **Geld:** niets extra. Het blijft binnen **dezelfde €8 per dag en dezelfde €168** als de proef in de VS (`pf-land-us-jan`), samen geteld.
-- **Prijs in de advertentie:** €99, de prijs die een klant in de eurozone bij Stripe betaalt.
+- **Prijs in de advertentie:** $99, de prijs die de klant bij Stripe betaalt. Nooit een bedrag in euro.
 - **Wat we niet weten:** hoe vaak hierop gezocht wordt en wat een klik kost. We hebben geen zoekvolume. Dat staat in Google's Keyword Planner en moet eerst bekeken worden. De kans is groot dat er in Vlaanderen weinig gezocht wordt op "video" en "grond" samen; dan raakt het geld niet op, en ook dat is een antwoord.
 
 ## Hoe het binnen €168 past
@@ -68,7 +66,7 @@ Video van uw bouwgrond
 Bouwgrond in 3D van boven
 Toon de grens van uw perceel
 Klaar 24 uur na betaling
-€99 per perceel
+$99 per perceel
 Geen drone, geen plaatsbezoek
 Voor makelaars en notarissen
 Betaal pas na onze controle
@@ -81,7 +79,7 @@ Bestemming en breedte op film
 ### Beschrijvingen
 
 ```
-Een 3D-video van uw bouwgrond met de officiële perceelgrens. De prijs is in euro.
+Een 3D-video van uw bouwgrond met de officiële perceelgrens. Prijs in Amerikaanse dollar.
 Wij gebruiken officiële kaartgegevens. Stuur het adres of het perceelnummer, meer niet.
 We kijken uw perceel eerst na. Is de video niet goed? Dan opnieuw, of uw geld terug.
 Liggende en staande video en een fiche van één pagina, met de tekst in het Nederlands.
@@ -112,7 +110,7 @@ Akker of weide in 3D
 Toon het hele perceel
 Hectares, water en weg op film
 Klaar 24 uur na betaling
-€99 per perceel
+$99 per perceel
 Geen drone, geen plaatsbezoek
 Betaal pas na onze controle
 Met feitenfiche en bronnen
@@ -123,7 +121,7 @@ Bekijk ons voorbeeld in Zwalm
 ### Beschrijvingen
 
 ```
-Toon kopers de vorm, de hectares en het water van uw grond. De prijs is in euro.
+Toon kopers de vorm, de hectares en het water van uw grond. Prijs in Amerikaanse dollar.
 Gemaakt van het kadasterplan, de hoogtemeting en de nieuwste openbare luchtfoto.
 Bekijk de film van 2,73 ha in Zwalm, een voorbeeld dat we zelf maakten van open data.
 Liggende en staande video en een fiche van één pagina, met de tekst in het Nederlands.
@@ -154,8 +152,8 @@ Getoond pad: `perceel` / `3d-video`
 Uw grond van boven gezien
 Verkoopt u een perceel grond?
 Klaar 24 uur na betaling
-€99 per perceel
-10 percelen voor €390
+$99 per perceel
+10 percelen voor $390
 Geen drone, geen plaatsbezoek
 Betaal pas na onze controle
 Bij elk feit staat de bron
@@ -167,7 +165,7 @@ Vlaanderen en Nederland
 
 ```
 Stuur een adres of perceelnummer. We maken een 3D-video met de officiële perceelgrens.
-We kijken uw perceel eerst na. U betaalt pas als we de video kunnen maken.
+We kijken uw perceel eerst na. U betaalt pas als we de video kunnen maken, in dollar.
 Voor makelaars, notarissen en eigenaars. Met een fiche waarop bij elk feit de bron staat.
 Eerst zien? Vraag één gratis beeld van uw eigen perceel, met watermerk, zonder betaling.
 ```

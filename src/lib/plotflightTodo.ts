@@ -17,7 +17,7 @@ const LINK_LABEL: Record<string, string> = {
   bundle10: "10 videos, $390", bundle25: "25 videos, $790", plan5: "Agency plan, $149 per month (terugkerend abonnement)",
 };
 
-export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean; mailbox?: { live: boolean; error: string | null }; /** The house film (29 Dec): undefined = not asked here. */ house?: { live: boolean; filesKey: boolean } }
+export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean; mailbox?: { live: boolean; error: string | null }; /** The house film (29 Dec): undefined = not asked here. */ house?: { live: boolean; filesKey: boolean }; /** PlotFlight's own Stripe key (30 Dec): undefined = not asked here. */ stripe?: { key: boolean; euro: boolean; error: string | null } }
 
 export function plotflightTodo(s: PlotState): JarneTodoItem[] {
   const out: JarneTodoItem[] = [];
@@ -25,6 +25,11 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
     id: "pf-domain", priority: "dringend", impact: 3, link: "https://domains.cloudflare.com/",
     title: "PlotFlight: koop het domein plotflight.com bij Cloudflare (ongeveer $10,46 per jaar)",
     detail: "Ga naar domains.cloudflare.com, zoek plotflight.com en koop het met je kaart. Zeg het daarna tegen Claude: hij koppelt het domein in Railway aan de Brain en geeft je de twee DNS-records (CNAME en TXT) om in Cloudflare te zetten, met de oranje wolk uit (DNS only).",
+  });
+  if (s.stripe && (!s.stripe.key || !s.stripe.euro || s.stripe.error)) out.push({
+    id: "pf-stripe-key", priority: "dringend", impact: 3, link: "https://dashboard.stripe.com/apikeys",
+    title: s.stripe.key ? "PlotFlight: de Stripe-sleutel in Railway werkt nog niet helemaal" : "PlotFlight: maak in Stripe een beperkte sleutel en zet hem in Railway als PLOTFLIGHT_STRIPE_KEY (5 min)",
+    detail: `${s.stripe.error ? `Stripe zegt: ${s.stripe.error}. ` : ""}Daarmee zet de Brain zelf het eurobedrag op elke betaallink en ziet hij elke betaling bij PlotFlight meteen. 1. Open de link en kijk linksboven of je in het Stripe-account van PlotFlight zit. 2. Maak een beperkte sleutel (Create restricted key, of Create secret key met eigen rechten; nooit volledige toegang), naam "Agency Brain". 3. Zet alleen deze drie rechten aan: Prices op Write, Payment Links op Read, Checkout Sessions op Read. 4. Maak de sleutel aan, vul de code in die Stripe stuurt en kopieer de sleutel (hij begint met rk_live_). 5. Railway: service ai-workflow → Variables → New Variable, naam PLOTFLIGHT_STRIPE_KEY, waarde die sleutel, daarna Deploy. Nooit in de chat.`,
   });
   const missing = Object.keys(LINK_LABEL).filter((k) => !s.payLinks[k]);
   if (missing.length) out.push({
@@ -102,6 +107,7 @@ async function domainLive(now = Date.now()): Promise<boolean> {
 
 export async function jarneTodo(): Promise<JarneTodoItem[]> {
   const settings = (await getSetting<{ payLinks?: Partial<Record<string, string>> }>("plotflight.settings")) ?? {};
-  return plotflightTodo({ domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY), mailbox: await mailboxProof(),
+  const { PLOT_STRIPE_KEY } = await import("../customers.js"), own = await getSetting<{ euro: { ok: string[]; todo: string[] } | null; error: string | null }>(PLOT_STRIPE_KEY);
+  return plotflightTodo({ stripe: { key: Boolean(process.env.PLOTFLIGHT_STRIPE_KEY), euro: Boolean(own?.euro && own.euro.ok.length > 0 && !own.euro.todo.length), error: own?.error ?? null }, domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY), mailbox: await mailboxProof(),
     house: { live: HOUSE.live, filesKey: !keyProblem(process.env[FILES_KEY_ENV]) } });
 }
