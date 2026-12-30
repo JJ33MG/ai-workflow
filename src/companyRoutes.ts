@@ -16,6 +16,8 @@ import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { db, getSetting, setSetting, updateSetting } from "./db.js";
+import { realAdsDeps } from "./agents/roamgemAds.js";
+import { searchAdLibrary } from "./lib/adLibrary.js";
 import { gamesOverview } from "./lib/games.js";
 import { DOCS, docPath } from "./lib/docsPage.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
@@ -152,6 +154,15 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     kickRefresh(["roamgem-ads", "roamgem-stats"]);
     const [view, freshness] = await Promise.all([adsFullView(), freshnessView(["roamgem-ads", "roamgem-stats"])]);
     res.json({ ...view, freshness });
+  });
+  // 30 Dec: competitors' ads through Meta's official Ad Library API (lib/adLibrary.ts); read only, nothing stored.
+  app.get("/api/ads/library", requireAdmin, async (req, res) => {
+    const q = String(req.query.q ?? "").trim().slice(0, 100), token = await realAdsDeps().token();
+    if (!q) { res.status(400).json({ error: "q (zoekwoord) is verplicht" }); return; }
+    if (!token) { res.status(503).json({ error: "geen Meta-sleutel" }); return; }
+    const countries = String(req.query.countries ?? "").toUpperCase().split(",").filter((c) => /^[A-Z]{2}$/.test(c));
+    try { res.json({ q, ads: await searchAdLibrary({ q, countries, active: req.query.all !== "1" }, token) }); }
+    catch (err) { res.status(502).json({ error: (err as Error).message }); }
   });
   // 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): the one action. The €168 was approved by Jarne, so no
   // approval card; the manager refuses a total above that (lib/roamgemAdsPlan.ts budgetGuard).
