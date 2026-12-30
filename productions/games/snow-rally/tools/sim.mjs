@@ -1,5 +1,6 @@
 // Races simulated players against the rivals on every course and level: node tools/sim.mjs [courses] [repeats]
 import { makeTrack, DS } from "../src/track.js";
+import { ORDER, courseOf } from "../src/courses.js";
 import * as P from "../src/physics.js";
 import { LEVEL_KEYS, medalTimes, medalFor, rng } from "../src/logic.js";
 /** Key players: delay in steps, how much of that delay they make up by looking ahead (sees), mistakes as random wrong or missing presses per second, brakes or not. */
@@ -20,9 +21,9 @@ export function race(T, ref, level, player, seed = 1, watch = null) {
   }
   return { why, t, done: c.s >= T.finish, place: 1 + list.filter((a) => a.s >= c.s || a.finished != null).length, crashes: c.crashes, hits: c.hits, air: c.airBest, gapEnd, medal: medalFor(t, medalTimes(ref, level)) };
 }
-export const COURSES = { snow: { seed: 29 }, desert: { seed: 7, world: "desert" }, ring: { seed: 3, laps: 3 } };
+export const COURSES = Object.fromEntries(ORDER.map((k) => [k, courseOf(k)]));
 if (process.argv[1]?.endsWith("sim.mjs")) {
-  const names = (process.argv[2] ?? "snow,desert,ring").split(","), n = Number(process.argv[3] ?? 6);
+  const names = (process.argv[2] ?? ORDER.join()).split(","), n = Number(process.argv[3] ?? 6);
   for (const name of names) {
     const T = makeTrack(COURSES[name] ?? JSON.parse(name)), R = P.referenceRun(T); console.log(name, "reference", R.time.toFixed(1), "done", R.done, "crashes", R.crashes, "hits", R.hits, "top km/h", (R.top * 3.6).toFixed(0), "longest flight", R.airBest.toFixed(2));
     for (const lv of LEVEL_KEYS) for (const pl of Object.keys(PLAYERS)) { const rs = Array.from({ length: n }, (_, i) => race(T, R.time, lv, pl, i + 1)); console.log(`  ${lv.padEnd(13)}${pl.padEnd(9)} wins ${rs.filter((x) => x.place === 1).length}/${n} places ${rs.map((x) => x.place).join("")} time ${Math.min(...rs.map((x) => x.t)).toFixed(1)}-${Math.max(...rs.map((x) => x.t)).toFixed(1)} crashes ${rs.map((x) => x.crashes).join("")} hits ${rs.map((x) => x.hits).join(",")} medals ${rs.map((x) => (x.medal ?? "-")[0]).join("")} nearest rival at -200 m: ${rs.map((x) => x.gapEnd == null ? "?" : Math.round(x.gapEnd)).join(",")}${process.env.WHY ? " " + JSON.stringify(rs.map((x) => x.why)) : ""}${rs.every((x) => x.done) ? "" : " NOT FINISHED"}`); }

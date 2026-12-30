@@ -10,11 +10,9 @@ const go = (p, until, drift = 0) => p.evaluate(([until, drift]) => { const R = _
 const want = (n) => !only.length || only.includes(n);
 const p = await open(1280, 720, 3);
 if (want("1_title")) { await p.evaluate(() => { __rally.toTitle(); __rally.frame(1 / 60); }); await shot(p, "1_title"); }
-// one finished run first, so the ghost and the split are there
-await p.evaluate(() => { const R = __rally; R.auto = true; R.begin(); while (R.state !== "done") R.run(1); });
-for (const [n, s, d] of [["3_drift", 1052, 1], ["4_lake", 1900, 0]]) if (want(n)) { await go(p, s, d); await shot(p, n); }
 // among the rivals: Professional, a car's length behind the next one
 const pack = async (kind, until, name, near = 11) => { if (!want(name)) return; await p.evaluate(async ([kind, until, near]) => { const R = __rally; if (R.stage.kind !== kind) await R.play(kind); R.setLevel("professional"); R.auto = (m, d) => { const i = d(m), g = Math.min(...R.rivals.map((a) => a.s - m.s).filter((x) => x > 0), 99); return { ...i, gas: g < near ? 0 : i.gas }; }; R.begin(); R.noDraw = true; while (R.me.s < until && R.state !== "done") R.frame(1 / 60); R.noDraw = false; R.frame(1 / 60); }, [kind, until, near]); await shot(p, name); };
-await pack("aurora", 330, "2_forest"); await pack("canyon", 960, "7_canyon"); await pack("canyon", 1544, "8_jump", 16); await pack("ring", 2560, "5_night");
-if (want("6_phone")) { const f = await open(390, 844, 1, { deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await go(f, 700, 0); await shot(f, "6_phone"); }
+const ALL = [["train", 1600, "2_train", 14], ["crater", 626, "3_lava", 12], ["falls", 1388, "4_waterfall", 14], ["slope", 1500, "5_avalanche", 14], ["leap", 1452, "6_leap", 14], ["gorge", 1540, "7_bridge", 12], ["aurora", 330, "8_forest", 11]];
+for (const [k, s, n, near] of ALL) await pack(k, s, n, near);
+if (want("9_phone")) { const f = await open(390, 844, 2, { deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await f.evaluate(() => __rally.play("falls")); await go(f, 640, 0); await shot(f, "9_phone"); }
 await b.close(); S.close();

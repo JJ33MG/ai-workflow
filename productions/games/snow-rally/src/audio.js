@@ -21,7 +21,7 @@ export const audio = {
       // uneven firing gives the burble of a rally engine
       const am = ctx.createGain(); am.gain.value = 0.8; const l = ctx.createOscillator(), la = ctx.createGain(); la.gain.value = 0.22; l.connect(la).connect(am.gain); l.start(); sh.connect(am).connect(lp).connect(g).connect(out); return { o, l, lp, g }; };
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); pan.connect(master);
-    on = { me: motor(master), near: motor(pan), pan, snow: loop("bandpass", 900, 0.6), ice: loop("bandpass", 3100, 2.2), wind: loop("lowpass", 500, 0.4), breath: loop("bandpass", 420, 1.2) };
+    on = { me: motor(master), near: motor(pan), pan, snow: loop("bandpass", 900, 0.6), ice: loop("bandpass", 3100, 2.2), wind: loop("lowpass", 500, 0.4), breath: loop("bandpass", 420, 1.2), roar: loop("lowpass", 300, 0.6) };
   },
   /** Every frame: st = { rpm, gas, speed, slip, ice, air, live, near: { dist, pan, rpm } | null } */
   frame(st) {
@@ -32,6 +32,8 @@ export const audio = {
     ramp(on.wind.g.gain, live * Math.pow(Math.min(1, st.speed / 46), 2) * 0.17 + 0.012, 0.15); ramp(on.wind.b.frequency, 260 + st.speed * 17, 0.15);
     const n = st.near, v = n ? live * Math.max(0, 1 - n.dist / 38) ** 2 * 0.09 : 0; ramp(on.near.g.gain, v); if (n) { const q = 52 + n.rpm * 130; for (const { q: o, k } of on.near.o) ramp(o.frequency, q * k, 0.05); ramp(on.near.l.frequency, q / 4); ramp(on.near.lp.frequency, 900); if (on.pan.pan) ramp(on.pan.pan, Math.max(-0.8, Math.min(0.8, n.pan))); }
   },
+  /** The big things on a course: water, an avalanche, wind over a gorge. */
+  roar(v, f) { if (on) { ramp(on.roar.g.gain, v, 0.25); ramp(on.roar.b.frequency, f, 0.2); } },
   tone(f, dur = 0.16, v = 0.16, type = "triangle", at = 0, slide = 1) { if (!ctx) return; const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05); },
   hiss(f, dur, v, q = 0.8, type = "bandpass") { if (!ctx) return; const t = ctx.currentTime, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f * 0.4, t + dur); b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b).connect(g).connect(master); s.start(t, Math.random(), dur + 0.1); },
   beep(go) { this.tone(go ? 880 : 440, go ? 0.5 : 0.17, 0.2, "triangle"); if (go) this.tone(1320, 0.5, 0.08, "sine"); },
@@ -41,4 +43,13 @@ export const audio = {
   shift() { this.hiss(2600, 0.09, 0.05, 1.5); },
   pass() { this.tone(660, 0.1, 0.07, "sine"); this.tone(990, 0.16, 0.07, "sine", 0.07); },
   finish(medal) { const n = medal === "gold" ? [523, 659, 784, 1047, 1319] : medal ? [523, 659, 784, 1047] : [392, 523, 659]; n.forEach((f, i) => { this.tone(f, 0.45, 0.13, "triangle", i * 0.11); this.tone(f * 2, 0.4, 0.04, "sine", i * 0.11); }); },
+};
+/** Sounds of the special places. */
+let chugAt = 0;
+export const boom = {
+  splash() { audio.hiss(2600, 0.7, 0.5, 0.4); audio.hiss(700, 0.9, 0.4, 0.4, "lowpass"); },
+  plank() { audio.tone(118 + Math.random() * 30, 0.07, 0.10, "triangle", 0, 0.7); },
+  whistle() { for (const [f, v] of [[622, 0.07], [740, 0.06], [932, 0.05]]) { audio.tone(f, 0.45, v, "triangle", 0, 1.02); audio.tone(f, 1.0, v, "triangle", 0.6, 0.97); } },
+  chug(v) { if (!ctx || v < 0.05 || ctx.currentTime < chugAt) return; chugAt = ctx.currentTime + 0.17; audio.hiss(520, 0.12, 0.22 * v, 0.8, "lowpass"); },
+  boom(v) { if (v < 0.04) return; audio.tone(52, 0.7, 0.42 * v, "sine", 0, 0.5); audio.hiss(380, 0.8, 0.4 * v, 0.5, "lowpass"); },
 };

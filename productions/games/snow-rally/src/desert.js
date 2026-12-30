@@ -63,7 +63,7 @@ function sandMaterial() {
 }
 
 // ---------------------------------------------------------------- plants: one sheet, left a palm leaf, right top plain ribs, right bottom a dry twig
-function sheet() {
+export function sheet() {
   const c = document.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d"), r = rng(9);
   g.fillStyle = "rgba(70,88,40,0.004)"; g.fillRect(0, 0, 512, 256);
   g.lineCap = "round"; // leaf: base at the bottom, tip up
@@ -76,24 +76,24 @@ function sheet() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /** A round body along a line of points [x, y, z, radius]. */
-function sweep(pts, seg, colour, v0 = 0.55, v1 = 0.95) {
+export function sweep(pts, seg, colour, v0 = 0.55, v1 = 0.95) {
   const pos = [], nor = [], uv = [], col = [], idx = [], c = new THREE.Color(colour);
   pts.forEach(([x, y, z, R], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(1, 0, 0.001).cross(d).normalize(), w = u.clone().cross(d); if (Math.abs(d.x) > 0.95) { u.set(0, 0, 1); w.set(0, 1, 0); }
     for (let k = 0; k <= seg; k++) { const q = k / seg * Math.PI * 2, n = u.clone().multiplyScalar(Math.cos(q)).addScaledVector(w, Math.sin(q)); pos.push(x + n.x * R, y + n.y * R, z + n.z * R); nor.push(n.x, n.y + (i === pts.length - 1 ? 1 : 0), n.z); uv.push(0.502 + 0.496 * k / seg, v0 + (v1 - v0) * i / (pts.length - 1)); const o = 0.62 + 0.38 * Math.min(1, y * 3); col.push(c.r * o, c.g * o, c.b * o); } });
   for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * (seg + 1) + k, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   return geo(pos, nor, uv, col, idx);
 }
-function geo(pos, nor, uv, col, idx) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [["position", pos, 3], ["normal", nor, 3], ["uv", uv, 2], ["color", col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(idx); return g; }
+export function geo(pos, nor, uv, col, idx) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [["position", pos, 3], ["normal", nor, 3], ["uv", uv, 2], ["color", col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(idx); return g; }
 function cactus() {
   const G = "#5d7d45", main = [[0, -0.05, 0, 0.05], [0, 0.3, 0, 0.056], [0, 0.7, 0, 0.054], [0, 0.92, 0, 0.044], [0, 0.985, 0, 0.022], [0, 1, 0, 0.002]];
   const arm = (e, y, out, top, z) => [[e * 0.03, y, z * 0.3, 0.030], [e * out * 0.7, y + 0.012, z * 0.8, 0.034], [e * out, y + 0.06, z, 0.036], [e * out, y + 0.16, z, 0.036], [e * out, top - 0.03, z, 0.030], [e * out, top, z, 0.002]];
   return mergeGeometries([sweep(main, 12, G), sweep(arm(1, 0.40, 0.17, 0.80, 0.02), 9, G), sweep(arm(-1, 0.52, 0.15, 0.76, -0.03), 9, G)]);
 }
-function scrub() {
+export function scrub() {
   const pos = [], nor = [], uv = [], col = [], idx = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.3, s = Math.sin(a), c = Math.cos(a), b = pos.length / 3, lean = 0.07; for (const [u, v] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { pos.push(c * u * 0.21 + s * lean * v, v * 0.44 - 0.02, -s * u * 0.21 + c * lean * v); nor.push(s * 0.5, 0.85, c * 0.5); uv.push(0.51 + (u * 0.5 + 0.5) * 0.48, 0.01 + v * 0.47); const o = 0.5 + 0.55 * v; col.push(o, o, o); } idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
   return geo(pos, nor, uv, col, idx);
 }
-function palm() {
+export function palm() {
   const list = [sweep([[0, -0.05, 0, 0.030], [0.012, 0.2, 0, 0.022], [0.03, 0.5, 0, 0.019], [0.03, 0.78, 0, 0.020], [0.028, 0.83, 0, 0.012]], 8, "#94704c")], r = rng(4);
   const pos = [], nor = [], uv = [], col = [], idx = []; for (let k = 0; k < 15; k++) { const a = k * 2.4, up = k < 5 ? 0.85 : k < 10 ? 0.35 : -0.15, s = Math.sin(a), c = Math.cos(a), L = 0.25 * (0.85 + r() * 0.3), b = pos.length / 3; for (let j = 0; j <= 4; j++) { const t = j / 4, x = L * t * (1 - 0.18 * t), y = 0.815 + L * (up * t - (0.55 + 0.5 * up) * t * t), w = 0.062; for (const e of [-1, 1]) { pos.push(0.028 + s * x + c * w * e, y - 0.02 * Math.abs(e) * t, c * x - s * w * e); nor.push(s * 0.4, 0.9, c * 0.4); uv.push(0.25 + e * 0.23, 0.02 + t * 0.95); const o = 0.55 + 0.45 * t; col.push(o, o, o); } } for (let j = 0; j < 4; j++) { const q = b + j * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
   list.push(geo(pos, nor, uv, col, idx)); return mergeGeometries(list);

@@ -1,4 +1,4 @@
-// Nordlight Rally (working title): stages and a circuit in snow and desert against four rivals, three levels, your own ghost.
+// Nordlight Rally (working title): twelve courses in four worlds against four rivals, three levels, your own ghost.
 import * as THREE from "three";
 import { rng, dayKey, dailySeed, untilNextDay, stageName, medalTimes, medalFor, nextMedal, formatTime, formatDelta, GhostRecorder, validGhost, ghostAt, ghostTimeAt, betterGhost, LEVELS as TIERS, LEVEL_KEYS } from "./logic.js";
 import { makeTrack, smooth, DS, HALF } from "./track.js";
@@ -12,6 +12,7 @@ import { audio } from "./audio.js";
 import { platform } from "./platform.js";
 import { LABEL } from "./scenery.js";
 import { rolled } from "./contact.js";
+import { COURSES, ORDER, WORLDS, courseOf } from "./courses.js";
 
 const $ = (id) => document.getElementById(id), body = document.body, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
@@ -69,13 +70,12 @@ function watchFrames(ms) {
 let T = null, world = null, stage = null, state = "load", envs = [], envsOf = {}, weather = { fog: 1, snow: 0.5 }, driver = null, corners = [], envTex = null;
 const cars = LIVERIES.map((l) => makeCarModel(l)); cars.forEach((c) => scene.add(c.root));
 const ghostCar = makeCarModel(LIVERIES[0], { ghost: true }); scene.add(ghostCar.root); ghostCar.root.visible = false;
-// the courses to choose from; the daily stage is made from the date
-const COURSES = {
-  aurora: { name: "Aurora Pass", note: "Snow stage", seed: 29, fog: 1, snow: 0.4 },
-  canyon: { name: "Red Kite Canyon", note: "Desert stage", seed: 7, world: "desert", fog: 1, snow: 0.05 },
-  ring: { name: "Birchwood Ring", note: "Snow circuit, 3 laps", seed: 3, laps: 3, fog: 1.15, snow: 0.6 },
-};
-let level = "beginner", chosen = "aurora";
+let level = "beginner", chosen = "aurora", tab = "snow"; // tab: the world whose courses the menu shows
+// each world's look is a small file of its own, fetched the first time it is chosen (the literal paths let the build split them)
+const KITS = { snow: async () => SNOW, desert: async () => (await import("./desert.js")).DESERT, autumn: async () => (await import("./autumn.js")).AUTUMN, volcano: async () => (await import("./volcano.js")).VOLCANO };
+/** Does this course have something moments.js draws? */
+const special = (T) => T.tunnels.length > 0 || T.bridges.some((b) => b.high) || T.gaps.some((g) => g.floor) || !!T.sea || !!T.pool || !!T.slide;
+const TUNNEL_NOTE = { ice: "Ice tunnel", fall: "Waterfall", tree: "Hollow tree" };
 const nextFrame = () => new Promise((r) => (dev && document.hidden ? r() : setTimeout(r, 0)));
 const progress = (p) => ($("bar").firstChild.style.width = p * 100 + "%");
 
@@ -87,20 +87,26 @@ function makeEnvs(world) {
 }
 function stageInfo(kind) {
   if (kind === "daily") { const seed = dailySeed(), r = rng(seed ^ 0xda11), world = r() < 0.4 ? "desert" : "snow"; return { kind, key: "daily-" + dayKey(), seed, world, name: stageName(seed), note: world === "desert" ? "Desert" : "Snow", tod: r() * 0.2, fog: 0.85 + r() * 0.75, snow: world === "desert" ? 0.05 : r() < 0.4 ? 1 : 0.25 + r() * 0.4 }; }
-  return { kind, key: kind + "-2", tod: 0, world: "snow", ...COURSES[kind] };
+  const c = COURSES[kind]; return { ...courseOf(kind), kind, key: kind + "-2", tod: 0, note: c.moment };
 }
 async function openStage(kind) {
   const info = stageInfo(kind); if (stage?.key === info.key) return;
   const was = state; $("load").classList.remove("off"); state = "load"; progress(0.08); await nextFrame(); await nextFrame();
-  // another world's code is a small file of its own, fetched the first time it is chosen
-  let kit = SNOW; if (info.world === "desert") try { kit = (await import("./desert.js")).DESERT; } catch (e) { if (!stage) throw e; state = was; chosen = stage.kind; save("chosen", chosen); $("load").classList.add("off"); return false; } // connection lost: stay on the course we have
+  let kit, next, ref, extra = null;
+  try {
+    kit = await KITS[info.world]();
+    if (kind === "daily") { const day = dailyTrack(info.seed, info.world, makeTrack); next = day.T; ref = day.ref.time; } else { next = makeTrack(courseOf(kind)); ref = referenceRun(next).time; }
+    if (special(next)) extra = await import("./moments.js");
+  } catch (e) { if (!stage) throw e; state = was; chosen = stage.kind; save("chosen", chosen); $("load").classList.add("off"); return false; } // connection lost: stay on the course we have
   if (world) { scene.remove(world.root); world.dispose(); }
-  stage = info; weather = info; setWorld(info.world); if (kind === "daily") { const day = dailyTrack(info.seed, info.world, makeTrack); T = day.T; stage.ref = day.ref.time; } else { T = makeTrack(info); stage.ref = referenceRun(T).time; } stage.medals = medalTimes(stage.ref, level); 
+  stage = info; weather = info; setWorld(info.world); T = next; stage.ref = ref; stage.medals = medalTimes(ref, level);
   const n = { trees: 0.3, road: 0.45, land: 0.65, props: 0.8 };
-  world = await buildWorld(T, renderer, async (k) => { progress(n[k] ?? 0.6); await nextFrame(); }, kit); scene.add(world.root); world.shared.uTracks.value = tracks.rt.texture;
+  world = await buildWorld(T, renderer, async (k) => { progress(n[k] ?? 0.6); await nextFrame(); }, kit, extra); scene.add(world.root); world.shared.uTracks.value = tracks.rt.texture;
   // corner list for the pace notes
   corners = []; for (let i = 6; i < T.span / DS - 8; i++) { const k = Math.abs(T.K[i]); if (k > 0.0075 && k >= Math.abs(T.K[i - 1]) && k > Math.abs(T.K[i + 1]) && i * DS < T.finish) corners.push({ s: i * DS, dir: Math.sign(T.K[i]), grade: clamp(Math.round((1 / k - 18) / 11) + 1, 1, 6), ice: T.lakeHalf(i * DS) > 10 }); }
-  for (const j of T.jumps) corners.push({ s: j.s, jump: true }); for (const g of T.gaps) corners.push({ s: g.a, jump: true, big: "Canyon jump, full gas" }); for (const b of T.bridges) corners.push({ s: b.a, warn: "bridge", text: "Icy bridge" }); for (const n of T.scenery.notes) corners.push(n.cut ? { s: n.s, warn: "cut", left: n.side > 0, text: `Shortcut ${n.side > 0 ? "left" : "right"}` } : { s: n.s, warn: n.warn, text: LABEL[n.warn], skip: n.skip });
+  for (const j of T.jumps) corners.push({ s: j.s, jump: true, big: j.through ? "Into the barn" : undefined }); for (const g of T.gaps) corners.push({ s: g.a, jump: true, big: { rail: "Over the train, full gas", lava: "Lava jump, full gas" }[g.floor] ?? "Canyon jump, full gas" }); for (const d of T.drops) corners.push({ s: d.s, jump: true, big: "Giant leap, full gas" });
+  for (const b of T.bridges) corners.push({ s: b.a, warn: "bridge", text: b.over ? "Bridge" : b.high ? "Rope bridge" : "Icy bridge" }); for (const t of T.tunnels) if (TUNNEL_NOTE[t.kind]) corners.push({ s: t.a, warn: "tunnel", text: TUNNEL_NOTE[t.kind] }); if (T.slide) corners.push({ s: T.slide.a, warn: "slide", text: "Avalanche, go!" });
+  for (const n of T.scenery.notes) corners.push(n.cut ? { s: n.s, warn: "cut", left: n.side > 0, text: `Shortcut ${n.side > 0 ? "left" : "right"}` } : { s: n.s, warn: n.warn, text: LABEL[n.warn], skip: n.skip });
   corners.sort((a, b) => a.s - b.s); if (T.loop) { const one = corners; corners = []; for (let l = 0; l <= T.laps; l++) for (const c of one) if (c.s + l * T.loop < T.finish) corners.push({ ...c, s: c.s + l * T.loop }); }
   progress(0.88); await nextFrame(); makeEnvs(info.world); applyQuality(); reset(); frame(1 / 60, true);
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]); } catch { /* compiles on first use */ }
@@ -112,7 +118,7 @@ let me, prev, rivals = [], prevR = [], time = 0, count = 0, countShown = 0, acc 
 const cam = { a: 0, x: 0, y: 0, z: 0, fov: 62, shake: 0, roll: 0, lookY: 0, init: false };
 const bestKey = (key = stage.key, lv = level) => `best.${key}.${lv}`, medalKey = (key, lv = level) => `medal.${key}.${lv}`;
 function reset() {
-  resetField(T, level); world.items.reset(level); me = makeCar(T, T.start, 2.1); me.ground = undefined; prev = { ...me }; rivals = makeRivals(T, stage.ref, stage.seed, level); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
+  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; me = makeCar(T, T.start, 2.1); me.ground = undefined; prev = { ...me }; rivals = makeRivals(T, stage.ref, stage.seed, level); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
   rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; place = lastPlace = 5; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
   spray.clear(); tracks.reset(); cam.init = false; $("delta").className = ""; $("flash").className = "sh"; $("note").className = "sh";
 }
@@ -193,19 +199,20 @@ async function choose(kind) { audio.start(); chosen = kind; save("chosen", kind)
 function drawTitle() {
   const mine = (k) => { const i = stageInfo(k), b = load(bestKey(i.key), null); return { i, b: validGhost(b) ? b : null, m: load(medalKey(i.key), null) }; }, c = mine(chosen);
   const drive = phone || touchSeen ? h("div", { id: "keys", textContent: "Hold left or right to steer. Hold both to slide." }) : h("div", { id: "keys" }, h("kbd", { textContent: "↑ ← ↓ →" }), " or ", h("kbd", { textContent: letters }), " drive   ", h("kbd", { textContent: "Space" }), " slide   ", h("kbd", { textContent: "R" }), " restart");
-  const chips = h("div", { id: "chips" }, ...[...Object.keys(COURSES), "daily"].map((k) => { const x = mine(k), b = h("button", { type: "button", className: k === chosen ? "on" : "" }, h("b", { textContent: k === "daily" ? "Today’s stage" : x.i.name }), h("span", { textContent: k === "daily" ? `New in ${left()}` : x.i.note }), medalIcon(x.m)); b.onclick = () => { b.blur(); if (k !== chosen) choose(k); }; return b; }));
-  $("menu").replaceChildren(button("main", "Race", c.b ? `${c.i.name}, your best ${formatTime(c.b.time)}` : `${c.i.name}, 4 rivals`, () => play(chosen), medalIcon(c.m)), seg(), chips, drive);
+  const tabs = h("div", { id: "worlds", role: "group", ariaLabel: "World" }, ...Object.entries(WORLDS).map(([k, name]) => { const b = h("button", { type: "button", className: k === tab ? "on" : "", textContent: name }); b.setAttribute("aria-pressed", String(k === tab)); b.onclick = () => { b.blur(); tab = k; drawTitle(); }; return b; }));
+  const chips = h("div", { id: "chips" }, ...[...ORDER.filter((k) => COURSES[k].world === tab), "daily"].map((k) => { const x = mine(k), b = h("button", { type: "button", className: k === chosen ? "on" : "" }, h("b", { textContent: k === "daily" ? "Today’s stage" : x.i.name }), h("span", { textContent: k === "daily" ? `New in ${left()}` : x.i.note }), medalIcon(x.m)); b.onclick = () => { b.blur(); if (k !== chosen) choose(k); }; return b; }));
+  $("menu").replaceChildren(button("main", "Race", c.b ? `${c.i.name}, your best ${formatTime(c.b.time)}` : `${c.i.name}, 4 rivals`, () => play(chosen), medalIcon(c.m)), seg(), h("div", { id: "pick" }, tabs, chips), drive);
 }
 function showOver() {
   const r = result, m = stage.medals, nx = nextMedal(r.t, m), nth = ["1st", "2nd", "3rd", "4th", "5th"][r.place - 1]; shownOver = true;
   const a = r.old == null ? "First time on the board." : r.isBest ? `New best, ${(r.old - r.t).toFixed(2)} s faster.` : `${(r.t - r.old).toFixed(2)} s behind your best.`, b = nx ? `${nx.missing.toFixed(2)} s to ${nx.medal}.` : "Gold. Beat your own ghost.";
-  const up = LEVEL_KEYS[LEVEL_KEYS.indexOf(level) + 1], list = Object.keys(COURSES), nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
+  const up = LEVEL_KEYS[LEVEL_KEYS.indexOf(level) + 1], list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
   // a clear win: the next level is the first button, so nobody has to look for a real fight
   const clear = r.place === 1 && up && r.lead > 100, again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { setLevel(up); begin(); });
-  const first = clear ? climb("main") : again("main"), second = clear ? again("") : r.place === 1 && up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].note, () => play(nextC));
+  const first = clear ? climb("main") : again("main"), second = clear ? again("") : r.place === 1 && up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
   $("card").replaceChildren(h("h2", { textContent: `${stage.name}, ${TIERS[level].name}, ${nth} of 5` }), h("div", { id: "rt", className: "sh", textContent: formatTime(r.t) }), h("div", { id: "rl", textContent: `${a} ${b}` }),
     h("div", { id: "medals" }, ...["gold", "silver", "bronze"].map((k) => h("div", { className: r.t <= m[k] ? "got" : "" }, medalIcon(k), formatTime(m[k])))),
-    h("div", { className: "row" }, first, second, button("small", "Courses", "All stages and levels", toTitle)));
+    h("div", { className: "row" }, first, second, button("small", "Courses", "12 courses in 4 worlds", toTitle)));
   body.classList.remove("race"); body.classList.add("over");
 }
 /** After a race, before its card: at most one ad every four minutes and never after the first two races. Without ads, or
@@ -245,20 +252,23 @@ const V = new THREE.Vector3(), V2 = new THREE.Vector3(), slope = (s, d, h2) => {
 const looks = cars.map(() => ({ pitch: 0, roll: 0, bp: 0, br: 0, brake: 0, v: 0, gas: 1 }));
 /** How much of the way from the car (x0, y0, z0) to the camera is free of rock and other solid things: 0.25 .. 1. */
 function sight(x0, y0, z0, x, y, z, s) {
-  const L = Math.hypot(x - x0, z - z0), n = Math.ceil(L / 0.25); let q = s;
+  const L = Math.hypot(x - x0, z - z0), n = Math.ceil(L / 0.25), a0 = Math.abs(T.locate(x0, z0, s).d); let q = s; // moving away from a wall or rock the car already touches is always open
   for (let i = 1; i <= n; i++) {
     const t = i / n, px = lerp(x0, x, t), pz = lerp(z0, z, t), py = lerp(y0, y, t), p = T.locate(px, pz, q); q = p.s; const a = Math.abs(p.d), rock = T.rockAt(p.s, p.d < 0 ? -1 : 1);
-    let shut = a > rock - 0.7 && T.height(p.s, Math.sign(p.d) * (a + 0.7), ...(({ x, z }) => [x, z])(T.pos(p.s, Math.sign(p.d) * (a + 0.7))), 0) > py - 0.5;
-    if (!shut) for (const o of T.solidsNear(px, pz)) if (o.kind !== "soft" && o.kind !== "log" && o.kind !== "bale" && o.kind !== "rail" && py < o.y + o.h + 0.3 && Math.hypot(px - o.x, pz - o.z) < o.r + 0.45 && !T.gone.has(o.id)) { shut = true; break; }
+    let shut = a > Math.max(rock - 0.7, a0 + 0.02) && T.height(p.s, Math.sign(p.d) * (a + 0.7), ...(({ x, z }) => [x, z])(T.pos(p.s, Math.sign(p.d) * (a + 0.7))), 0) > py - 0.5;
+    if (!shut) for (const o of T.solidsNear(px, pz)) if (o.kind !== "soft" && o.kind !== "log" && o.kind !== "bale" && o.kind !== "rail" && py < o.y + o.h + 0.3 && Math.hypot(px - o.x, pz - o.z) < Math.min(o.r + 0.45, Math.hypot(x0 - o.x, z0 - o.z) - 0.02) && !T.gone.has(o.id)) { shut = true; break; }
     if (shut) return Math.max(0.25, (i - 1) / n);
   }
   return 1;
 }
+let wet = 0, roarV = 0, roarF = 300, roarWas = 0;
+/** What the special places of a course may do to picture and sound. */
+const momentFx = { wet: (v) => (wet = Math.max(wet, v)), roar: (v, f) => { if (v > roarV) { roarV = v; roarF = f; } }, shake: (v) => (cam.shake = Math.max(cam.shake, v)), say: (t) => call(t) };
 function poseCar(i, st, dt, up) {
   const L = looks[i], g = st.air ? { pitch: clamp(-(st.vy ?? 0) * 0.018, -0.12, 0.16), roll: L.roll * 0.98 } : slope(st.s, st.d, st.h), k = Math.min(1, dt * (st.air ? 3 : 14)); L.pitch += (g.pitch - L.pitch) * k; L.roll += (g.roll - L.roll) * k;
   const acc2 = dt > 0 ? clamp((st.speed - L.v) / dt, -16, 14) : 0; L.v = st.speed; L.bp += (-acc2 * 0.0036 - L.bp) * Math.min(1, dt * 6); const side = clamp(st.latG ?? 0, -1, 1); L.br += (side * 0.055 - L.br) * Math.min(1, dt * 7);
   const comp = st.comp ?? 0; const tum = st.tum ?? 0; cars[i].pose({ x: st.x, y: st.y + rolled(tum).lift, z: st.z, h: st.h, pitch: L.pitch + Math.sin(tum) * 0.12, roll: -L.roll + tum, bp: L.bp, br: L.br, heave: -comp * 0.09 + Math.sin(clock * 31 + i) * 0.004 * Math.min(1, st.speed / 20), steer: st.steer, speed: st.speed, up }, dt);
-  L.brake += ((st.braking ? 1 : 0) - L.brake) * Math.min(1, dt * 14); cars[i].u.uBrake.value = L.brake; cars[i].u.uSnowed.value = 0.45 + 0.34 * clamp((st.s - T.start) / 2200, 0, 1); if (stage.world === "desert") cars[i].u.uSnowed.value *= 0.55;
+  L.brake += ((st.braking ? 1 : 0) - L.brake) * Math.min(1, dt * 14); cars[i].u.uBrake.value = L.brake; cars[i].u.uSnowed.value = 0.45 + 0.34 * clamp((st.s - T.start) / 2200, 0, 1); if (stage.world !== "snow") cars[i].u.uSnowed.value *= stage.world === "autumn" ? 0.9 : 0.55;
 }
 function frame(dt, still = false) {
   clock += dt; U.uTime.value = clock;
@@ -279,15 +289,20 @@ function frame(dt, still = false) {
   // camera
   const L = LEVELS[Q.level], tall = camera.aspect < 0.8, sp = clamp(kmh / 46, 0, 1);
   if (state === "title" || state === "load") { const a = P.h + 2.42 + Math.sin(clock * 0.16) * 0.3, r = tall ? 8.2 : 6.2; const sideShift = tall ? 0 : 1.7; V.set(P.x + Math.sin(a) * r, P.y + 1.35 + Math.sin(clock * 0.21) * 0.25, P.z + Math.cos(a) * r); { const f = sight(P.x, P.y + 1.2, P.z, V.x, V.y, V.z, P.s); V.x = lerp(P.x, V.x, f); V.z = lerp(P.z, V.z, f); } camera.position.copy(V); V2.set(P.x, P.y + (tall ? 0.9 : 0.85), P.z); const rx = Math.cos(a), rz = -Math.sin(a); V2.x -= rx * sideShift; V2.z -= rz * sideShift; camera.up.set(0, 1, 0); camera.lookAt(V2); camera.fov = tall ? 58 : 44; cam.init = false; }
-  else if (state === "done") { const a = cam.a + Math.min(1.9, (1.5 - overAt) * 0.42 + 0.0) , r = 7.2; const g = Math.max(P.y + 1.7, P.y); V.set(P.x - Math.sin(a) * r, g, P.z - Math.cos(a) * r); camera.position.lerp(V, Math.min(1, dt * 4)); { const c = camera.position, f = sight(P.x, P.y + 1.2, P.z, c.x, c.y, c.z, P.s); c.x = lerp(P.x, c.x, f); c.z = lerp(P.z, c.z, f); } V2.set(P.x, P.y + 0.9, P.z); camera.up.set(0, 1, 0); camera.lookAt(V2); if (!tall) camera.rotateY(0.20); else camera.rotateX(-0.12); camera.fov += (50 - camera.fov) * Math.min(1, dt * 2); }
+  else if (state === "done") { const a = cam.a + Math.min(1.9, (1.5 - overAt) * 0.42 + 0.0) , r = tall ? 10.5 : 7.2; const g = Math.max(P.y + 1.7, P.y); V.set(P.x - Math.sin(a) * r, g, P.z - Math.cos(a) * r); camera.position.lerp(V, Math.min(1, dt * 4)); { const c = camera.position, f = sight(P.x, P.y + 1.2, P.z, c.x, c.y, c.z, P.s); c.x = lerp(P.x, c.x, f); c.z = lerp(P.z, c.z, f); } V2.set(P.x, P.y + 0.9, P.z); camera.up.set(0, 1, 0); camera.lookAt(V2); if (!tall) camera.rotateY(0.20); else camera.rotateX(-0.12); camera.fov += (50 - camera.fov) * Math.min(1, dt * 2); }
   else {
     const travel = me.down > 0 ? cam.a : kmh > 4 ? Math.atan2(me.vx, me.vz) : P.h, aim = me.down > 0 ? cam.a + dt * 0.5 : P.h + clamp(wrap(travel - P.h), -0.7, 0.7) * 0.62; if (!cam.init) { cam.a = P.h; cam.y = P.y; cam.init = true; cam.fov = 60; }
-    cam.a += wrap(aim - cam.a) * Math.min(1, dt * 7); cam.y += (P.y - cam.y) * Math.min(1, dt * (me.air ? 5 : 13));
-    cam.out = lerp(cam.out ?? 0, me.down > 0 ? 1 : 0, Math.min(1, dt * 5)); const back = (tall ? 6.3 : 5.5) + sp * 0.15 + cam.out * 2.6, hi = (tall ? 2.65 : 2.2) - sp * 0.2 + cam.out * 0.9 + clamp((me.air ? me.airTime : 0) * 0.35, 0, 0.6), sx = Math.sin(cam.a), cz = Math.cos(cam.a); let x = P.x - sx * back, z = P.z - cz * back;
-    { const f = sight(P.x, P.y + 1.2, P.z, x, cam.y + hi, z, me.s); cam.room = Math.min(f, (cam.room ?? 1) + dt * 1.6); x = lerp(P.x, x, cam.room); z = lerp(P.z, z, cam.room); } // closer to the car rather than into a rock
+    cam.a += wrap(aim - cam.a) * Math.min(1, dt * 7); cam.y += (P.y - cam.y) * Math.min(1, dt * (me.air ? 5 + 7 * smooth(0.9, 1.8, me.airTime) : 13));
+    cam.out = lerp(cam.out ?? 0, me.down > 0 ? 1 : 0, Math.min(1, dt * 5)); const back = (tall ? 6.3 : 5.5) + sp * 0.15 + cam.out * 2.6, hi = (tall ? 2.65 : 2.2) - sp * 0.2 + cam.out * 0.9 + clamp((me.air ? me.airTime : 0) * 0.35, 0, 0.6), stopped = 1 - smooth(5, 9, kmh);
+    // standing with its tail against a rock there is no room behind the car: the camera walks round to the nearest open side
+    let turn = 0, up2 = 0; if (stopped > 0 && !(me.down > 0)) { const free = (o, u = 0) => { const r = back * (1 + (tall ? 0.65 : 0.1) * Math.min(1, Math.abs(o))) + (o ? 0.6 : 0); return sight(P.x, P.y + 1.2, P.z, P.x - Math.sin(cam.a + o) * r, cam.y + hi + u, P.z - Math.cos(cam.a + o) * r, me.s); }; if (free(0) < 0.8) { const w = Math.sign(cam.swing) || 1; let best = 0; for (const o of [0.5, 0.8, 1.1, 1.4, 1.7, 2.0, 2.4]) for (const e of [w, -w]) { const f = free(o * e); if (f > best + 0.05) { best = f; turn = o * e; } } if (best < 0.75) { up2 = 3.4; best = free(turn, up2); for (const o of [0, 0.5, 1.1, 1.7, 2.4, 3.1]) for (const e of [w, -w]) { const f = free(o * e, up2); if (f > best + 0.05) { best = f; turn = o * e; } } } } } // rock all round: look down over it
+    cam.lift = (cam.lift ?? 0) + (up2 * stopped - (cam.lift ?? 0)) * Math.min(1, dt * 4);
+    cam.swing = (cam.swing ?? 0) + (turn * stopped - (cam.swing ?? 0)) * Math.min(1, dt * 4); const ca = cam.a + cam.swing, wideV = 1 + (tall ? 0.65 : 0.1) * Math.min(1, Math.abs(cam.swing));
+    const sx = Math.sin(ca), cz = Math.cos(ca); let x = P.x - sx * back * wideV, z = P.z - cz * back * wideV;
+    { const f = sight(P.x, P.y + 1.2, P.z, x, cam.y + hi + cam.lift, z, me.s); cam.room = Math.min(f, (cam.room ?? 1) + dt * 1.6); x = lerp(P.x, x, cam.room); z = lerp(P.z, z, cam.room); } // closer to the car rather than into a rock
     const c = T.locate(x, z, me.s), gr = T.gapAt(c.s) ? -1e3 : T.height(c.s, c.d, x, z) + 0.9;
-    let y = Math.max(cam.y + hi + (1 - cam.room) * 1.1, gr); cam.shake *= Math.exp(-dt * 6); const sh = cam.shake + sp * sp * 0.018 + (Math.abs(me.d) > HALF - 0.3 && T.lakeHalf(me.s) < 10 ? 0.05 * sp : 0); x += Math.sin(clock * 47) * sh * 0.22; y += Math.sin(clock * 61 + 1) * sh * 0.26;
-    camera.position.set(x, y, z); const f = T.at(Math.min(T.length - 4, me.s + 14)); V2.set(P.x + sx * 9, cam.y + (tall ? 0.7 : 0.9) + clamp((f.y - me.y) * 0.35, -1.6, 1.6), P.z + cz * 9); cam.roll += (clamp(-me.yaw * sp * 0.035, -0.05, 0.05) - cam.roll) * Math.min(1, dt * 4); camera.up.set(Math.cos(cam.a) * cam.roll, 1, -Math.sin(cam.a) * cam.roll); camera.lookAt(V2);
+    let y = Math.max(cam.y + hi + cam.lift + (1 - cam.room) * 1.1, gr); cam.shake *= Math.exp(-dt * 6); const sh = cam.shake + sp * sp * 0.018 + (Math.abs(me.d) > HALF - 0.3 && T.lakeHalf(me.s) < 10 ? 0.05 * sp : 0); x += Math.sin(clock * 47) * sh * 0.22; y += Math.sin(clock * 61 + 1) * sh * 0.26;
+    camera.position.set(x, y, z); const f = T.at(Math.min(T.length - 4, me.s + 14)); const ahead = 9 * clamp((cam.room - 0.35) / 0.5, 0.12, 1); V2.set(P.x + sx * ahead, cam.y + (tall ? 0.7 : 0.9) + clamp((f.y - me.y) * 0.35, -1.6, 1.6), P.z + cz * ahead); cam.roll += (clamp(-me.yaw * sp * 0.035, -0.05, 0.05) - cam.roll) * Math.min(1, dt * 4); camera.up.set(Math.cos(cam.a) * cam.roll, 1, -Math.sin(cam.a) * cam.roll); camera.lookAt(V2);
     cam.fov += ((tall ? 74 : 58) + sp * sp * (tall ? 14 : 20) - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov;
   }
   if (viewAt) { camera.position.set(...viewAt[0]); camera.up.set(0, 1, 0); camera.lookAt(...viewAt[1]); } // tools only
@@ -304,15 +319,15 @@ function frame(dt, still = false) {
     if (!(me.down > 0)) spray.car(me, dt, 1, L.spray); for (const a of rivals) if (Math.abs(a.s - me.s) < 120) { a.vx = Math.sin(a.h) * a.v; a.vz = Math.cos(a.h) * a.v; a.speed = a.v; a.gas = 1; spray.car(a, dt, 0.85, L.spray * (Math.abs(a.s - me.s) < 45 ? 1 : 0.5)); }
     if (!(me.down > 0)) tracks.car("me", me.s, me.d, wrap(me.h - T.at(me.s).h), me.slip, me.speed, me.air, me.s); for (const a of rivals) tracks.car(a.id, a.s, a.d, a.yawOff, a.yawOff, a.v, a.air, me.s);
   }
-  spray.step(dt); tracks.flush(me.s); world.items.step(still ? 0 : dt); world.shared.uPlayerS.value = T.sm(me.s); world.lod(P.x + Math.sin(P.h) * 18, P.z + Math.cos(P.h) * 18, L.lod);
+  spray.step(dt); tracks.flush(me.s); world.items.step(still ? 0 : dt); if (world.moments && !still) { roarV = 0; world.moments.step(dt, { me, spray, fx: momentFx }); if (roarV !== roarWas) { roarWas = roarV; audio.roar(state === "title" ? 0 : roarV, roarF); } wet = Math.max(0, wet - dt * 1.2); } world.shared.uPlayerS.value = T.sm(me.s); world.lod(P.x + Math.sin(P.h) * 18, P.z + Math.cos(P.h) * 18, L.lod);
 
   hit *= Math.exp(-dt * 5); fade = Math.max(0, fade - dt * 3.2);
   // draw
   if (!noDraw) {
   renderer.info.reset(); const lakeNear = T.hasLake && me.s > T.marks.lake0 - 190 && me.s < T.marks.lake1 + 20; if (lakeNear && L.mirror) mirror.render(renderer, scene, camera, T.lakeY, world.reflect, [world.root.userData.ice, spray.mesh, snowfall]); else world.reflect.uReflOn.value = 0;
   renderer.setRenderTarget(post.main); renderer.render(scene, camera);
-  const u = post.final.uniforms; u.uExp.value = light.exposure * (state === "title" ? 1.32 : 1.06); u.uTime.value = clock % 10; u.uNight.value = isNight(tod); u.uHit.value = hit + fade * 1.2; u.uSpeed.value = state === "race" ? smooth(0.32, 1, sp) : 0; V.set(P.x + Math.sin(cam.a) * 60, cam.y + 2, P.z + Math.cos(cam.a) * 60).project(camera); if (state === "race") u.uVp.value.set(clamp(V.x * 0.5 + 0.5, 0.2, 0.8), clamp(V.y * 0.5 + 0.5, 0.35, 0.75));
-  V.copy(camera.position).addScaledVector(U.uGlowDir.value, 500); V2.copy(U.uGlowDir.value).transformDirection(camera.matrixWorldInverse); V.project(camera); const facing = smooth(0.35, 0.8, -V2.z); u.uShaftCol.value.copy(U.uFogSun.value); post.render({ x: V.x * 0.5 + 0.5, y: V.y * 0.5 + 0.5 }, facing * (stage.world === "desert" ? 1 : 1 - smooth(0.5, 0.66, tod)) * 0.85);
+  const u = post.final.uniforms; u.uExp.value = light.exposure * (state === "title" ? 1.32 : 1.06); u.uTime.value = clock % 10; u.uNight.value = isNight(tod); u.uHit.value = hit + fade * 1.2; u.uWet.value = wet; u.uSpeed.value = state === "race" ? smooth(0.32, 1, sp) : 0; V.set(P.x + Math.sin(cam.a) * 60, cam.y + 2, P.z + Math.cos(cam.a) * 60).project(camera); if (state === "race") u.uVp.value.set(clamp(V.x * 0.5 + 0.5, 0.2, 0.8), clamp(V.y * 0.5 + 0.5, 0.35, 0.75));
+  V.copy(camera.position).addScaledVector(U.uGlowDir.value, 500); V2.copy(U.uGlowDir.value).transformDirection(camera.matrixWorldInverse); V.project(camera); const facing = smooth(0.35, 0.8, -V2.z); u.uShaftCol.value.copy(U.uFogSun.value); post.render({ x: V.x * 0.5 + 0.5, y: V.y * 0.5 + 0.5 }, facing * (stage.world !== "snow" ? 1 : 1 - smooth(0.5, 0.66, tod)) * 0.85);
   }
 
   // ears
@@ -331,7 +346,7 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && 
   await platform.init(); platform.loadingStart(); platform.onMute((m) => audio.setPortalMute(m)); audio.setMuted(!!load("muted", false)); drawMute(); const s = load("quality", null); if (s != null && !dev) Q.level = clamp(s, 0, phone ? 2 : 3);
   if (q.has("q")) Q.level = clamp(Number(q.get("q")), 0, 3); if (phone) body.classList.add("touch"), (touchSeen = true);
   try { await document.fonts.load('italic 700 40px "Barlow Condensed"'); await document.fonts.ready; } catch { /* system font */ }
-  level = LEVEL_KEYS.includes(q.get("level")) ? q.get("level") : TIERS[load("level", "")] ? load("level", "") : "beginner"; const want = q.get("stage") ?? load("chosen", "aurora"); chosen = want === "daily" || COURSES[want] ? want : "aurora";
+  level = LEVEL_KEYS.includes(q.get("level")) ? q.get("level") : TIERS[load("level", "")] ? load("level", "") : "beginner"; const want = q.get("stage") ?? load("chosen", "aurora"); chosen = want === "daily" || COURSES[want] ? want : "aurora"; tab = COURSES[chosen]?.world ?? "snow";
   await openStage(chosen); state = "title"; drawTitle(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { order: ORDER, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();

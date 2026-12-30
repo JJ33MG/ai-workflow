@@ -30,6 +30,7 @@ function goDown(c, n, side) { if (c.down > 0) return; c.down = CRASH_TIME; c.cra
 export function respawnSpot(T, s) {
   let q = Math.max(T.start, s - 7);
   const m = T.sm(q);
+  for (const g of T.tunnels) if (m > g.a - 12 && m < g.a + 6) q += g.a - 14 - m; // clear of the wall's nose
   for (const g of T.gaps) if (m > g.a - 84 && m < g.b + 1) q += g.a - 86 - m;
   return { s: q, d: T.lane(q).line };
 }
@@ -121,7 +122,9 @@ function contacts(c, T, hw = HW, quiet = false, landing = false) {
 function lip(c, T, tumbling) {
   const g = T.gapNear(c.s); if (!g) return false;
   const sin = Math.sin(c.h), cos = Math.cos(c.h), rise = () => { let m = -1e9, at = 0; for (const [r, f] of SIDES) { const x = c.x + cos * r + sin * f, z = c.z - sin * r + cos * f, q = T.locate(x, z, c.s), y = T.height(q.s, q.d, x, z, 0) - c.y; if (y > m) { m = y; at = T.sm(q.s); } } return { m, at }; };
-  let q = rise(); if (q.m <= 0.05) return false; const far = q.at > (g.a + g.b) / 2, on = T.height(c.s, c.d, c.x, c.z, 0) > c.y - 0.4;
+  let q = rise(); if (q.m <= 0.05) return false; const far = q.at > (g.a + g.b) / 2; if (!tumbling && !far && c.s < g.a - 0.5) return false; // still on the ramp, which rises in front of it
+  const on = T.height(c.s, c.d, c.x, c.z, 0) > c.y - 0.4;
+  if (g.floor && on && far && T.sm(c.s) > g.b + 1.5) return false; // down beyond the edge, on the shoulder of the dam
   if (!tumbling && q.m <= STEP_UP) { if (!on && far && c.vy < 0) { c.y += q.m; c.vy = 0; } return false; }
   if (q.m <= STEP_UP && on) return false;
   const h = T.at(c.s).h, e = far ? -1 : 1, nx = Math.sin(h) * e, nz = Math.cos(h) * e; for (let i = 0; i < 40 && q.m > 0.3; i++) { c.x += nx * 0.15; c.z += nz * 0.15; q = rise(); }
@@ -136,14 +139,21 @@ function tumble(c, T, dt) {
   c.vy -= G * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.y += c.vy * dt;
   const q = T.locate(c.x, c.z, c.s); c.s = q.s; c.d = q.d;
   if (Math.abs(c.d) > Math.max(10.5, T.limit(c.s) + 4)) { const h = T.at(c.s).h, sg = Math.sign(c.d), o = (c.vx * Math.cos(h) - c.vz * Math.sin(h)) * sg; if (o > 0) { c.vx -= Math.cos(h) * sg * o; c.vz += Math.sin(h) * sg * o; } } // never into the people
-  contacts(c, T, rolled(c.tum).hw, true); lip(c, T, true); if (c.lost) c.down = 0;
-  const g = T.height(c.s, c.d, c.x, c.z, 0); c.ground = g;
+  contacts(c, T, rolled(c.tum).hw, true); const hitLip = lip(c, T, true), pit = T.gapNear(c.s); if (c.lost || (pit?.floor && (hitLip || (T.sm(c.s) > pit.a && T.sm(c.s) < pit.b + 8 && c.y < T.yAt(pit.a) - 2.2)))) c.down = 0; // rolled into the pit: that was it
+  const g = T.height(c.s, c.d, c.x, c.z, 0); c.ground = g; if (T.pitLost(c)) c.down = 0; // onto the rails or into the lava
   if (c.y <= g && !(T.gapAt(c.s) && g < T.yAt(c.s) - 3)) { c.y = g; if (c.vy < -2.5) { c.vy *= -0.38; c.comp = Math.max(c.comp, 0.5); } else c.vy = 0; const k = 1 - 1.6 * dt; c.vx *= k; c.vz *= k; }
   c.vf = c.speed = Math.hypot(c.vx, c.vz); c.throttle = c.braking = 0; c.slip = 0; c.rpm += (0.15 - c.rpm) * 3 * dt; c.gear = 1;
   c.bump *= 1 - 4 * dt; c.comp *= 1 - 5 * dt; c.wall = 0;
   if (c.down <= 0) respawn(c, T);
 }
 
+/** The avalanche: its front starts behind you and comes down the slope. Who dawdles is caught in the snow, once. */
+function snowSlide(c, T, dt) {
+  const w = T.snow; if (!w || (w.front == null && (c.s < T.slide.a || c.s > T.slide.a + 60)) || w.front > T.slide.b + 80) return;
+  w.front = w.front == null ? c.s - 64 : Math.max(w.front + w.speed * dt, Math.min(c.s, T.slide.b) - 78);
+  if (!w.hit && c.s < w.front && c.s < T.slide.b && c.s > T.slide.a && !(c.safe > 0)) { w.hit = true; w.t = 1.3; c.hits++; c.bump = 1; c.event = { grade: "hit", kind: "snow", n: 13, x: c.x, z: c.z }; }
+  if (w.t > 0) { w.t -= dt; const k = 1 - 1.5 * dt; c.vx *= k; c.vz *= k; }
+}
 /** One fixed step. input: { steer: -1..1 (+ = left), gas: 0..1, brake: 0..1, hand: bool } */
 export function stepCar(c, input, T, dt = STEP) {
   c.event = null; c.land = null; c.respawned = false; c.safe = Math.max(0, c.safe - dt);
@@ -192,10 +202,11 @@ export function stepCar(c, input, T, dt = STEP) {
     c.vx *= k; c.vz *= k; c.wall = Math.max(c.wall, clamp(n / 11, 0.15, 0.8)); c.bump = Math.max(c.bump, clamp(n / 20, 0, 0.6)); c.scrapes++;
     c.event = { grade: "scrape", kind: "bank", n: Math.max(2, n), x: c.x, z: c.z };
   }
+  snowSlide(c, T, dt);
   contacts(c, T, HW, c.safe > 0); if (c.lost) { respawn(c, T); return; }
   if (c.down > 0) return;
   // height: springs over crests and lands again
-  const ground = T.height(c.s, c.d, c.x, c.z, 0), gv = clamp((ground - (c.ground ?? ground)) / dt, -14, 14), y0 = c.y;
+  const ground = T.height(c.s, c.d, c.x, c.z, 0), gv = clamp((ground - (c.ground ?? ground)) / dt, -T.steep, 14), y0 = c.y;
   c.ground = ground; c.landed = 0;
   if (c.air) {
     c.vy -= G_AIR * dt; c.y += c.vy * dt; c.airTime += dt;
@@ -205,18 +216,18 @@ export function stepCar(c, input, T, dt = STEP) {
       const sp = Math.hypot(c.vx, c.vz), side = Math.abs(wrap(Math.atan2(c.vx, c.vz) - c.h)), t = c.airTime;
       c.airTotal += t; c.airBest = Math.max(c.airBest, t);
       if (t > 0.45) { // a real jump: nose along the flight and on the road gives speed, sideways or in the rough takes it
-        const good = side < 0.16 && off < 0.3 && down < 12.5, bad = side > 0.5 || off > 0.7, k = good ? 1 + 1.6 / Math.max(12, sp) : bad ? 0.8 : 1;
+        const good = side < 0.16 && off < 0.3 && down < (T.steep > 14 && t > 1.7 ? 24 : 12.5), bad = side > 0.5 || off > 0.7, k = good ? 1 + 1.6 / Math.max(12, sp) : bad ? 0.8 : 1;
         c.vx *= k; c.vz *= k; if (bad) { c.stun = Math.max(c.stun, 0.6); c.hits++; }
         c.land = { time: t, grade: good ? "clean" : bad ? "rough" : "ok" };
       }
     }
-  } else if ((gv < c.vy - G * dt - 0.35 && c.vy > 0.5 && v > 18) || ground < c.y - 0.45) { c.air = true; c.airTime = 0; c.vy = Math.min(c.vy, 11); c.y += c.vy * dt; } else { c.vy = gv; c.y = ground; }
+  } else if ((gv < c.vy - G * dt - 0.35 && c.vy > 0.5 && v > 18) || ground < c.y - 0.45 || (T.gapAt(c.s, -0.1)?.floor && ground < T.yAt(c.s) + 1)) { c.air = true; c.airTime = 0; c.vy = Math.min(c.vy, 11); c.y += c.vy * dt; } else { c.vy = gv; c.y = ground; }
   if (Math.abs(c.y - y0) > 0.03 && T.solidsNear(c.x, c.z).length) contacts(c, T, HW, c.safe > 0, true); // came down on something
   if (c.down > 0) return;
   // back to the road only when it is hopeless: down in the canyon, far off, or standing still against something
-  const lost = c.y < T.yAt(c.s) - 9 && T.gapAt(c.s), far = Math.abs(c.d) > T.limit(c.s) + 27;
+  const pit = T.gapAt(c.s, 6), lost = T.pitLost(c) || (pit && !pit.floor && c.y < T.yAt(pit.a) - 9) || (T.deckAt(c.s) && c.y < T.yAt(c.s) - 3.2) || T.drowned(c.s, c.d, c.x, c.z, c.y), far = Math.abs(c.d) > T.limit(c.s) + 27;
   c.stuck = input.gas > 0.3 && Math.hypot(c.vx, c.vz) < 1.6 && !c.air ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
-  if (lost) { c.event = { grade: "crash", kind: "fall", n: 20, x: c.x, z: c.z }; c.crashes++; respawn(c, T); c.speed = c.vf; return; }
+  if (lost) { c.event = { grade: "crash", kind: pit?.floor === "lava" || T.pool ? "lava" : T.sea && c.y < T.sea.y ? "sea" : "fall", n: 20, x: c.x, z: c.z }; c.crashes++; respawn(c, T); c.speed = c.vf; return; }
   if (far || c.stuck > 1.6) { respawn(c, T); return; }
   c.comp *= 1 - 5 * dt; c.bump *= 1 - 4 * dt;
   c.vf = vf; c.speed = Math.hypot(c.vx, c.vz);
@@ -254,7 +265,7 @@ export function helpSteer(c, steer, T, hand) {
 }
 
 /** Put every barrel, crate and snowman back up. */
-export function resetField(T, level) { T.gone = new Set(level === "beginner" ? T.scenery.easy.ids : []); T.knocked = []; }
+export function resetField(T, level) { T.snow = T.slide ? { front: null, speed: { beginner: 24, professional: 29 }[level] ?? 27, t: 0, hit: false } : null; T.gone = new Set(level === "beginner" ? T.scenery.easy.ids : []); T.knocked = []; }
 
 /** The reference time of a stage: our own driver, alone, on the real physics. */
 export function referenceRun(T, maxTime = 200) {
@@ -349,7 +360,7 @@ export function stepRivals(list, player, T, time, dt = STEP) {
     a.yawOff += (drift + Math.atan2(a.dv, Math.max(6, a.v)) * 0.8 - a.yawOff) * Math.min(1, 5 * dt);
     a.h = p.h + a.yawOff + (a.spin > 0 ? (1 - a.spin / 1.1) * Math.PI * 2 : 0); a.slip = a.spin > 0 ? 0.8 : Math.abs(drift); a.ice = ice;
     rivalContacts(a, T);
-    const over = T.gapAt(a.s), g = over ? T.yAt(a.s) : T.height(a.s, a.d, a.x, a.z, 0), gv = clamp((g - (a.ground ?? g)) / dt, -14, 14); a.ground = g;
+    const over = T.gapAt(a.s), g = over || T.deckAt(a.s) ? T.yAt(a.s) : T.height(a.s, a.d, a.x, a.z, 0), gv = clamp((g - (a.ground ?? g)) / dt, -T.steep, 14); a.ground = g;
     if (a.air) { a.vy -= G_AIR * dt; a.y += a.vy * dt; if (a.y <= g) { a.y = g; a.air = false; a.vy = gv; } } else if (gv < a.vy - G * dt - 0.35 && a.vy > 0.5 && a.v > 18) { a.air = true; a.vy = Math.min(a.vy, 11); a.y += a.vy * dt; } else { a.vy = gv; a.y = g; }
     if (a.finished == null && a.s >= T.finish) a.finished = time;
   }

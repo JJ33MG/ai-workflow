@@ -107,9 +107,9 @@
   {
     "slug": "snow-rally",
     "name": "Nordlight Rally",
-    "kind": "Rally in 3D: twee etappes (sneeuw en woestijn), een circuit van 3 ronden en elke dag een nieuwe etappe, tegen 4 rivalen op 3 niveaus (werktitel, computer en gsm)",
+    "kind": "Rally in 3D: 12 parcours in 4 werelden (sneeuw, woestijn, herfstbos, vulkaaneiland) en elke dag een nieuwe etappe, tegen 4 rivalen op 3 niveaus (werktitel, computer en gsm)",
     "status": "testing",
     "added": "2026-12-30",
-    "note": "Fase 1 voor Jarne: nieuwe crashes (schampen, klap, echte crash met koprol), hogere sprongen, hindernissen, Beginner, Amateur en Professional, woestijn en circuit. Begin op Amateur als Beginner te makkelijk is. Pijltjes of WASD (ZQSD), spatie = handrem, R = opnieuw; op de gsm links of rechts vasthouden."
+    "note": "Nieuw: 12 parcours, elk met een eigen moment (lawine, trein, waterval, holle boom, schuur, lavarivier, hangbrug, sprong met zicht op de vulkaan). Kies boven de parcours eerst een wereld. Begin op Amateur als Beginner te makkelijk is. Pijltjes of WASD (ZQSD), spatie = handrem, R = opnieuw; op de gsm links of rechts vasthouden."
   }
 ]
