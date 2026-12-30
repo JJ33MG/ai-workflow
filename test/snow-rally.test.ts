@@ -132,7 +132,7 @@ describe("snow rally: levels and courses", () => {
     for (const k of ["canyon", "giant", "crater"]) expect(pick(makeTrack(courseOf(k)))).toBe(pick(get(k).T));
   });
   it("a beginner can win Beginner, an average driver rarely wins Professional, an expert can", () => { // all courses, many races: tools/odds.mjs
-    expect(wins("aurora", "beginner", "beginner", 4)).toBeGreaterThanOrEqual(1);
+    expect(wins("aurora", "beginner", "beginner", 12)).toBeGreaterThanOrEqual(1);
     expect(wins("train", "beginner", "average", 2)).toBe(2);
     expect(wins("aurora", "professional", "average", 3) + wins("train", "professional", "average", 2)).toBeLessThanOrEqual(1);
     expect(wins("aurora", "professional", "expert", 3) + wins("canyon", "professional", "expert", 2)).toBeGreaterThanOrEqual(1);

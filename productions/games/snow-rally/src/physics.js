@@ -341,9 +341,9 @@ export function stepRivals(list, player, T, time, dt = STEP) {
     const i = clamp(Math.round(a.s / DS), 0, T.n - 1);
     if (a.down > 0) { a.down -= dt; a.tum += 6.5 * dt; a.v *= 1 - 1.5 * dt; if (a.down <= 0) { a.tum = 0; a.v = 13; a.safe = SAFE_TIME; const p = respawnSpot(T, a.s); a.s = p.s; a.d = p.d; a.dv = 0; a.air = false; a.ground = null; a.yawOff = 0; } }
     while (a.slips.length && a.s > a.slips[0].s) { const m = a.slips.shift(); if (m.kind === "wide") a.wide = 1.5; else rivalImpact(a, m.kind === "spin" ? 9 : 18, "rock"); }
-    // honest: nearly their own pace all the way. Far ahead they ease off a touch, far behind they push a touch.
-    const gap = a.s - player.s, elastic = 1 - clamp((gap - 60) / 1500, 0, 0.05) + clamp((-gap - 40) / 1500, 0, 0.03), m = T.sm(a.s), run = T.gaps.some((g) => m > g.a - 90 && m < g.b + 4);
-    let target = a.base[i] * a.factor * elastic * (1 + 0.025 * Math.sin(a.s * 0.013 + a.wob));
+    // honest: their own pace all the way, wherever the player is. The field only follows the player between races (follow.js).
+    const gap = a.s - player.s, m = T.sm(a.s), run = T.gaps.some((g) => m > g.a - 90 && m < g.b + 4);
+    let target = a.base[i] * a.factor * (1 + 0.025 * Math.sin(a.s * 0.013 + a.wob));
     const ice0 = T.ice(a.s, a.d), done = a.s - T.start;
     if (st.start !== 1 && done < 400) target *= st.start;
     if (st.finish !== 1 && a.s > T.finish - 500) target *= st.finish;

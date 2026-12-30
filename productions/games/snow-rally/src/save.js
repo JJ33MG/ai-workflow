@@ -1,6 +1,7 @@
 // One save for everything that goes on: the career and the garage (best times, ghosts and settings keep their own keys, as before).
 // The store is main.js' { load(key, default), save(key, value) }: CrazyGames' data module when it works, else localStorage.
 // Every write first keeps the last good save as a backup; nothing here throws.
+import { follow, cleanFollow, pacedDrivers, tooEasy } from "./follow.js";
 import { cleanCareer, newCareer, nextRace, finishRace, proceed, nextSeason, setGrid } from "./career.js";
 
 export const VERSION = 1, KEY = "career", BACKUP = "career.bak";
@@ -21,7 +22,7 @@ export function clean(raw, steps, to) {
   const o = safe(() => migrate(raw, steps, to)); if (!isObj(o)) return null;
   const career = o.career == null ? null : safe(() => cleanCareer(o.career)); if (o.career != null && !career) return null;
   const s = isObj(o.stats) ? o.stats : {};
-  return { ...o, id: String(o.id ?? "0"), rev: int(o.rev), career, garage: isObj(o.garage) ? o.garage : null, stats: { ...s, races: int(s.races), wins: int(s.wins), titles: int(s.titles) } };
+  return { ...o, id: String(o.id ?? "0"), rev: int(o.rev), career, garage: isObj(o.garage) ? o.garage : null, follow: cleanFollow(o.follow), stats: { ...s, races: int(s.races), wins: int(s.wins), titles: int(s.titles) } };
 }
 /** The best of several copies: the first that is good, or a later copy of the same player that is further along. */
 export function pick(list) {
@@ -36,7 +37,7 @@ export function pick(list) {
 export function openSave(store, { local = null, seed = () => (Date.now() ^ (Math.random() * 2 ** 31)) >>> 0, onFail = () => {} } = {}) {
   const read = (from, k) => { const v = safe(() => from(k)); return typeof v === "string" ? safe(() => JSON.parse(v)) : v; };
   const load = (k) => read((x) => store.load(x, null), k), main = load(KEY);
-  let data = pick([main, load(BACKUP), ...(local ? [read(local, KEY), read(local, BACKUP)] : [])]) ?? { v: VERSION, id: seed().toString(36), rev: 0, career: null, garage: null, stats: { races: 0, wins: 0, titles: 0 } };
+  let data = pick([main, load(BACKUP), ...(local ? [read(local, KEY), read(local, BACKUP)] : [])]) ?? { v: VERSION, id: seed().toString(36), rev: 0, career: null, garage: null, follow: {}, stats: { races: 0, wins: 0, titles: 0 } };
   /** Write: the last good save becomes the backup, then the new one is written and read back. */
   function commit(part) {
     data = { ...data, ...part, rev: data.rev + 1 };
@@ -44,12 +45,14 @@ export function openSave(store, { local = null, seed = () => (Date.now() ^ (Math
     safe(() => store.save(KEY, data)); const ok = load(KEY)?.rev === data.rev; if (!ok) safe(onFail);
     return ok;
   }
+  // How fast the field is on a level: single races and the season each keep their own; whichever starts first on a level is the start of the other.
+  const singles = () => ({ ...cleanFollow(data.career?.follow), ...data.follow }), career = () => ({ ...data.follow, ...cleanFollow(data.career?.follow) });
   const move = (fn) => { const c = data.career && fn(data.career); if (c && c !== data.career) commit({ career: c }); return data.career; };
   return {
     get data() { return data; }, get career() { return data.career; }, get stats() { return data.stats; }, get garage() { return data.garage; },
     /** The garage's own state (a plain object), in the same save and backup. */
     setGarage: (garage) => commit({ garage }),
-    start(level) { commit({ career: newCareer(seed(), level) }); return data.career; },
+    start(level) { commit({ career: newCareer(seed(), level, career()) }); return data.career; },
     nextRace: () => (data.career ? nextRace(proceed(data.career)) : null),
     /** Call when the player really goes to the next round: a result that was looked at stays behind. */
     proceed: () => move(proceed),
@@ -61,6 +64,12 @@ export function openSave(store, { local = null, seed = () => (Date.now() ^ (Math
       const r = finishRace(data.career, result); if (r.counted) { const s = data.stats, won = r.career.results.at(-1).order[0] === "player"; commit({ career: r.career, stats: { ...s, races: s.races + 1, wins: s.wins + (won ? 1 : 0) } }); }
       return { money: r.money, unlocked: [], counted: r.counted, goal: r.goal ?? null };
     },
-    nextSeason() { const c = data.career; if (c?.phase !== "end") return c; const n = nextSeason(c); commit({ career: n, stats: { ...data.stats, titles: data.stats.titles + (n.history.at(-1).place === 1 ? 1 : 0) } }); return n; },
+    /** The four rivals of a single race on this level, for makeRivals. */
+    field: (level) => pacedDrivers(singles(), level),
+    /** Once per single race, at the finish line, before any screen: the next race on this level follows this result. */
+    finishSingle: (level, result) => commit({ follow: { ...data.follow, [level]: follow(singles(), level, result)[level] } }),
+    /** The next level when the last two races here were clear wins, else null. season: asks about the running season. */
+    tooEasy: (level, season = false) => tooEasy(season ? data.career?.follow : data.follow, level),
+    nextSeason() { const c = data.career; if (c?.phase !== "end") return c; const n = nextSeason({ ...c, follow: career() }); commit({ career: n, stats: { ...data.stats, titles: data.stats.titles + (n.history.at(-1).place === 1 ? 1 : 0) } }); return n; },
   };
 }

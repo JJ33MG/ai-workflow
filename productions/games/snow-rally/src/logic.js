@@ -34,7 +34,7 @@ export function stageName(seed) { const r = rng(seed ^ 0x51ab); return `${PLACES
 /** Three levels. pace: finishing times of the four rivals against our reference driver, without mistakes; slips: how many
  *  mistakes each makes; medals: gold, silver and bronze against the same reference time. */
 export const LEVELS = {
-  beginner: { name: "Beginner", pace: [1.465, 1.54, 1.62, 1.72], slips: [2, 3, 3, 4], medals: [1.22, 1.40, 1.62] },
+  beginner: { name: "Beginner", pace: [1.45, 1.49, 1.60, 1.83], slips: [1, 2, 3, 4], medals: [1.22, 1.40, 1.62] },
   amateur: { name: "Amateur", pace: [1.12, 1.16, 1.21, 1.27], slips: [2, 2, 3, 3], medals: [1.09, 1.16, 1.25] },
   professional: { name: "Professional", pace: [1.055, 1.075, 1.10, 1.14], slips: [0, 1, 1, 2], medals: [1.03, 1.08, 1.15] },
 };

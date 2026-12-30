@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rng, dayKey, dailySeed, untilNextDay, stageName, medalTimes, medalFor, nextMedal, formatTime, formatDelta, GhostRecorder, validGhost, ghostAt, ghostTimeAt, betterGhost, LEVELS as TIERS, LEVEL_KEYS } from "./logic.js";
 import { makeTrack, smooth, DS, HALF } from "./track.js";
+import { Thumbs } from "./thumbs.js";
 import { STEP, makeCar, stepCar, makeDriver, helpSteer, referenceRun, dailyTrack, makeRivals, stepRivals, collide, resetField, respawn } from "./physics.js";
 import { U, light, setTime, setWorld, isNight } from "./shade.js";
 import { snowNoise } from "./textures.js";
@@ -141,10 +142,12 @@ const bestKey = (key = stage.key, lv = level) => `best.${key}.${lv}`, medalKey =
 /** Qualifying: { end, runs } while the player drives alone against the clock; grid: the start order it gave ({ order, times }). */
 let quali = null, grid = null;
 const rivalId = (i) => tour?.drivers[i]?.id ?? "r" + i, rivalLook = (id) => { const i = [0, 1, 2, 3].findIndex((k) => rivalId(k) === id), d = tour?.drivers[i]; return { name: d?.name ?? LIVERIES[i + 1].name[0] + LIVERIES[i + 1].name.slice(1).toLowerCase(), num: d?.num ?? LIVERIES[i + 1].num, paint: d?.livery.paint ?? LIVERIES[i + 1].paint, second: d?.livery.second }; };
-function newQuali() { const end = qualyEnd(T, stage.ref); return { end, runs: qualyRuns(T, stage.ref, tour ? tour.seed : stage.seed, level, tour ? tour.drivers : [], end), done: false }; }
+/** The rivals of a single race: as fast as the last races on this level made them (follow.js). */
+const field = () => app?.field(level) ?? [];
+function newQuali() { const end = qualyEnd(T, stage.ref); return { end, runs: qualyRuns(T, stage.ref, tour ? tour.seed : stage.seed, level, tour ? tour.drivers : field(), end), done: false }; }
 const wantsQuali = () => load("qualify", false) === true;
 function reset() {
-  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = quali ? [] : makeRivals(T, stage.ref, tour ? tour.seed : stage.seed, level, 4, tour ? tour.drivers : [], grid && placesOf(grid, [0, 1, 2, 3].map(rivalId))); if (quali) quali.done = false; world.qualyGate(quali?.end ?? 0, !!quali); mini?.set(T, quali ? quali.end : T.finish); body.classList.toggle("quali", !!quali); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
+  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = quali ? [] : makeRivals(T, stage.ref, tour ? tour.seed : stage.seed, level, 4, tour ? tour.drivers : field(), grid && placesOf(grid, [0, 1, 2, 3].map(rivalId))); if (quali) quali.done = false; world.qualyGate(quali?.end ?? 0, !!quali); mini?.set(T, quali ? quali.end : T.finish); body.classList.toggle("quali", !!quali); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
   rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; dressGhost(best?.car); place = lastPlace = quali || !grid ? 5 : placesOf(grid, []).player; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
   spray.clear(); tracks.reset(); cam.init = false; $("delta").className = ""; $("flash").className = "sh"; $("note").className = "sh";
 }
@@ -173,7 +176,7 @@ function tourResult(t) {
   for (const a of [...rivals].sort((x, y) => y.s - x.s)) order.push({ who: a.who, time: a.finished ?? est(a), est: a.finished == null, crashes: a.crashes, hits: a.hits, airBest: a.airBest });
   const before = order.filter((c) => !c.est).sort((x, y) => x.time - y.time), after = order.filter((c) => c.est).sort((x, y) => x.time - y.time);
   const cars = [...before, { who: "player", time: t, est: false, crashes: me.crashes, hits: me.hits, airBest: me.airBest }, ...after].map((c, i) => ({ ...c, place: i + 1 }));
-  return { course: stage.kind, level, seed: tour.seed, playerTime: t, playerPlace: before.length + 1, cars };
+  return { course: stage.kind, level, seed: tour?.seed ?? stage.seed, playerTime: t, playerPlace: before.length + 1, cars };
 }
 /** Where the car stands while the garage is open. */
 let bay = null;
@@ -204,11 +207,11 @@ function showGrid() {
 function single() { if (!tour) return; tour = null; level = ownLevel(); if (stage?.ref) stage.medals = medalTimes(stage.ref, level); }
 function finish() {
   const t = time - (me.s - T.finish) / Math.max(5, me.speed), medal = medalFor(t, stage.medals), run = { ...rec.pack(t), car: garage.car }, old = best, isBest = !old || t < old.time;
-  result = { t, medal, isBest, old: old?.time ?? null, place, lead: T.finish - Math.max(...rivals.map((a) => a.s)) }; save(bestKey(), betterGhost(old, run));
+  result = { t, medal, isBest, old: old?.time ?? null, place }; save(bestKey(), betterGhost(old, run));
   if (stage.kind === "daily") { const o = load("lastDaily", null); if (o && o !== stage.key) for (const l of LEVEL_KEYS) { platform.clear("rally." + bestKey(o, l)); platform.clear("rally." + medalKey(o, l)); } save("lastDaily", stage.key); }
   if (isBest) save(medalKey(stage.key), medal);
   // everything that counts is saved here, at the line, before any screen or ad
-  if (tour) app.finishRace({ ...tourResult(t), medal });
+  const cars = tourResult(t); if (tour) app.finishRace({ ...cars, medal }); else app.finishSingle(level, { times: cars.cars.map((c) => c.time), at: cars.playerPlace - 1 });
   const won = award(garage, medals()); result.unlocked = won.unlocked.map((k) => carOf(k).name); if (won.unlocked.length) app.setGarage((garage = won.garage));
   state = "done"; overAt = 1.5; audio.finish(medal); call(medal ? medal.toUpperCase() : "FINISH", medal); platform.gameplay(false); if (medal) platform.happytime();
 }
@@ -246,12 +249,12 @@ function simulate() {
 }
 
 // ---------------------------------------------------------------- input: keys, or two thumbs
-const keys = new Set(), touches = new Map(); let touchSeen = false, auto = q.get("dev") === "auto", lastSide = 0;
+const keys = new Set(), touches = new Thumbs(); let touchSeen = false, auto = q.get("dev") === "auto";
 function input() {
   if (auto) return typeof auto === "function" ? auto(me, driver, T) : driver(me);
   const L = keys.has("ArrowLeft") || keys.has("KeyA"), R = keys.has("ArrowRight") || keys.has("KeyD"), up = keys.has("ArrowUp") || keys.has("KeyW"), dn = keys.has("ArrowDown") || keys.has("KeyS"), sp = keys.has("Space");
   let steer = (L ? 1 : 0) - (R ? 1 : 0), gas = up ? 1 : 0, brake = dn ? 1 : 0, hand = sp;
-  if (touchSeen && !L && !R && !up && !dn) { const s = [...touches.values()], l = s.includes(1), r = s.includes(-1); gas = 1; if (l && r) { hand = true; brake = 0.35; steer = lastSide * 0.85; } else steer = l ? 1 : r ? -1 : 0; }
+  if (touchSeen && !L && !R && !up && !dn) { const t = touches.read(); gas = t.gas; brake = t.brake; steer = t.steer; hand = sp || t.hand; }
   return { steer: helpSteer(me, steer, T, hand), gas, brake, hand };
 }
 /** Restart. Before the line of the qualifying as often as you like; after it the time counts and the race follows. */
@@ -268,10 +271,15 @@ addEventListener("keydown", (e) => {
   else if ((e.code === "KeyR" && !(tour && state === "done" && !quali)) || (state === "done" && shownOver && (e.code === "Space" || (e.code === "Enter" && document.activeElement === body)))) again();
 });
 addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => { keys.clear(); touches.clear(); }); addEventListener("contextmenu", (e) => e.preventDefault());
-const cv = renderer.domElement;
-cv.addEventListener("pointerdown", (e) => { audio.start(); if (e.pointerType === "mouse") return; touchSeen = true; body.classList.add("touch"); if (state === "title") return; const s = e.clientX < innerWidth / 2 ? 1 : -1; if (![...touches.values()].length) lastSide = s; touches.set(e.pointerId, s); });
-for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { touches.delete(e.pointerId); const l = [...touches.values()]; if (l.length === 1) lastSide = l[0]; });
-cv.addEventListener("pointermove", (e) => { if (touches.has(e.pointerId)) { const s = e.clientX < innerWidth / 2 ? 1 : -1; if (touches.size === 1) lastSide = s; touches.set(e.pointerId, s); } });
+const cv = renderer.domElement, side = (e) => (e.clientX < innerWidth / 2 ? 1 : -1);
+/** Which brake pedal is under this thumb: the pedals are only drawn, the picture behind them takes every touch, so a thumb can slide on and off. The corner around a pedal belongs to it. */
+/** Lights what is pressed, at the touch itself and not at the next turn of the numbers. */
+const showThumbs = () => { const t = touches.read(); [["tl", t.left], ["tr", t.right], ["bl", t.pads[0]], ["br", t.pads[1]]].forEach(([k, on]) => $(k).classList.toggle("on", on)); };
+let pedals = []; const findPedals = () => { pedals = ["bl", "br"].map((k) => $(k).getBoundingClientRect()); };
+const pad = (e) => (state !== "race" && state !== "count" ? -1 : pedals.findIndex((r, n) => r.width && e.clientY > r.top - 4 && (n ? e.clientX > r.left - 4 : e.clientX < r.right + 4)));
+cv.addEventListener("pointerdown", (e) => { audio.start(); if (e.pointerType === "mouse") return; touchSeen = true; body.classList.add("touch"); if (state === "title") return; findPedals(); touches.down(e.pointerId, side(e), pad(e)); showThumbs(); });
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (touches.up(e.pointerId)) showThumbs(); });
+cv.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" && touches.move(e.pointerId, side(e), pad(e))) showThumbs(); });
 for (const n of ["touchstart", "touchmove"]) cv.addEventListener(n, (e) => e.preventDefault(), { passive: false });
 
 // ---------------------------------------------------------------- screens
@@ -289,10 +297,10 @@ function showOver() {
   if (tour) { shownOver = true; body.classList.remove("race"); careerUI.show({ time: result.t, medal: result.medal, isBest: result.isBest, unlocked: result.unlocked, next: goalLine() }); return; }
   const r = result, m = stage.medals, nx = nextMedal(r.t, m), nth = ["1st", "2nd", "3rd", "4th", "5th"][r.place - 1]; shownOver = true;
   const a = r.old == null ? "First time on the board." : r.isBest ? `New best, ${(r.old - r.t).toFixed(2)} s faster.` : `${(r.t - r.old).toFixed(2)} s behind your best.`, b = nx ? `${nx.missing.toFixed(2)} s to ${nx.medal}.` : "Gold. Beat your own ghost.";
-  const up = LEVEL_KEYS[LEVEL_KEYS.indexOf(level) + 1], list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
-  // a clear win: the next level is the first button, so nobody has to look for a real fight
-  const clear = r.place === 1 && up && r.lead > 100, again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { play(((k) => { setLevel(up); return k; })(stage.kind)); });
-  const first = clear ? climb("main") : again("main"), second = clear ? again("") : r.place === 1 && up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
+  const up = app.tooEasy(level), list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
+  // two clear wins in a row: the next level is offered, never forced
+  const again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Too easy? Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { play(((k) => { setLevel(up); return k; })(stage.kind)); });
+  const first = again("main"), second = up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
   $("card").replaceChildren(h("h2", { textContent: `${stage.name}, ${TIERS[level].name}, ${nth} of 5` }), h("div", { id: "rt", className: "sh", textContent: formatTime(r.t) }), h("div", { id: "rl", textContent: `${result.unlocked.length ? `New car: ${result.unlocked.join(", ")}. ` : ""}${a} ${b}${!result.unlocked.length && goalLine() ? ` ${goalLine()}.` : ""}` }),
     h("div", { id: "medals" }, ...["gold", "silver", "bronze"].map((k) => h("div", { className: r.t <= m[k] ? "got" : "" }, medalIcon(k), formatTime(m[k])))),
     h("div", { className: "row" }, first, second, button("small", "Courses", "12 courses in 4 worlds", () => toTitle("single"))));
@@ -331,7 +339,7 @@ function hud(dt) {
   if (best && !quali && time > 2) { const g = ghostTimeAt(best, me.s), e = $("delta"); if (g != null) { const d = time - g; set("delta", formatDelta(d)); e.className = "on " + (d < 0 ? "up" : "down"); } }
   while (noteI < corners.length && (corners[noteI].s < me.s + 2 || (corners[noteI].skip && level === "beginner"))) noteI++; if (noteI > 0 && corners[noteI - 1]?.s > me.s + 60) noteI = 0; // after a respawn
   const c = corners[noteI], n = c && c.s - me.s < 26 + me.speed * 2.5 ? c : null; if (n !== noteShown) { noteShown = n; if (n) $("note").replaceChildren(NOTE(n), h("span", { className: "big", textContent: n.warn ? n.text : n.jump ? n.big ?? "Jump" : n.ice ? `Ice ${n.grade}` : String(n.grade) })); $("note").classList.toggle("on", !!n); }
-  $("tl").classList.toggle("on", [...touches.values()].includes(1)); $("tr").classList.toggle("on", [...touches.values()].includes(-1));
+  showThumbs();
 }
 
 // ---------------------------------------------------------------- picture
@@ -447,5 +455,5 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if ((dev ||
   // the course of the next round is ready behind the start screen, so Race starts at once
   if (!q.has("stage")) { const r = app.nextRace(); chosen = r?.course ?? (app.career ? chosen : "aurora"); }
   await openStage(chosen); state = "title"; front.show(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, menu, get halt() { return halt; }, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, gate: () => world.gateAt?.() ?? null, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { order: ORDER, input, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, menu, get halt() { return halt; }, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, gate: () => world.gateAt?.() ?? null, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();
