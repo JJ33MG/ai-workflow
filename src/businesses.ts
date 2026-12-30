@@ -309,6 +309,21 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan: "Welk spel ingediend, afgewezen of klaar is, staat hierboven uit games.json. Basic Launch = 7 tot 21 dagen bij een klein publiek zonder inkomsten; goede cijfers geven Full Launch en een deel van de advertentie-inkomsten. Daarna één goed spel tegelijk, gekozen op de cijfers van het vorige.",
   },
   {
+    // Jarne, 30 Dec ("A voor stem"; put episode 1 online himself): English history sleep podcast on Spotify.
+    id: "slow-lamplighter",
+    name: "The Slow Lamplighter (slaappodcast)",
+    kind: "Podcast",
+    description: "Engelse slaappodcast op Spotify: echte geschiedenis, traag verteld met een gratis AI-stem (dat staat er eerlijk bij). Aflevering 1 staat sinds 30 december online.",
+    phase: 4,
+    links: [
+      { label: "De show op Spotify", url: "https://open.spotify.com/show/5s930yygRZZJcok0FwjuJP" },
+      { label: "Nieuwe aflevering of cijfers (Spotify for Creators)", url: "https://creators.spotify.com" },
+    ],
+    channels: ["Spotify"],
+    targetCents: [0, 5000],
+    plan: "Betaalde abonnementen kunnen vanaf 3 afleveringen, 100 luisteraars en 100 luisteruren in 30 dagen. Aflevering 2 wordt geschreven. Oordeel op 28 februari: minder dan 100 luisteraars en 100 uur per maand, dan stoppen we.",
+  },
+  {
     // Jarne, 15 Dec (pitch "Datawinkel voor AI-bouwers"): "begin met de datawinkel … dat ik geen koper zelf moet benaderen".
     id: "apify-store",
     name: "Datawinkel (Apify Store)",
