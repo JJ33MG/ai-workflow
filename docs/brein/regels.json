@@ -114,7 +114,8 @@
   "74e1c09a790ff44a": "PlotFlight on Instagram (Jarne, 30 Dec, with a screenshot of clipssz83: \"We zouden dit account moeten laten ve",
   "0e11240280aff057": "YouTube and Instagram only show something special (Jarne, 30 Dec: \"voor YouTube en Instagram moeten we dan ech",
   "5fefda528d26a51a": "YouTube and Instagram: a mix, with something special in it (Jarne, 30 Dec: \"voor YouTube en Instagram moeten w",
-  "7113402a7f1545e3": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit"
+  "7113402a7f1545e3": "Sleep podcast voice (Jarne, 30 Dec, after two samples: \"A voor stem\"): the free Kokoro voice (bm_daniel .6 wit",
+  "f975c202ac4322b8": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter "
  },
  "vervallen": [
   {
@@ -134,6 +135,12 @@
    "regel": "YouTube and Instagram only show something special (Jarne, 30 Dec: \"voor YouTube en Instagram moeten we dan ech",
    "datum": "2026-12-30",
    "reden": "30 dec: mix van gewoon en bijzonder op PlotFlight-kanalen; gratis stem A voor de slaappodcast (Jarne)"
+  },
+  {
+   "hash": "fc4b903d41306cf9",
+   "regel": "Ads work is Claude's, not Jarne's (Jarne, 28 Dec, after an hour of clicking and pasting in Google Ads: \"beter ",
+   "datum": "2026-12-30",
+   "reden": "ads-plan.json bestaat nu"
   }
  ]
 }

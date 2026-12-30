@@ -4,6 +4,10 @@
 17 januari. Een script in Google Ads (`productions/plotflight_ads/google_ads_script.js`) zette de woorden, groepen en
 advertenties klaar. Het stopt de campagne rond €160 of na 21 dagen, zolang het op "elk uur" staat (door Jarne te bevestigen).
 
+**Bijgestuurd op 30 december:** in 3 dagen 2 vertoningen, 1 klik en €1,32. De woorden waren zo precies dat bijna niemand ze
+intikt. Er kwamen 24 bredere woorden over grond bij (geen huizen); teksten, budget, staten en stopregels bleven gelijk. Het
+script haalt ze op uit `plotflight.com/ads-plan.json`. Op 6 januari kijken we opnieuw.
+
 ## Kort
 
 - **Wat:** advertenties boven de zoekresultaten van Google, alleen als iemand zoekt naar een video of marketing voor een stuk grond.
@@ -69,6 +73,14 @@ Getoond pad: `Land-Video` / `From-Map-Data`
 "land flyover video"
 "acreage listing video"
 "ranch listing video"
+"video of land"
+"video for land"
+"land for sale video"
+"acreage video"
+"ranch video"
+"farm listing video"
+"virtual tour of land"
+"land virtual tour"
 [video for land listing]
 [land for sale video]
 ```
@@ -119,6 +131,14 @@ Getoond pad: `Land-Marketing` / `Video`
 "how to market vacant land"
 "how to market land for sale"
 "land listing marketing"
+"land marketing"
+"how to sell land by owner"
+"how to sell vacant land"
+"how to sell land faster"
+"how to advertise land for sale"
+"advertise land for sale"
+"where to list land for sale"
+"ranch marketing"
 [market land for sale]
 [marketing land for sale]
 ```
@@ -169,6 +189,14 @@ Getoond pad: `Land-Video` / `No-Drone`
 "drone photography for land"
 "aerial video of land"
 "property line drone video"
+"drone photos of land"
+"drone pictures of land"
+"land drone photography"
+"aerial photos of land"
+"aerial photography of land"
+"aerial land photography"
+"drone footage of land"
+"drone for land for sale"
 [drone video of property lines]
 ```
 

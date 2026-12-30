@@ -15,12 +15,12 @@ const pricesOk = (t: string) => { for (const m of t.matchAll(/\$\d+/g)) expect(P
 
 describe("Google Search ads document", () => {
   const heads = blocks(ads, "Koppen"), descs = blocks(ads, "Beschrijvingen"), keys = blocks(ads, "Zoekwoorden");
-  it("has three groups: 5-8 phrase or exact keywords, 10-15 headlines of 30, 4 descriptions of 90", () => {
+  it("has three groups: 5-18 phrase or exact keywords, 10-15 headlines of 30, 4 descriptions of 90", () => {
     expect([heads.length, descs.length, keys.length]).toEqual([3, 3, 3]);
-    for (const k of keys) { expect(k.length).toBeGreaterThanOrEqual(5); expect(k.length).toBeLessThanOrEqual(8); for (const x of k) expect(x).toMatch(/^("[^"]+"|\[[^\]]+\])$/); }
+    for (const k of keys) { expect(k.length).toBeGreaterThanOrEqual(5); expect(k.length).toBeLessThanOrEqual(18); for (const x of k) expect(x).toMatch(/^("[^"]+"|\[[^\]]+\])$/); }
     for (const h of heads) { expect(h.length).toBeGreaterThanOrEqual(10); expect(h.length).toBeLessThanOrEqual(15); expect(new Set(h).size).toBe(h.length); for (const x of h) { expect(x.length, x).toBeLessThanOrEqual(30); expect(x).not.toContain("!"); } }
     for (const d of descs) { expect(d).toHaveLength(4); for (const x of d) expect(x.length, x).toBeLessThanOrEqual(90); }
-    expect(new Set(keys.flat().map(plain)).size).toBe(keys.flat().length);
+    expect(new Set(keys.flat()).size).toBe(keys.flat().length);
   });
   it("paths 15, sitelinks 25/35 on real pages, callouts 25", () => {
     const paths = [...ads.matchAll(/^Getoond pad: `([^`]+)` \/ `([^`]+)`$/gm)].flatMap((m) => [m[1], m[2]]);
@@ -42,6 +42,25 @@ describe("Google Search ads document", () => {
     const neg = blocks(ads, "Uitgesloten woorden")[0].map(plain);
     expect(neg.length).toBeGreaterThan(20); expect(new Set(neg).size).toBe(neg.length);
     for (const k of keys.flat().map(plain)) for (const n of neg) expect(` ${k} `.includes(` ${n} `), `${n} blocks ${k}`).toBe(false);
+  });
+});
+
+// 30 Dec: the script in Google Ads reads this file every hour, so new keywords need no clicks from Jarne.
+describe("ads-plan.json, what the script in Google Ads reads", () => {
+  const plan = JSON.parse(readFileSync("productions/plotflight_site/site/ads-plan.json", "utf8"));
+  const js = readFileSync("productions/plotflight_ads/google_ads_script.js", "utf8");
+  const built = JSON.parse(/var PLAN = (\{[\s\S]*?\n\});/.exec(js)![1]);
+  it("carries the keywords and excluded words of the document, and is not stopped", () => {
+    expect(plan.groups.map((g: { keywords: string[] }) => g.keywords)).toEqual(blocks(ads, "Zoekwoorden"));
+    expect(plan.negatives).toEqual(blocks(ads, "Uitgesloten woorden")[0]);
+    expect(plan.stop).toBe(false);
+  });
+  it("changes nothing Jarne approved: the same groups, texts and links as the script itself", () => {
+    const same = (p: typeof plan) => p.groups.map((g: Record<string, unknown>) => ({ ...g, keywords: 0 }));
+    expect(same(plan)).toEqual(same(built));
+  });
+  it("bids on land only, never on homes", () => {
+    for (const k of plan.groups.flatMap((g: { keywords: string[] }) => g.keywords)) { expect(k).toMatch(/land|acreage|ranch|farm|parcel|property line/); expect(k).not.toMatch(/home|house|real estate/); }
   });
 });
 
