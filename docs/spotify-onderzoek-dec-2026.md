@@ -1,28 +1,38 @@
-# Geld verdienen met Spotify? (30 december 2026)
+# Geld verdienen met Spotify zonder muzikant te zijn (30 december 2026)
 
-Vraag van Jarne (30 dec): "beginnen nadenken over Spotify en ideeën om daarmee geld te verdienen … automatiseren zonder dat ik dan te veel werk moet doen".
+Vraag van Jarne (30 dec): "Ik weet niet of dat bad endings per se goed is voor Spotify … wat zo op en komende … hetzelfde eigenlijk als wat
+bij YouTube hebt gedaan … de grote artiesten eruit filteren … wat andere manieren zijn om ook nog geld te verdienen daarop, dat andere mensen doen."
 
-Bronnen zijn vooral vakblogs en nieuwssites; Spotify's eigen pagina's zijn nog niet gelezen. Wat maar één bron zegt, staat als onbevestigd.
+## Wat we zelf gelezen hebben (30 dec, bij Spotify)
+- Podcastlijst van Spotify (podcastcharts.byspotify.com; top 200 en per soort de top 50; VS, VK, Australie, Duitsland).
+- Partnerprogramma (reclame 50%, video): **Tsjechie staat er niet bij**, Belgie wel. Het gaat om het wettelijke adres; nooit een Belgisch adres opgeven dat niet klopt.
+- Lidmaatschappen (sinds 20 okt 2026): **Tsjechie staat erbij**. Nodig: 3 afleveringen, 100 geluisterde uren en 100 luisteraars in 30 dagen. Uitbetaling via Stripe. Aandeel van de maker: 90% (vakpers).
+- Vooral geluid zonder spraak telt niet mee voor de videobetaling in het partnerprogramma.
 
-| Idee | Geld | Automatisch? | Oordeel |
-|---|---|---|---|
-| Onze vertelde films ook als (video)podcast: Bad Endings, later What If-weekvideo | Partnerprogramma: 50% van de reclame + betaling voor video door Premium-luisteraars | Ja, via een vaste feed; één keer account maken | **Beste kans**, kost niets extra: de film bestaat al |
-| AI-muziek (slaap, focus) | ca. $3-5 per 1.000 streams, en pas vanaf 1.000 streams per nummer per jaar | Uploaden wel, luisteraars niet | Niet doen nu |
-| Afspeellijsten tegen betaling | verboden door Spotify (betaalde plaatsing) | - | Nooit |
-| Streams of volgers kopen | geen uitbetaling, verwijdering | - | Nooit |
+## Wat opkomt: rustig vertellen om bij in slaap te vallen
+Aantal slaappodcasts in de top 50 (naam of maker): VS gezondheid 7, wetenschap 6; VK 8 en 6; Australie 8 en 5; Duitsland fictie 7, onderwijs 7, geschiedenis 5.
+Veel zijn van onbekende makers zonder gezicht: Boring History for Sleep (Velvet; wetenschap #6 VS, #2 VK, #3 AU), Boring History For Sleep
+(HistoryAndSleepOfficial; #103 VS, #97 VK, #95 AU van alles), Sleepy Facts, Sleep On Science, Sleep On Physics, Calm Space.
+Luisteraars vermoeden bij sommige een AI-stem; klachten: harde reclame en feiten die niet kloppen.
 
-## Podcast: de drempel
-- Sinds 7 januari 2026: 3 afleveringen, 2.000 geluisterde uren en 1.000 luisteraars in 30 dagen (was 12 / 10.000 / 2.000).
-- Land: Belgie staat bij een bron als bestaand land; **Tsjechie vond ik nergens**. Jarne is fiscaal in Tsjechie: eerst uitzoeken.
-- Een AI-stem is niet verboden; je voordoen als iemand anders wel (mei 2026). Of een show met AI-stem in het partnerprogramma mag: niet bevestigd.
-- Realistisch: de helft van de podcasts bij Buzzsprout haalt ongeveer 27 downloads per aflevering in de eerste week; ca. 1.000 is de beste 5%.
+Andere soorten zonder bekend gezicht: griezelverhalen (Horror Stories #1 fictie VS/VK/AU), voorgelezen Reddit-verhalen (rechten onduidelijk: niet doen).
 
-## Muziek: waarom niet
-250.000 streams is ongeveer $1.000. Spotify haalt massa-uploads uit de aanbevelingen en verwijderde meer dan 75 miljoen spamnummers in een jaar.
+Beperking: de lijst geeft geen aantallen luisteraars en geen startdatum. "Opkomend" is dus afgeleid van plaats en van onbekende makers, niet gemeten over tijd.
 
-## Voorstel (proef, gratis)
-Bad Endings aflevering 1-3 ook op Spotify. Getal: 100 luisteraars per aflevering na 30 dagen. Einddatum: 28 februari 2027. Niet gehaald: stoppen.
-Wacht op: Bad Endings aflevering 1 af, en Jarnes ja (nieuw account op naam van het bedrijf).
+## Hoe anderen verdienen
+- Lidmaatschap zonder reclame: Nothing Much Happens, ca. $520.000 per jaar uit leden (IBTimes, juli 2026; eigen opgave). Uitzondering, menselijke stem.
+- Reclame: Slumber Studios zegt 100.000 downloads per aflevering van Get Sleepy (eigen opgave). Voor ons niet via Spotify zelf.
+- Luisterboeken met AI-stem via Spotify for Authors: 5 gratis per auteur, 21 extra landen sinds 18 nov; Tsjechie niet bevestigd. AI-stem was 0,03% van de omzet in luisterboeken (VS, 2025).
+- Afspeellijst beoordelen tegen betaling ($1-15 per nummer, vanaf 1.000 volgers): te weinig en handwerk.
+- Duizenden AI-podcasts in bulk: Inception Point AI maakte er 3.000 afleveringen per week en verdient er niets meer mee (2026).
 
-Bronnen: techcrunch.com/2026/09/17 (35 nieuwe landen), netinfluencer.com, podderapp.com (drempel, benchmark), variety.com (mei 2026, nabootsing),
-podcastinsights.com (Buzzsprout), og-records.com en streamingcalculator.com (per stream), antiaimaster.com (AI-muziek).
+## Rekensom
+0,5-3% van de vaste luisteraars wordt lid. Bij 1%, EUR 4 per maand en 90%: 1.000 luisteraars = EUR 36 per maand, 10.000 = EUR 360. Pas groot bereik geeft echt geld.
+
+## Voorstel
+Engelse slaappodcast over geschiedenis, met feiten die kloppen en zonder reclame. Eerst 1 proefaflevering voor Jarne; dan 10 afleveringen van ca. 1 uur.
+Getal: 100 luisteraars en 100 uur in 30 dagen (dan mogen leden betalen). Einde: 60 dagen na de eerste aflevering. Niet gehaald: stoppen.
+Eerst de kosten van de stem per uur narekenen. Jarne: een keer account + Stripe-uitbetaling op naam van het bedrijf.
+
+Bronnen: support.spotify.com/us/creators (spotify-partner-program, setting-up-subscriptions, monetization-policies), podcastcharts.byspotify.com,
+ibtimes.co.uk (Nicolai), slumberstudios.com/partners/advertising, omr.com, ppc.land, podnews.net (Inception Point), 404media.co (YouTube vol met dezelfde soort).

@@ -7,7 +7,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
-- [ ] (30 dec, vraag van Jarne) Spotify: proef met Bad Endings als videopodcast, pas na aflevering 1 en zijn ja; eerst Spotify's eigen landenlijst nakijken (Tsjechie). `docs/spotify-onderzoek-dec-2026.md`.
+- [ ] (30 dec, Jarne twijfelt of Bad Endings past) Spotify: voorstel slaappodcast over geschiedenis, betaald via lidmaatschappen (mag vanuit Tsjechie; reclame niet). Wacht op zijn ja voor 1 proefaflevering. `docs/spotify-onderzoek-dec-2026.md`.
 - [ ] (30 dec) Bad Endings: kijk of het kanaal telefonisch bevestigd is; zonder dat mag een video niet langer dan 15 minuten zijn en geen eigen thumbnail hebben. Jarnes nummer zit aan 2 kanalen, het maximum per jaar.
 - [x] (30 dec, live 13:22) PlotFlight-huisfilm ($149) staat op de site na Jarnes ja: film, bestellen en foto's opladen live getest. De Stripe-betaallink staat erin en de proefbestelling is getest tot en met de mail met de betaallink (30 dec); de betaling zelf is nog niet geprobeerd.
 - [ ] (30 dec) Bad Endings aflevering 1: 31 dec 00:06 laatste 26 beelden, deel 3 en 4, dan pas de thumbnail, met alle vier de koningen uit de afgewerkte beelden.
