@@ -59,11 +59,9 @@ export function nextRace(c) {
   const ace = favourite(c), form = c.crew.map((id) => { const f = DRIVERS[id].form; return { id, k: f.base + (f[world] ?? 0) + r() * 0.6 + (id === ace ? 0.5 : 0) }; }).sort((a, b) => b.k - a.k);
   // [the favourite, the others]; every professional title makes them faster, up to a point
   const titles = c.history.filter((h) => h.level === "professional" && h.place === 1).length, [lead, rest] = c.level === "professional" ? FIELD.professional[Math.min(2, titles)] : FIELD[c.level];
-  // nobody stays last for ever: every season in a row outside the top three gives the rivals 2.5% less, three times at most
-  let ease = 0; for (const h of [...c.history].reverse()) { if (h.level !== c.level || h.place <= PROMOTED || ease >= 3) break; ease++; }
   // how the last races went: a step faster after a clear win, slower after a place among the last two (follow.js)
   const own = fieldPace(c.follow, c.level), goal = goalOf(c, round, form);
-  return { course, grid: gridFor(c, c.grid), level: c.level, seed, round, rounds: c.calendar.length, goal: { ...goal, text: goalText(goal) }, drivers: form.map(({ id }) => ({ ...DRIVERS[id], pace: DRIVERS[id].pace * ((id === ace ? lead : rest) + ease * 0.025) * own })) };
+  return { course, grid: gridFor(c, c.grid), level: c.level, seed, round, rounds: c.calendar.length, goal: { ...goal, text: goalText(goal) }, drivers: form.map(({ id }) => ({ ...DRIVERS[id], pace: DRIVERS[id].pace * (id === ace ? lead : rest) * own })) };
 }
 
 /** One small goal per round, for the fun of it: no points. It changes kind every round and fits the level. */

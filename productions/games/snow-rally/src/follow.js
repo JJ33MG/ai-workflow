@@ -4,8 +4,9 @@
 import { LEVELS, LEVEL_KEYS } from "./logic.js";
 
 export const CLEAR = 4; // seconds in front of the second car that count as a clear win
-/** [slowest, fastest] step per level. The fastest field of a level stays just behind the normal field of the next one, so the levels keep their order. */
-export const LIMITS = { beginner: [-0.12, 0.22], amateur: [-0.08, 0.055], professional: [-0.05, 0.035] };
+/** [slowest, fastest] step per level. The fastest field of a level is no faster than the normal field of the next one, and
+ *  the slowest no slower than the normal field of the one before, so the levels keep their order. */
+export const LIMITS = { beginner: [-0.12, 0.22], amateur: [-0.2, 0.055], professional: [-0.08, 0.035] };
 const FASTER = 0.015, SLOWER = 0.02, MOST = 0.2, LESS = 0.05; // the smallest and the largest step at once
 const round = (x) => Math.round(x * 1e4) / 1e4, clamp = (x, [a, b]) => Math.min(b, Math.max(a, x));
 
