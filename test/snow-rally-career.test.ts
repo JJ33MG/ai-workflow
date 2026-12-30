@@ -104,6 +104,11 @@ describe("rally career: seasons", () => {
     for (let i = 0; i < 6; i++) { const r = C.nextRace(c); pace.push(r.drivers.reduce((n: number, d: Any) => n + d.pace / D.DRIVERS[d.id].pace, 0) / 4); c = C.nextSeason(season(c, 1)); }
     expect(pace[0]).toBeGreaterThan(pace[1]); expect(pace[1]).toBeGreaterThan(pace[2]); expect(pace[3]).toBeCloseTo(pace[5]); expect(pace[5]).toBeGreaterThan(0.96);
   });
+  it("gets easier after a season outside the top three, and hard again after a good one", () => {
+    const mean = (c: Any) => C.nextRace(c).drivers.reduce((n: number, d: Any) => n + d.pace / D.DRIVERS[d.id].pace, 0) / 4; let c = C.newCareer(3, "professional"); const p = [mean(c)];
+    for (const place of [5, 4, 5, 5, 3]) { c = C.nextSeason(season(c, place)); p.push(mean(c)); }
+    expect(p[1]! - p[0]!).toBeCloseTo(0.025); expect(p[2]! - p[0]!).toBeCloseTo(0.05); expect(p[3]! - p[0]!).toBeCloseTo(0.075); expect(p[4]).toBeCloseTo(p[3]!); expect(p[5]).toBeCloseTo(p[0]!);
+  });
   it("gives the same rivals all season, in changing form around one favourite", () => {
     let changed = 0;
     for (const seed of [6, 7, 8, 9]) { let c = C.newCareer(seed); const ace = C.favourite(c), first: string[] = [];

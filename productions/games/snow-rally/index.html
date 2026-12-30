@@ -36,6 +36,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #rev{display:flex;gap:3px;justify-content:flex-end;margin-bottom:.75em}
 #rev i{width:.5em;height:1.05em;background:rgba(248,241,226,.24);transform:skewX(-14deg)}
 #rev i.on{background:var(--cream)}#rev i.on.h{background:var(--gold)}#rev i.on.r{background:var(--coral)}
+#beat{display:none;font-size:1.25em;margin-top:.3em;white-space:nowrap;font-variant-numeric:tabular-nums}.quali #beat{display:block}
+#skip{position:fixed;display:none;left:calc(var(--sl) - 8px);top:calc(var(--st) + 8.6em);min-height:40px;padding:0 8px;border:0;background:none;cursor:pointer;color:var(--cream);font:inherit;font-size:max(13px,1.1em);text-decoration:underline;text-underline-offset:.25em;text-shadow:0 1px 6px rgba(6,16,26,.9)}.race.quali #skip{display:block}#skip:hover{color:var(--gold)}
+#grid{list-style:none;margin:.2em 0 1em;padding:0;display:grid;gap:4px;max-width:30em}#grid li{display:grid;grid-template-columns:1.6em 2.6em 1fr auto;align-items:center;gap:.6em;padding:.28em .8em;background:rgba(9,22,34,.72);font:italic 700 1.35em/1.2 "Barlow Condensed"}#grid li.me{background:rgba(29,125,134,.85)}#grid i{text-align:center;color:#fff;text-shadow:0 1px 2px #000;transform:skewX(-8deg);padding:.1em 0}#grid em{font-variant-numeric:tabular-nums}
 #call{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:7.5em;line-height:1;opacity:0}
 #call.word{font-size:4.6em}
 #call.pop{animation:pop .75s cubic-bezier(.2,.9,.3,1) both}
@@ -100,12 +103,13 @@ h1 em{font-style:inherit;color:var(--coral)}
   <div id="line"><i></i></div>
   <div id="pos" class="sh"><span class="big" id="p">5</span><small id="pn">/5</small><div id="lvl"></div></div>
   <div id="note" class="sh"></div>
-  <div id="clock" class="sh"><div class="big" id="time">0:00.00</div><div id="delta"></div><div id="lap"></div></div>
+  <div id="clock" class="sh"><div class="big" id="time">0:00.00</div><div id="delta"></div><div id="lap"></div><div id="beat"></div></div>
   <div id="call" class="big sh"></div><div id="flash" class="sh"></div>
   <div id="touch"><svg viewBox="0 0 48 48" id="tl"><path d="M30 8 12 24l18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg><svg viewBox="0 0 48 48" id="tr"><path d="m18 8 18 16-18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg></div>
   <div id="speed" class="sh"><div id="rev"></div><span class="big" id="v">0</span><small>km/h</small></div>
 </div>
 <div id="btns"><button id="again" aria-label="Restart (R)" title="Restart (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 5v6h6"/><path d="M5 11a8 8 0 1 1 0 5"/></svg></button><button id="mute" aria-label="Sound on or off (M)" title="Sound (M)"></button></div>
+<button id="skip">Skip, start last</button>
 <div id="title" class="screen"><h1 class="sh">Nordlight<span>Rally</span></h1><div id="menu"></div></div>
 <div id="over" class="screen"><div id="card"></div></div>
 <div id="load"><h1>Nordlight<span>Rally</span></h1><div id="bar"><i></i></div></div>

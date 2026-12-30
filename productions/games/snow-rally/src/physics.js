@@ -296,7 +296,7 @@ export function dailyTrack(seed, world, make) {
 // ---------------------------------------------------------------- rivals
 /** Rivals follow the road in (s, d) with real speeds, pick a side to pass, make room and can be bumped. Each level sets
  *  their pace and how often they get it wrong: running wide, spinning, or a real crash with the same rules as yours. */
-export function makeRivals(T, refTime, seed, level = "beginner", n = 4, drivers = []) {
+export function makeRivals(T, refTime, seed, level = "beginner", n = 4, drivers = [], grid = null) {
   const L = LEVELS[level], r = rng(seed ^ 0xca75), base = speedProfile(T, { mu: 17, vmax: 44.5, accel: 8, brake: 10 });
   let natural = 0; for (let i = Math.round(T.start / DS); i * DS < T.finish; i++) natural += DS / Math.max(3, base[i]);
   // places where it goes wrong: tight corners, never on a jump, a bridge or in the last 250 m
@@ -305,7 +305,8 @@ export function makeRivals(T, refTime, seed, level = "beginner", n = 4, drivers 
   return L.pace.slice(0, n).map((k0, i) => { const who = drivers[i], st = { ...STYLE, ...who?.style }, k = k0 * fair * (who?.pace ?? 1);
     // the own way through corners, along straights and on the brakes is in the speeds they aim for
     const own = st.corner === 1 && st.straight === 1 && st.brake === 1 ? base : speedProfile(T, { mu: 17 * st.corner ** 2, vmax: 44.5 * st.straight, accel: 8, brake: 10 * st.brake });
-    const s = T.start + 34 - i * 9.5, d = i % 2 ? 2.2 : -2.2, count = Math.min(spots.length, Math.round(L.slips[i] * st.slips + Math.max(0, st.slips - 1) * 0.5)), slips = [];
+    // the player always starts at T.start, so times stay comparable; the others stand in front of or behind that place
+    const rel = grid ? grid.player - grid.rivals[i] : 4 - i, s = T.start + (rel > 0 ? 5.5 + (rel - 1) * 9.5 : rel * 5.5), d = rel % 2 ? (rel > 0 ? 2.2 : -2.2) : rel > 0 ? -2.2 : 2.2, count = Math.min(spots.length, Math.round(L.slips[i] * st.slips + Math.max(0, st.slips - 1) * 0.5)), slips = [];
     for (let j = 0; j < count; j++) { const a = Math.floor(spots.length * j / count), b = Math.max(a + 1, Math.floor(spots.length * (j + 1) / count)), u = r(); slips.push({ s: spots[a + Math.floor(r() * (b - a))], kind: u < 0.5 * (1 - st.wild) ? "wide" : u < 0.8 * (1 - st.wild) ? "spin" : "crash" }); }
     return { id: i, who: who?.id ?? null, style: st, airTime: 0, airTotal: 0, airBest: 0, slideMax: 0, blocks: 0, s, d, want: d, v: 0, factor: natural / (refTime * k), base: own, dv: 0, push: 0, wob: r() * 9, slip: 0, h: 0, x: 0, y: 0, z: 0, yawOff: 0, finished: null, air: false, vy: 0, lane: d, spray: 0, slips, spin: 0, wide: 0, down: 0, tum: 0, safe: 0, crashes: 0, hits: 0, event: null };
   });

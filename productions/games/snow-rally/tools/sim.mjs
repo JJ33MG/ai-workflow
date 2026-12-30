@@ -9,10 +9,10 @@ export const PLAYERS = {
   average: { delay: 15, sees: 0.72, dead: 0.34, brakes: true, slipRate: 0.05, skill: 0.85, far: 0.66, gain: 2.9, damp: 0.35 },
   expert: { delay: 10, sees: 0.9, dead: 0.26, brakes: true, slipRate: 0.015, skill: 0.95, far: 0.74, gain: 2.7, damp: 0.45 },
 };
-export function race(T, ref, level, player, seed = 1, watch = null, { spec = null, drivers = [] } = {}) {
-  P.resetField(T, level); const o = PLAYERS[player], r = rng(seed * 977 + 5), c = P.makeCar(T, T.start, 0, spec), list = P.makeRivals(T, ref, T.seed, level, 4, drivers), drive = P.makeDriver(T, { mu: 15.5, skill: o.skill, list, far: o.far, gain: o.gain, damp: o.damp }), queue = [];
+export function race(T, ref, level, player, seed = 1, watch = null, { spec = null, drivers = [], grid = null, end = 0 } = {}) { // end: alone on the road until there (qualifying)
+  P.resetField(T, level); const o = PLAYERS[player], r = rng(seed * 977 + 5), c = P.makeCar(T, T.start, 0, spec), list = end ? [] : P.makeRivals(T, ref, T.seed, level, 4, drivers, grid), drive = P.makeDriver(T, { mu: 15.5, skill: o.skill, list, far: o.far, gain: o.gain, damp: o.damp }), queue = [];
   const why = {}; let t = 0, wrong = 0, wrongDir = 0, gapEnd = null;
-  while (c.s < T.finish && t < 260) {
+  while (c.s < (end || T.finish) && t < 260) {
     const e = o.delay * o.sees * P.STEP, w = drive({ ...c, x: c.x + c.vx * e, z: c.z + c.vz * e, s: Math.min(T.length - 9, c.s + c.speed * e), h: c.h + c.yaw * e * 0.6 }); if (wrong <= 0 && r() < o.slipRate * P.STEP) { wrong = 0.25 + r() * 0.45; wrongDir = r() < 0.5 ? 0 : r() < 0.5 ? 1 : -1; } wrong -= P.STEP;
     let k = Math.abs(w.steer) < o.dead ? 0 : Math.sign(w.steer); if (wrong > 0) k = wrongDir;
     queue.push({ k, gas: o.brakes ? w.gas : w.brake ? 0 : 1, brake: o.brakes ? w.brake : 0 }); const q = queue.length > o.delay ? queue.shift() : { k: 0, gas: 1, brake: 0 };

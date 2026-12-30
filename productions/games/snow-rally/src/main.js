@@ -18,6 +18,7 @@ import { makeCareerUI, CSS as CAREER_CSS } from "./career-ui.js";
 import { standings, eventOf } from "./career.js";
 import { newGarage, cleanGarage, specOf, liveryOf, award, countMedals, hasNew, carOf, nextGoal } from "./garage.js";
 import { garageSpot } from "./bay.js";
+import { qualyEnd, qualyRuns, timeAt, gridOf, placesOf } from "./qualify.js";
 import { makeGarageUI, CSS as GARAGE_CSS } from "./garage-ui.js";
 import { carModel } from "./bodies.js";
 
@@ -134,14 +135,19 @@ async function openStage(kind) {
 let me, prev, rivals = [], prevR = [], time = 0, count = 0, countShown = 0, acc = 0, adWait = false, rec = null, best = null, place = 5, clock = 0, result = null, overAt = 0, hit = 0, lastPlace = 5, noteI = 0, flashT = 0, shownOver = false, fade = 0, lapShown = 1, lastAd = 0, races = 0;
 const cam = { a: 0, x: 0, y: 0, z: 0, fov: 62, shake: 0, roll: 0, lookY: 0, init: false };
 const bestKey = (key = stage.key, lv = level) => `best.${key}.${lv}`, medalKey = (key, lv = level) => `medal.${key}.${lv}`;
+/** Qualifying: { end, runs } while the player drives alone against the clock; grid: the start order it gave ({ order, times }). */
+let quali = null, grid = null;
+const rivalId = (i) => tour?.drivers[i]?.id ?? "r" + i, rivalLook = (id) => { const i = [0, 1, 2, 3].findIndex((k) => rivalId(k) === id), d = tour?.drivers[i]; return { name: d?.name ?? LIVERIES[i + 1].name[0] + LIVERIES[i + 1].name.slice(1).toLowerCase(), num: d?.num ?? LIVERIES[i + 1].num, paint: d?.livery.paint ?? LIVERIES[i + 1].paint, second: d?.livery.second }; };
+function newQuali() { const end = qualyEnd(T, stage.ref); return { end, runs: qualyRuns(T, stage.ref, tour ? tour.seed : stage.seed, level, tour ? tour.drivers : [], end), done: false }; }
+const wantsQuali = () => load("qualify", false) === true;
 function reset() {
-  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = tour ? makeRivals(T, stage.ref, tour.seed, level, 4, tour.drivers) : makeRivals(T, stage.ref, stage.seed, level); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
-  rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; dressGhost(best?.car); place = lastPlace = 5; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
+  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = quali ? [] : makeRivals(T, stage.ref, tour ? tour.seed : stage.seed, level, 4, tour ? tour.drivers : [], grid && placesOf(grid, [0, 1, 2, 3].map(rivalId))); if (quali) quali.done = false; world.qualyGate(quali?.end ?? 0, !!quali); body.classList.toggle("quali", !!quali); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
+  rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; dressGhost(best?.car); place = lastPlace = quali || !grid ? 5 : placesOf(grid, []).player; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
   spray.clear(); tracks.reset(); cam.init = false; $("delta").className = ""; $("flash").className = "sh"; $("note").className = "sh";
 }
 function begin() { if (adWait) return; audio.start(); reset(); state = "count"; count = 2.1; countShown = 4; body.className = body.className.replace(/\b(title|over)\b/g, "").trim(); body.classList.add("race"); platform.gameplay(false); hudLevel(); }
-async function play(kind) { audio.start(); single(); chosen = kind; save("chosen", kind); if (stage?.key !== stageInfo(kind).key) { if ((await openStage(kind)) === false) { toTitle(); return; } } begin(); }
-function toTitle() { state = "title"; body.classList.add("title"); body.classList.remove("race", "over", "career", "garage"); platform.gameplay(false); drawTitle(); reset(); }
+async function play(kind) { audio.start(); single(); chosen = kind; save("chosen", kind); if (stage?.key !== stageInfo(kind).key) { if ((await openStage(kind)) === false) { toTitle(); return; } } grid = null; quali = kind !== "daily" && wantsQuali() ? newQuali() : null; begin(); }
+function toTitle() { state = "title"; quali = grid = null; body.classList.add("title"); body.classList.remove("race", "over", "career", "garage"); platform.gameplay(false); drawTitle(); reset(); }
 /** The order on the road and a time for everybody: who is still driving gets the time their own pace gives. */
 function tourResult(t) {
   const est = (a) => Math.max(t + 0.01, time + Math.max(0.02, (T.finish - a.s) / Math.max(8, (a.s - T.start) / Math.max(1, time)))), order = [];
@@ -158,7 +164,23 @@ async function playTour() {
   if (state === "load") return; audio.start(); if (!app.career) app.start(ownLevel()); if (app.career.phase === "end") { body.classList.remove("title"); careerUI.show(); return; } app.proceed(); await toRound(app.nextRace());
 }
 async function toRound(r) {
-  tour = r; level = r.level; menu = "home"; if (stage?.key !== stageInfo(r.course).key) { if ((await openStage(r.course)) === false) { single(); toTitle(); return; } } else stage.medals = medalTimes(stage.ref, level); begin();
+  tour = r; level = r.level; menu = "home"; if (stage?.key !== stageInfo(r.course).key) { if ((await openStage(r.course)) === false) { single(); toTitle(); return; } } else stage.medals = medalTimes(stage.ref, level); grid = r.grid; quali = grid ? null : newQuali(); begin();
+}
+/** Over the line of the qualifying: the time counts, the start order is saved at once. */
+function qualyDone() {
+  const t = Math.round((time - (me.s - quali.end) / Math.max(5, me.speed)) * 1000) / 1000; quali.done = true; quali.time = t; setGrid(gridOf(quali.runs, t));
+  state = "done"; overAt = 1.1; place = placesOf(grid, []).player; audio.finish(null); call(NTH[place - 1], place === 1 ? "gold" : null); platform.gameplay(false); hudT = 0; hud(0);
+}
+const NTH = ["1st", "2nd", "3rd", "4th", "5th"];
+function setGrid(g) { grid = g; if (tour) app.setGrid(g); }
+/** Without qualifying: from the last place, behind the four in the order of their own times. */
+function skipQuali() { if (!quali || quali.done || adWait) return; platform.gameplay(false); setGrid(gridOf(quali.runs, null)); toGrid(); }
+function toGrid() { quali = null; begin(); }
+/** The start order on one screen, with one button. */
+function showGrid() {
+  shownOver = true; const best0 = grid.times.find((x) => x != null), row = (id, i) => { const mine = id === "player", l = mine ? { name: "You", ...((v) => ({ num: v.num, paint: v.paint, second: v.second }))(liveryOf(garage)) } : rivalLook(id), t = grid.times[i], chip = h("i", { textContent: l.num }); chip.style.background = l.paint; return h("li", { className: mine ? "me" : "" }, h("b", { textContent: i + 1 }), chip, h("span", { textContent: l.name }), h("em", { textContent: t == null ? "No time" : i ? formatDelta(t - best0) : formatTime(t) })); };
+  $("card").replaceChildren(h("h2", { textContent: `Qualifying, ${stage.name}` }), h("div", { id: "rt", className: "sh", textContent: `You start ${NTH[placesOf(grid, []).player - 1]}` }), h("ol", { id: "grid" }, ...grid.order.map(row)), h("div", { className: "row" }, button("main", "Start race", T.loop ? `${T.laps} laps, 5 cars` : "The whole stage, 5 cars", toGrid), button("small", "Main menu", tour ? "Your place is saved" : "Leave this race", toTitle)));
+  body.classList.remove("race"); body.classList.add("over");
 }
 /** Leaves the career round: a single race goes at the player's own level. */
 function single() { if (!tour) return; tour = null; level = ownLevel(); if (stage?.ref) stage.medals = medalTimes(stage.ref, level); }
@@ -178,8 +200,8 @@ function simulate() {
   prev = { ...me }; prevR = rivals.map((a) => ({ s: a.s, x: a.x, y: a.y, z: a.z, h: a.h, tum: a.tum }));
   if (state === "count") { count -= STEP; const n = Math.ceil(count / 0.7); if (n !== countShown) { countShown = n; if (n > 0) { call(String(n)); audio.beep(false); } else { state = "race"; platform.gameplay(true); call("GO"); audio.beep(true); } } me.rpm = lerp(me.rpm, input().gas ? 0.75 : 0.25, 0.08); return; }
   const racing = state === "race"; if (racing) time += STEP;
-  const i = racing ? input() : { ...driver(me), gas: me.s < T.finish + 120 && me.speed < 20 ? 0.5 : 0, brake: me.speed > 16 || me.s > T.finish + 120 ? 0.8 : 0 };
-  if (me.s > T.finish + 150) { i.brake = me.speed > 1 ? 1 : 0; i.gas = 0; i.steer = 0; }
+  const over = quali ? quali.end : T.finish, i = racing ? input() : { ...driver(me), gas: me.s < over + 120 && me.speed < 20 ? 0.5 : 0, brake: me.speed > 16 || me.s > over + 120 ? 0.8 : 0 };
+  if (me.s > over + 150) { i.brake = me.speed > 1 ? 1 : 0; i.gas = 0; i.steer = 0; }
   const wasAir = me.air, gear = me.gear; stepCar(me, i, T); me.gas = i.gas;
   if (gear < me.gear) audio.shift();
   if (me.respawned) { prev = { ...me }; cam.init = false; fade = 1; tracks.last.delete("me"); }
@@ -197,12 +219,12 @@ function simulate() {
   if (racing && me.land && me.land.time > 0.7) flash(`${me.land.time.toFixed(1)} s air${me.land.grade === "clean" ? ", clean landing" : me.land.grade === "rough" ? ", rough landing" : ""}`);
   if (!racing) return;
   rec.push(time, me.s, me.d, me.y - T.yAt(me.s), wrap(me.h - T.at(me.s).h));
-  place = 1 + rivals.filter((a) => a.s > me.s).length;
-  if (place < lastPlace && time > 1) { audio.pass(); flash(place === 1 ? "You lead" : `Up to ${place}${["st", "nd", "rd"][place - 1] ?? "th"}`); } lastPlace = place;
+  place = quali ? 1 + quali.runs.filter((r) => timeAt(r, me.s, T.start) <= time).length : 1 + rivals.filter((a) => a.s > me.s).length;
+  if (quali) lastPlace = place; else if (place < lastPlace && time > 1) { audio.pass(); flash(place === 1 ? "You lead" : `Up to ${place}${["st", "nd", "rd"][place - 1] ?? "th"}`); } lastPlace = place;
   // turned right round: back on the road without a menu
   const wrong = !(me.down > 0) && Math.cos(me.h - T.at(me.s).h) < -0.25; me.wrong = wrong ? (me.wrong ?? 0) + STEP : 0; if (me.wrong > 2.2) { respawn(me, T); me.wrong = 0; prev = { ...me }; cam.init = false; fade = 1; }
-  if (T.loop) { const lap = clamp(Math.floor((me.s - T.marks.line) / T.loop) + 1, 1, T.laps); if (lap > lapShown) { lapShown = lap; call(lap === T.laps ? "Last lap" : `Lap ${lap}`); audio.beep(false); } }
-  if (me.s >= T.finish) finish();
+  if (T.loop && !quali) { const lap = clamp(Math.floor((me.s - T.marks.line) / T.loop) + 1, 1, T.laps); if (lap > lapShown) { lapShown = lap; call(lap === T.laps ? "Last lap" : `Lap ${lap}`); audio.beep(false); } }
+  if (quali) { if (me.s >= quali.end) qualyDone(); } else if (me.s >= T.finish) finish();
 }
 
 // ---------------------------------------------------------------- input: keys, or two thumbs
@@ -214,11 +236,13 @@ function input() {
   if (touchSeen && !L && !R && !up && !dn) { const s = [...touches.values()], l = s.includes(1), r = s.includes(-1); gas = 1; if (l && r) { hand = true; brake = 0.35; steer = lastSide * 0.85; } else steer = l ? 1 : r ? -1 : 0; }
   return { steer: helpSteer(me, steer, T, hand), gas, brake, hand };
 }
+/** Restart. Before the line of the qualifying as often as you like; after it the time counts and the race follows. */
+const again = () => { if (!quali?.done) begin(); else if (shownOver) toGrid(); };
 addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault(); if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; keys.add(e.code);
   if (e.code === "KeyM") toggleMute(); else if (state === "load" || body.classList.contains("career") || body.classList.contains("garage")) return;
   else if (state === "title") { if (["ArrowUp", "KeyW", "Space"].includes(e.code) || (e.code === "Enter" && document.activeElement === body)) start(); }
-  else if ((e.code === "KeyR" && !(tour && state === "done")) || (state === "done" && shownOver && (e.code === "Space" || (e.code === "Enter" && document.activeElement === body)))) begin();
+  else if ((e.code === "KeyR" && !(tour && state === "done" && !quali)) || (state === "done" && shownOver && (e.code === "Space" || (e.code === "Enter" && document.activeElement === body)))) again();
 });
 addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => { keys.clear(); touches.clear(); }); addEventListener("contextmenu", (e) => e.preventDefault());
 const cv = renderer.domElement;
@@ -259,7 +283,7 @@ function showOver() {
   const a = r.old == null ? "First time on the board." : r.isBest ? `New best, ${(r.old - r.t).toFixed(2)} s faster.` : `${(r.t - r.old).toFixed(2)} s behind your best.`, b = nx ? `${nx.missing.toFixed(2)} s to ${nx.medal}.` : "Gold. Beat your own ghost.";
   const up = LEVEL_KEYS[LEVEL_KEYS.indexOf(level) + 1], list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
   // a clear win: the next level is the first button, so nobody has to look for a real fight
-  const clear = r.place === 1 && up && r.lead > 100, again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { setLevel(up); begin(); });
+  const clear = r.place === 1 && up && r.lead > 100, again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { play(((k) => { setLevel(up); return k; })(stage.kind)); });
   const first = clear ? climb("main") : again("main"), second = clear ? again("") : r.place === 1 && up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
   $("card").replaceChildren(h("h2", { textContent: `${stage.name}, ${TIERS[level].name}, ${nth} of 5` }), h("div", { id: "rt", className: "sh", textContent: formatTime(r.t) }), h("div", { id: "rl", textContent: `${result.unlocked.length ? `New car: ${result.unlocked.join(", ")}. ` : ""}${a} ${b}${!result.unlocked.length && goalLine() ? ` ${goalLine()}.` : ""}` }),
     h("div", { id: "medals" }, ...["gold", "silver", "bronze"].map((k) => h("div", { className: r.t <= m[k] ? "got" : "" }, medalIcon(k), formatTime(m[k])))),
@@ -269,6 +293,7 @@ function showOver() {
 /** After a race, before its card: at most one ad every four minutes and never after the first two races. Without ads, or
  *  when one fails, the card is simply there. The buttons do not exist yet while an ad is asked for or plays. */
 function afterRace() {
+  if (quali) { showGrid(); return; }
   races++; const now = performance.now(); if (races < 3 || now - lastAd < 240000) { showOver(); return; }
   lastAd = now; adWait = true; platform.midgameAd(() => { adWait = false; last = performance.now(); showOver(); });
 }
@@ -277,7 +302,7 @@ let callTimer = 0; function call(t, medal) { const c = $("call"); c.textContent 
 function flash(t) { $("flash").textContent = t; $("flash").classList.add("on"); flashT = 1.3; }
 const icon = { on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" stroke="none"/><path d="M16 8.5a5 5 0 0 1 0 7M18.7 5.8a9 9 0 0 1 0 12.4"/></svg>', off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" stroke="none"/><path d="m16 9 6 6m0-6-6 6"/></svg>' };
 const drawMute = () => $("mute").replaceChildren(svg(audio.muted ? icon.off : icon.on)); function toggleMute() { audio.setMuted(!audio.muted); save("muted", audio.muted); drawMute(); }
-$("mute").onclick = () => { $("mute").blur(); toggleMute(); }; $("again").onclick = () => { $("again").blur(); if (state !== "load" && !(tour && state === "done")) begin(); };
+$("skip").onclick = () => { $("skip").blur(); skipQuali(); }; $("mute").onclick = () => { $("mute").blur(); toggleMute(); }; $("again").onclick = () => { $("again").blur(); if (state !== "load" && !(tour && state === "done" && !quali)) again(); };
 
 for (let i = 0; i < 14; i++) $("rev").append(h("i", { className: i > 11 ? "r" : i > 8 ? "h" : "" }));
 const dots = LIVERIES.slice(1).map(() => h("b")), gDot = h("b", { className: "g" }); $("line").append(...dots, gDot);
@@ -288,11 +313,14 @@ function hud(dt) {
   const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
   if (flashT > 0 && (flashT -= dt) <= 0) $("flash").classList.remove("on");
   if (state !== "race" && state !== "count") return; if ((hudT -= dt) > 0) return; hudT = 0.045;
-  set("p", String(place)); set("time", formatTime(time)); set("lap", T.loop ? `Lap ${lapShown}/${T.laps}` : ""); set("v", String(Math.round(me.speed * 3.6)));
+  set("p", String(place)); set("time", formatTime(time)); set("lap", quali ? "Qualifying" : T.loop ? `Lap ${lapShown}/${T.laps}` : ""); set("v", String(Math.round(me.speed * 3.6)));
   const on = Math.round(clamp(me.rpm, 0, 1.06) * 14); [...$("rev").children].forEach((e, i) => e.classList.toggle("on", i < on));
-  const at = (s) => clamp((s - T.start) / (T.finish - T.start), 0, 1) * 100 + "%"; $("line").firstElementChild.style.width = at(me.s); rivals.forEach((a, i) => (dots[i].style.left = at(a.s)));
-  gDot.style.display = best ? "" : "none"; if (best) gDot.style.left = at(ghostAt(best, time).s);
-  if (best && time > 2) { const g = ghostTimeAt(best, me.s), e = $("delta"); if (g != null) { const d = time - g; set("delta", formatDelta(d)); e.className = "on " + (d < 0 ? "up" : "down"); } }
+  const at = (s) => clamp((s - T.start) / ((quali ? quali.end : T.finish) - T.start), 0, 1) * 100 + "%"; dots.forEach((d) => { d.style.display = quali ? "none" : ""; }); $("line").firstElementChild.style.width = at(me.s); rivals.forEach((a, i) => (dots[i].style.left = at(a.s)));
+  if (quali) { // the time to beat for one place better, and how far off you are here
+    const l = [...quali.runs].sort((a, b) => a.time - b.time), aim = l[Math.max(0, place - 2)], e = $("delta"), d = time - timeAt(aim, me.s, T.start); set("beat", `${place > 1 ? "To beat" : "Next best"} ${formatTime(aim.time)}`); if (time > 2) { set("delta", formatDelta(d)); e.className = "on " + (d < 0 ? "up" : "down"); }
+  }
+  gDot.style.display = best && !quali ? "" : "none"; if (best) gDot.style.left = at(ghostAt(best, time).s);
+  if (best && !quali && time > 2) { const g = ghostTimeAt(best, me.s), e = $("delta"); if (g != null) { const d = time - g; set("delta", formatDelta(d)); e.className = "on " + (d < 0 ? "up" : "down"); } }
   while (noteI < corners.length && (corners[noteI].s < me.s + 2 || (corners[noteI].skip && level === "beginner"))) noteI++; if (noteI > 0 && corners[noteI - 1]?.s > me.s + 60) noteI = 0; // after a respawn
   const c = corners[noteI], n = c && c.s - me.s < 26 + me.speed * 2.5 ? c : null; if (n !== noteShown) { noteShown = n; if (n) $("note").replaceChildren(NOTE(n), h("span", { className: "big", textContent: n.warn ? n.text : n.jump ? n.big ?? "Jump" : n.ice ? `Ice ${n.grade}` : String(n.grade) })); $("note").classList.toggle("on", !!n); }
   $("tl").classList.toggle("on", [...touches.values()].includes(1)); $("tr").classList.toggle("on", [...touches.values()].includes(-1));
@@ -329,10 +357,10 @@ function frame(dt, still = false) {
   const kmh = me.speed;
   rivals.forEach((a, i) => { const o = prevR[i] ?? a, st = { x: lerp(o.x, a.x, k), y: lerp(o.y, a.y, k), z: lerp(o.z, a.z, k), h: o.h + wrap(a.h - o.h) * k, s: a.s, d: a.d, tum: a.down > 0 ? lerp(o.tum ?? 0, a.tum, k) : 0, speed: a.v, steer: clamp(T.K[clamp(Math.round(a.s / DS), 0, T.n - 1)] * 12 - a.yawOff * 1.2, -0.8, 0.8), air: a.air, vy: a.vy, latG: -T.K[clamp(Math.round(a.s / DS), 0, T.n - 1)] * a.v * a.v / 22, braking: a.v > a.base[clamp(Math.round(a.s / DS) + 6, 0, T.n - 1)] * a.factor + 1 }; if (Math.abs(st.x - o.x) + Math.abs(st.z - o.z) > 6) { st.x = a.x; st.z = a.z; st.y = a.y; } cars[i + 1].root.visible = Math.abs(a.s - me.s) < 330 && !(a.safe > 0 && Math.floor(a.safe * 9) % 2); poseCar(i + 1, st, dt, Math.max(0, a.y - (a.ground ?? a.y))); });
   const inGarage = garageUI?.open; if (inGarage) { if (bay?.key !== stage.key) bay = { ...garageSpot(T), key: stage.key }; const h = garageUI.turn(bay.a, clock); Object.assign(me, { x: bay.x, y: bay.y, z: bay.z, s: bay.s, d: 0, h }); Object.assign(P, { x: bay.x, y: bay.y, z: bay.z, s: bay.s, h }); const sl = slope(bay.s, 0, h); cars[0].pose({ x: bay.x, y: bay.y, z: bay.z, h, pitch: sl.pitch, roll: -sl.roll, steer: 0.3, speed: 0 }, dt); }
-  if (inGarage) for (let i = 1; i < 5; i++) cars[i].root.visible = false; else if (state === "title") for (let i = 1; i < 5; i++) cars[i].root.visible = true;
+  if (inGarage) for (let i = 1; i < 5; i++) cars[i].root.visible = false; else for (let i = 1; i < 5; i++) cars[i].root.visible = !!rivals[i - 1];
   cars[0].root.visible = !(me.safe > 0 && Math.floor(me.safe * 9) % 2);
   // ghost of your own best run
-  const showG = !!best && (state === "race" || state === "count") && !still; ghostCar.root.visible = false;
+  const showG = !!best && !quali && (state === "race" || state === "count") && !still; ghostCar.root.visible = false;
   if (showG) { const g = ghostAt(best, time), p = T.pos(g.s, g.d); if (Math.abs(g.s - me.s) > 1.5 && Math.abs(g.s - me.s) < 220 && time > 0.4) { const y = T.yAt(g.s) + g.up, sl = slope(g.s, g.d, p.h + g.yaw); ghostCar.root.visible = true; ghostCar.pose({ x: p.x, y, z: p.z, h: p.h + g.yaw, pitch: sl.pitch, roll: -sl.roll, steer: 0, speed: 20 }, dt); } }
 
   // time of day follows the road
@@ -407,5 +435,5 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && 
   // the course of the next round is ready behind the start screen, so Race starts at once
   if (!q.has("stage")) { const r = app.nextRace(); chosen = r?.course ?? (app.career ? chosen : "aurora"); tab = COURSES[chosen]?.world ?? "snow"; }
   await openStage(chosen); state = "title"; drawTitle(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get bay() { return bay; }, garageUI: () => garageUI, get tour() { return tour; }, playTour, get quali() { return quali; }, get grid() { return grid; }, skipQuali, toGrid, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();

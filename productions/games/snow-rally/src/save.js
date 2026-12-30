@@ -1,7 +1,7 @@
 // One save for everything that goes on: the career and the garage (best times, ghosts and settings keep their own keys, as before).
 // The store is main.js' { load(key, default), save(key, value) }: CrazyGames' data module when it works, else localStorage.
 // Every write first keeps the last good save as a backup; nothing here throws.
-import { cleanCareer, newCareer, nextRace, finishRace, proceed, nextSeason } from "./career.js";
+import { cleanCareer, newCareer, nextRace, finishRace, proceed, nextSeason, setGrid } from "./career.js";
 
 export const VERSION = 1, KEY = "career", BACKUP = "career.bak";
 const safe = (fn, d = null) => { try { return fn() ?? d; } catch { return d; } };
@@ -53,6 +53,8 @@ export function openSave(store, { local = null, seed = () => (Date.now() ^ (Math
     nextRace: () => (data.career ? nextRace(proceed(data.career)) : null),
     /** Call when the player really goes to the next round: a result that was looked at stays behind. */
     proceed: () => move(proceed),
+    /** At the line of the qualifying: the start order of this round. Closing the game after this goes on with the race. */
+    setGrid: (grid) => move((c) => setGrid(c, grid)),
     /** Once per race, at the finish line, before any screen. Saved when this returns. */
     finishRace(result) {
       if (!data.career) return { money: 0, unlocked: [], counted: false, goal: null };
