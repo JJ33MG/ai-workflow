@@ -95,7 +95,7 @@ describe("the build with the switch on", () => {
       if (!f.startsWith("for/")) { expect(plain(t).length, `${f}: ${t}`).toBeLessThanOrEqual(65); expect(plain(d).length, `${f}: ${d}`).toBeLessThanOrEqual(160); expect(plain(d).length, f).toBeGreaterThanOrEqual(70); }
       expect(titles.has(t), t).toBe(false); titles.add(t);
       expect(h.match(/<h1/g)!.length, f).toBe(1);
-      expect(textOf(h), f).not.toMatch(/undefined|NaN|\$\{|guarantee|gegarandeerd|★|testimonials? from/i);
+      expect(textOf(h), f).not.toMatch(/undefined|\bNaN\b|\$\{|guarantee|gegarandeerd|★|testimonials? from/i);
       for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);
       const ids = [...h.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
       expect(new Set(ids).size, `${f}: double id`).toBe(ids.length);

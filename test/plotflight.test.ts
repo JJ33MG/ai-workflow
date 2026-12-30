@@ -643,8 +643,10 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     const offers = (ld.find((x) => x.hasOfferCatalog)?.hasOfferCatalog.itemListElement ?? []) as { price: number }[];
     expect(offers.map((o) => o.price).sort((a, b) => a - b)).toEqual([P.kit.price, ...P.private.map((p) => p.price), P.plan.price, ...P.bundles.map((b) => b.price)].sort((a, b) => a - b));
     // every dollar amount printed on a page is one we can account for (prices, per-video prices, kit sums, the example's value and tax)
+    // Prices of others, only on the page that names and links where they come from (Air Pixels, DroneXL; read 30 Dec).
+    const OUTSIDE: Record<string, string[]> = { "/guides/drone-photography-for-land": ["150", "375", "250", "550", "230"] };
     const known = new Set<string>([...P.private, P.plan, ...P.bundles].map((p) => String(p.price)).concat([String(P.kit.price), ...P.bundles.map((b) => String(Math.round((b.price / b.count) * 100) / 100).replace(/\.(\d)$/, ".$10")), "0", "465,650", "5,350", "5,760"]));
-    for (const [path, html] of Object.entries(pages)) for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/^[\s\S]*$/, (h) => (/^\/nl(\/|$)/.test(path) ? h.replace(/(\$\d+),(\d\d)\b/g, "$1.$2") : h)).matchAll(/\$(\d{1,3}(?:,\d{3})+|\d+(?:\.\d\d)?)/g)) expect(known.has(m[1]), `${path}: $${m[1]}`).toBe(true);
+    for (const [path, html] of Object.entries(pages)) for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/^[\s\S]*$/, (h) => (/^\/nl(\/|$)/.test(path) ? h.replace(/(\$\d+),(\d\d)\b/g, "$1.$2") : h)).matchAll(/\$(\d{1,3}(?:,\d{3})+|\d+(?:\.\d\d)?)/g)) expect(known.has(m[1]) || (OUTSIDE[path] ?? []).includes(m[1]), `${path}: $${m[1]}`).toBe(true);
   });
   it("the form's limits fit the server's, and every country it offers is accepted", () => {
     const order = pages["/order"];

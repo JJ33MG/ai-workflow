@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, HOUSE_FILM, legalDate, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 import { buildNl } from './nl.mjs';
+import { EUROPE, GUIDES, buildGuides } from './guides.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -145,6 +146,8 @@ function footer() {
     <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/free-preview">Free preview</a></li><li><a href="/faq">FAQ</a></li><li><a href="/about">About us</a></li></ul></div>
     <div><h4>Uses</h4><ul>${ld}</ul></div>
     <div><h4>US land</h4><ul>${st}</ul></div>
+    <div><h4>Europe</h4><ul>${EUROPE.map((e) => `<li><a href="/land-video/${e.slug}">${e.nav}</a></li>`).join('')}</ul></div>
+    <div><h4>Guides</h4><ul><li><a href="/guides">All guides</a></li>${GUIDES.map((g) => `<li><a href="/guides/${g.slug}">${g.nav}</a></li>`).join('')}</ul></div>
   </div>
   <div class="legal"><span>© 2026 ${SITE.name} · operated by ${SITE.operator}, ${SITE.city}</span><span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span></div>
 </div></footer>`;
@@ -259,7 +262,7 @@ const FAQ = [
   ['What if a fact is not public?', `Then the sheet says it is missing. We never guess or invent a number. Each fact carries its source and date so a buyer can check it.`],
   ['How exact is the boundary?', `It is the official GIS outline from the county or the national cadastre. That is close, but it is not a legal survey. In our Blanco County example the GIS outline measures 15.0 acres while the deed says 16.71 acres; we show the official figure and say where it comes from.`],
   ['How old is the aerial photo?', `We use the newest public orthophoto for that place. Depending on the area it can be one to four years old; the imagery date is on the sheet. In our Blanco County example it is from 2022.`],
-  ['Which countries do you cover?', `${COVERAGE.texas} ${COVERAGE.rest} In the rest of Europe we look at countries with an open cadastre, such as France, Spain, Denmark and Austria.`],
+  ['Which countries do you cover?', `${COVERAGE.texas} ${COVERAGE.rest} In the rest of Europe we look at countries with an open cadastre, such as France, Spain, Denmark and Austria. More about <a href="/land-video/europe">land video in Europe</a>.`],
   ['When do I pay?', `After we have checked that we can make your video. You send the order, we reply within a few hours, and you only pay once we confirm.`],
   ['What if the video is not right?', `Tell us what is wrong. We redo it, or you get your money back.`],
   ['Can I use the video in ads and listings?', `Yes: on listing sites, your own website, social media and in ads for that property. Agency videos carry your logo.`],
@@ -715,7 +718,7 @@ page('/how-it-works', {
         <li><b>Texas</b> · today, every county with public parcel data</li>
         <li><b>Other US states</b> · on request; tell us the county</li>
         <li><b>Flanders and the Netherlands</b> · today, with metric sizes and the official local terms</li>
-        <li><b>Other European countries</b> · on request, where an open cadastre exists (France, Spain, Denmark, Austria)</li>
+        <li><b>Other European countries</b> · on request, where an open cadastre exists (France, Spain, Denmark, Austria). <a href="/land-video/europe">What differs per country</a></li>
       </ul>
       <div class="btns"><a class="btn" href="/order?package=land">Check my parcel</a>${previewBtn}</div>
     </aside>
@@ -883,6 +886,11 @@ ${homeBlock('home-example')}` })}
 </div>`);
 }
 const HOUSE_DATE = HOUSE_FILM.made;
+const GUIDE_FOR = {
+  'vacant-land-marketing-video': [['/guides/how-to-market-vacant-land', 'how to market vacant land']],
+  'drone-video-alternative': [['/guides/drone-photography-for-land', 'drone photography for land, with prices']],
+  'land-listing-video': [['/guides/how-to-sell-land-by-owner', 'how to sell land by owner'], ['/guides/show-property-lines-on-land-video', 'how to show property lines']],
+};
 const lArt = (l) => art(l.art ?? 'blanco'); // a landing's backdrop
 for (const l of LANDINGS) {
   if (houseLive && '/' + l.slug === HOUSE_PAGES.en) { housePage(l); continue; }
@@ -906,7 +914,8 @@ ${l.film ? exampleBlock(EX[l.film], 'film') : ''}
         <li><b>Money back</b> · if the video is not right</li>
       </ul>
       <div class="btns"><a class="btn" href="/order?package=${l.pkg || 'land'}">Order</a>${previewBtn}</div>
-      <p><a href="/examples">Watch the examples</a></p>
+      <p><a href="/examples">Watch the examples</a></p>${GUIDE_FOR[l.slug] ? `
+      <p>Guide: ${GUIDE_FOR[l.slug].map(([h, t]) => `<a href="${h}">${t}</a>`).join(' · ')}</p>` : ''}
     </aside>
   </div>
 </section>
@@ -939,7 +948,8 @@ for (const s of STATES) {
       <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : s.cov ?? `most of our US examples so far are in Texas. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
       <h2>How to order ${/^[AEIOU]/.test(s.name) ? 'an' : 'a'} ${s.name} land video</h2>
       <p>Send the address or the parcel number (APN) and the county. We check the county's parcel data within a few hours and email you; you only pay once we confirm. The video and fact sheet arrive within 24 hours of payment. A drone shoot usually takes days or weeks to schedule; for land that sits far from town, that wait is often the longest part of getting a listing live.</p>
-      <p style="margin-top:24px;font-size:14px">Other states: ${others}. Any other state: <a href="/order">tell us the county</a>.</p>
+      <p style="margin-top:24px;font-size:14px">Other states: ${others}. Any other state: <a href="/order">tell us the county</a>. Land in <a href="/land-video/europe">Europe</a>.</p>
+      <p style="font-size:14px">Guides: <a href="/guides/how-to-sell-land-by-owner">how to sell land by owner</a> · <a href="/guides/show-property-lines-on-land-video">how to show property lines</a>.</p>
     </div>
     <aside class="aside">
       <h3>${s.name} land video</h3>
@@ -993,6 +1003,9 @@ if (houseLive) {
 // ---------- 404 ----------
 page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page does not exist.', noindex: true }, `${phead({ eyebrow: '404', h1: 'Off the <i>map</i>.', lede: 'This page does not exist. Try the home page, the example videos or the order form.', art: art('watauga') })}
 <section class="tight"><div class="wrap"><div class="btns"><a class="btn" href="/">Home</a><a class="btn ghost" href="/examples">Examples</a><a class="btn ghost" href="/order">Order</a></div></div></section>`);
+
+// ---------- the guides and the Europe pages ----------
+buildGuides({ page, phead, finalCta, exampleBlock, kinds, faqLd, serviceLd, SITE, ORG, IMAGES, EX, secs });
 
 // ---------- the Dutch pages ----------
 buildNl({ page, exImg, tallSet, IMAGES, EX, faqLd, ORG });
