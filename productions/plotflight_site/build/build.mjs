@@ -279,7 +279,7 @@ const faqLd = (items) => ({ '@context': 'https://schema.org', '@type': 'FAQPage'
 const serviceLd = (name, desc, url) => ({
   '@context': 'https://schema.org', '@type': 'Service', name, description: desc, url: SITE.base + url,
   serviceType: '3D aerial flyover video of land parcels and homes', provider: ORG,
-  areaServed: ['United States', 'Belgium', 'Netherlands', 'France', 'Spain', 'Denmark', 'Austria'].map((n) => ({ '@type': 'Country', name: n })),
+  areaServed: ['United States', 'Belgium', 'Netherlands'].map((n) => ({ '@type': 'Country', name: n })),
   offers: { '@type': 'AggregateOffer', priceCurrency: P.currency, lowPrice: Math.min(...P.private.map((p) => p.price)), highPrice: Math.max(...P.bundles.map((b) => b.price)) },
 });
 
@@ -841,7 +841,7 @@ ${IF(`  <h2>2a. House film</h2>\n  <p>The house film adds a 3D model of the hous
   <h2>9. Liability</h2>
   <p>We take care that every fact is correctly copied from its source and dated, but public data can be out of date or wrong. Our liability is limited to the price paid for the order concerned, except where the law does not allow a limit (for example for intent or gross negligence, or a consumer's mandatory rights).</p>
   <h2>10. Law</h2>
-  <p>These terms are governed by Czech law. If you are a consumer, you keep the protection of the mandatory rules of the country where you live. Consumers in the EU can also use the EU's online dispute resolution information at the European Commission.</p>
+  <p>These terms are governed by Czech law. If you are a consumer, you keep the protection of the mandatory rules of the country where you live. Consumers in the EU can also turn to the consumer dispute body of their own country.</p>
 </div></section>`);
 
 // ---------- SEO LANDINGS ----------

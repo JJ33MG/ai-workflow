@@ -47,7 +47,7 @@ const SRC = {
   uk: ['https://www.gov.uk/government/publications/land-registry-plans-title-plan/land-registry-plans-title-plan-practice-guide-40-supplement-5', 'HM Land Registry: title plans'],
 };
 const a = (k, text) => out(SRC[k][0], text);
-const sources = (...keys) => `<h2>Sources</h2><ul>${keys.map((k) => `<li>${out(...SRC[k])}</li>`).join('')}</ul><p style="font-size:14px">Read on 30 December 2026. ${NOTE}</p>`;
+const sources = (...keys) => `<h2>Sources</h2><ul>${keys.map((k) => `<li>${out(...SRC[k])}</li>`).join('')}</ul><p style="font-size:14px">Sources collected on 30 December 2026. Rules and prices change, so check the page itself. ${NOTE}</p>`;
 // Three columns or more: on a phone every row becomes a small block, with the column's name in front of each answer (.stack).
 const table = (head, rows) => `<div class="scroll"><table class="tbl${head.length > 2 ? ' stack' : ''}"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i && head.length > 2 ? ` data-col="${head[i]}"` : ''}>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
 

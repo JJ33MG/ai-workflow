@@ -23,7 +23,7 @@ const CITY = 'Praag, Tsjechië';
 
 const DOLLAR = 'Alle prijzen zijn in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.';
 const LANGUAGE = 'De tekst in de film en op de fiche is in het Nederlands.';
-const COVER = 'Vandaag maken we video\'s van percelen in Vlaanderen en in heel Nederland. Wallonië en Brussel kunnen we nog niet maken.';
+const COVER = 'Vandaag maken we video\'s van percelen in Vlaanderen en in heel Nederland. In Wallonië en Brussel maakten we er nog geen: daar kijken we het perceel eerst na, en u betaalt niets als het niet lukt.';
 const DUTY = 'De fiche vervult de informatieplicht niet. De P-score en de G-score staan er niet op: die haalt u uit het gratis overstromingsrapport op waterinfo.vlaanderen.be. Ook het bodemattest (OVAM), het stedenbouwkundig uittreksel (gemeente) en het EPC vraagt u zelf aan.';
 const LIMIT = 'De grens op het beeld komt van het officiële kadasterplan en is geen opmeting door een landmeter.';
 

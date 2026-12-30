@@ -25,7 +25,7 @@ const SRC = {
   rabo: ['https://www.rabobank.nl/kennis/d011432962-agrarische-grondprijzen-zet-de-stijging-door', 'Rabobank: agrarische grondprijzen'],
 };
 const a = (k, t) => `<a href="${SRC[k][0]}" rel="noopener">${t}</a>`;
-const bronnen = (...k) => `<h2>Bronnen</h2><ul>${k.map((x) => `<li>${a(x, SRC[x][1])}</li>`).join('')}</ul><p style="font-size:14px">Gelezen op 30 december 2026. Dit is algemene informatie, geen juridisch of fiscaal advies en geen opmeting.</p>`;
+const bronnen = (...k) => `<h2>Bronnen</h2><ul>${k.map((x) => `<li>${a(x, SRC[x][1])}</li>`).join('')}</ul><p style="font-size:14px">Bronnen verzameld op 30 december 2026. Kijk bij twijfel altijd op de pagina zelf. Dit is algemene informatie, geen juridisch of fiscaal advies en geen opmeting.</p>`;
 
 export const GUIDES_NL = [
   {
