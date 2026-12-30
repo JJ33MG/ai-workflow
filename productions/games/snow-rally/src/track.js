@@ -1,5 +1,6 @@
 // The stage: centre line, height profile and ground height, all from one seed (no three.js, runs in node too).
 import { rng } from "./logic.js";
+import { makeScenery } from "./scenery.js";
 
 export const DS = 2;            // metres between stations
 export const HALF = 6.2;        // half width of the driveable road
@@ -21,9 +22,10 @@ export function makeNoise(seed) {
   return n;
 }
 
-/** Corner list per part of the stage: [length, degrees]. Straight = 0 degrees. The heading always comes back towards north. */
-function corners(seed) {
-  const r = rng(seed), list = [], marks = {};
+/** Corner list per part of the stage: [length, degrees]. Straight = 0 degrees. The heading always comes back towards north.
+ *  Jumps, the canyon gap and the bridge get their own straight, so there is always room to take off and to land. */
+function layout(seed, world) {
+  const r = rng(seed), list = [], marks = { jumps: [], gaps: [], bridges: [] };
   let h = 0, len = 0;
   const add = (l, a) => { list.push([l, a]); h += a; len += l; };
   let side = r() < 0.5 ? -1 : 1;
@@ -36,63 +38,129 @@ function corners(seed) {
     if (Math.abs(h) > 30) side = -Math.sign(h);
     if (straight) add(lerp(straight[0], straight[1], r()), 0);
   };
+  const jump = (hgt = 2.6, up = 24, down = 46, room = 112) => { marks.jumps.push({ s: len + up + 10, h: hgt, up, down }); add(room, 0); };
   add(118, 0);
-  turn(110, 125, 22, 32, [10, 30]);
-  while (len < 760) turn(82, 125, 34, 66, r() < 0.4 ? [20, 55] : null);
-  marks.climb = len;
-  while (len < 1500) turn(84, 112, 48, 84, r() < 0.3 ? [16, 40] : null);
-  marks.crest = len;
-  turn(120, 150, 26, 40, [20, 30]);
-  add(110, -h * 0.75);
-  marks.lake0 = len + 10;
-  add(130, -h);
-  turn(190, 210, 40, 54, null);
-  turn(190, 210, 50, 62, null);
-  marks.lake1 = len - 5;
-  add(70, -h * 0.4);
-  marks.night = len;
-  while (len < 2820) turn(78, 118, 36, 74, r() < 0.45 ? [20, 60] : null);
-  add(110, -h * 0.6);
+  if (world === "desert") {
+    turn(115, 130, 22, 32, null);
+    jump(2.7);
+    while (len < 640) turn(105, 140, 38, 66, r() < 0.4 ? [15, 40] : null);
+    jump(3.0, 26, 50, 118);
+    marks.canyon0 = len;
+    turn(90, 110, 40, 60, null); turn(88, 104, 50, 74, null);
+    jump(2.3, 22, 40, 100);
+    while (len < 1420) turn(86, 106, 48, 76, r() < 0.3 ? [10, 24] : null);
+    marks.canyon1 = len;
+    add(30, 0); marks.gaps.push({ a: len + 80, b: len + 102, h: 4.1, up: 34 }); add(176, 0);
+    while (len < 2060) turn(105, 135, 40, 64, null);
+    for (let i = 0; i < 3; i++) marks.jumps.push({ s: len + 26 + i * 46, h: 1.75, up: 16, down: 26 }); add(174, 0);
+    while (len < 2640) turn(92, 124, 40, 74, r() < 0.35 ? [16, 40] : null);
+    jump(3.1, 26, 52, 122);
+    add(110, -h * 0.6);
+  } else {
+    turn(110, 125, 22, 32, [10, 20]);
+    jump(2.6);
+    while (len < 560) turn(82, 120, 34, 62, r() < 0.35 ? [20, 45] : null);
+    jump(2.9, 25, 48);
+    marks.climb = len;
+    while (len < 1330) turn(84, 112, 48, 82, r() < 0.3 ? [16, 40] : null);
+    marks.crest = len;
+    jump(3.2, 26, 60, 128);
+    turn(120, 150, 26, 40, [10, 20]);
+    add(110, -h * 0.75);
+    marks.lake0 = len + 10;
+    add(130, -h);
+    turn(190, 210, 40, 54, null);
+    turn(190, 210, 50, 62, null);
+    marks.lake1 = len - 5;
+    add(70, -h * 0.4);
+    marks.night = len;
+    turn(84, 112, 36, 60, null);
+    marks.bridges.push({ a: len + 26, b: len + 72 }); add(92, 0);
+    turn(84, 112, 40, 66, null);
+    jump(2.8);
+    while (len < 2700) turn(78, 114, 38, 74, r() < 0.4 ? [16, 40] : null);
+    jump(2.6, 24, 46, 108);
+    add(100, -h * 0.6);
+  }
   add(60, 0);
   marks.finish = len - 20;
   add(260, 0);
   return { list, marks, length: len };
 }
 
-export function makeTrack(seed) {
-  const r = rng(seed ^ 0x9e37), { list, marks, length } = corners(seed);
-  const n = Math.floor(length / DS) + 1;
+/** A closed circuit through control points, brought to exactly `L` metres and cut in stations. */
+function closedLoop(pts, L) {
+  const m = pts.length, D = [], per = 60;
+  for (let i = 0; i < m; i++) for (let k = 0; k < per; k++) {
+    const [a, b, c, d] = [-1, 0, 1, 2].map((o) => pts[(i + o + m) % m]), t = k / per;
+    const f = (q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
+    D.push([f(0), f(1)]);
+  }
+  // round the corners off a little, then measure
+  let P = D; const N = D.length;
+  for (let w = 0; w < 40; w++) P = P.map((p, i) => { const a = P[(i + N - 6) % N], b = P[(i + 6) % N]; return [p[0] * 0.5 + (a[0] + b[0]) * 0.25, p[1] * 0.5 + (a[1] + b[1]) * 0.25]; });
+  const cum = [0]; for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const k = L / cum[N], n = Math.round(L / DS), X = [], Z = []; let j = 0;
+  for (let i = 0; i < n; i++) { const s = i * DS / k; while (cum[j + 1] < s) j++; const t = (s - cum[j]) / (cum[j + 1] - cum[j]), a = P[j], b = P[(j + 1) % N]; X.push(lerp(a[0], b[0], t) * k); Z.push(lerp(a[1], b[1], t) * k); }
+  return { X, Z, n };
+}
+// the first circuit: a long start straight, a wide sweep, an S through the wood and a hairpin back
+const RING = [[0, 0], [0, 95], [0, 190], [-34, 262], [-108, 290], [-176, 250], [-176, 172], [-126, 118], [-140, 62], [-186, 26], [-196, -40], [-196, -110], [-190, -172], [-140, -212], [-70, -196], [-14, -130], [0, -62]];
+function ring(laps, L) {
+  // jumps are given on the lap: one just behind the line, one on the straightest piece of the way back
+  return { list: [], marks: { jumps: [{ s: 124, h: 2.5, up: 22, down: 44 }, { s: 0, h: 2.7, up: 24, down: 46, find: [560, 1000] }], gaps: [], bridges: [], line: 66, finish: 66 + laps * L }, length: 66 + laps * L + 260 };
+}
+
+/** course: a seed (snow stage) or { seed, world: "snow" | "desert", laps } */
+export function makeTrack(course) {
+  const { seed, world = "snow", laps = 0 } = typeof course === "number" ? { seed: course } : course;
+  const r = rng(seed ^ 0x9e37), loop = laps ? 1120 : 0; // 1120 m = 7 tyre track tiles and 40 lantern steps: every lap fits on itself
+  const { list, marks, length } = laps ? ring(laps, loop) : layout(seed, world);
+  const n = Math.floor(length / DS) + 1, nL = loop / DS;
   const X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n), H = new Float32Array(n), K = new Float32Array(n);
-  // curvature: every corner is a sin² bump, so the steering builds up and fades out
-  let s0 = 0;
-  for (const [l, a] of list) {
-    if (a) for (let i = Math.ceil(s0 / DS); i * DS < s0 + l && i < n; i++) K[i] += (a * Math.PI / 180) * 2 / l * Math.sin(Math.PI * (i * DS - s0) / l) ** 2;
-    s0 += l;
+  if (loop) {
+    const C = closedLoop(RING, loop), at = (i) => ((i % nL) + nL) % nL, h = []; let old = 0;
+    const dir = (i) => Math.atan2(C.X[at(i + 1)] - C.X[at(i - 1)], C.Z[at(i + 1)] - C.Z[at(i - 1)]);
+    const next = (i) => { let a = dir(i); while (a - old > Math.PI) a -= TAU; while (a - old < -Math.PI) a += TAU; old = a; return a; };
+    for (let i = 0; i < nL; i++) h.push(next(i));
+    const full = next(0) - h[0], hh = (i) => h[at(i)] + Math.floor(i / nL) * full; // one whole turn per lap
+    for (let i = 0; i < n; i++) { X[i] = C.X[at(i)]; Z[i] = C.Z[at(i)]; H[i] = hh(i); K[i] = (hh(i + 2) - hh(i - 2)) / (4 * DS); }
+  } else {
+    // curvature: every corner is a sin² bump, so the steering builds up and fades out
+    let s0 = 0;
+    for (const [l, a] of list) {
+      if (a) for (let i = Math.ceil(s0 / DS); i * DS < s0 + l && i < n; i++) K[i] += (a * Math.PI / 180) * 2 / l * Math.sin(Math.PI * (i * DS - s0) / l) ** 2;
+      s0 += l;
+    }
+    for (let i = 1; i < n; i++) {
+      H[i] = H[i - 1] + (K[i] + K[i - 1]) / 2 * DS;
+      const h = (H[i] + H[i - 1]) / 2;
+      X[i] = X[i - 1] + Math.sin(h) * DS; Z[i] = Z[i - 1] + Math.cos(h) * DS;
+    }
   }
-  for (let i = 1; i < n; i++) {
-    H[i] = H[i - 1] + (K[i] + K[i - 1]) / 2 * DS;
-    const h = (H[i] + H[i - 1]) / 2;
-    X[i] = X[i - 1] + Math.sin(h) * DS; Z[i] = Z[i - 1] + Math.cos(h) * DS;
-  }
-  const { climb, crest, lake0, lake1, finish } = marks;
-  // height: rolling forest, a real climb, down to the lake, rolling night forest; some crests are jumps
-  const jumps = [];
-  const straightest = (a, b) => { let best = a, bk = 9; for (let s = a; s < b; s += 6) { let k = 0; for (let q = -24; q <= 50; q += 6) k = Math.max(k, Math.abs(K[clamp(Math.round((s + q) / DS), 0, n - 1)])); if (k < bk) { bk = k; best = s; } } return best; };
-  jumps.push(straightest(240, 470), straightest(500, climb - 40), straightest(lake1 + 130, lake1 + 420), straightest(lake1 + 470, finish - 140));
+  const { climb = 1e6, crest = 1e6, lake0 = 1e6, lake1 = 1e6 + 1, canyon0 = 1e6, canyon1 = 1e6, finish, jumps, gaps, bridges } = marks, hasLake = lake0 < 1e6;
+  for (const j of jumps) if (j.find) { let bk = 9; for (let s = j.find[0]; s < j.find[1]; s += 4) { let k = 0; for (let q = -26; q <= 62; q += 4) k = Math.max(k, Math.abs(K[Math.round((s + q) / DS)])); if (k < bk) { bk = k; j.s = s; } } }
+  const sm = loop ? (s) => ((s % loop) + loop) % loop : (s) => s;
+  // height: long waves, the climb, the descent; every jump is a ramp that ends in a lip, with a long landing slope behind it
   const ph = r() * TAU;
   for (let i = 0; i < n; i++) {
-    const s = i * DS;
-    let y = 46 * smooth(climb - 40, crest, s) - 34 * smooth(crest + 30, lake0 - 26, s) + 10 * smooth(lake1 + 60, lake1 + 420, s);
-    const roll = smooth(40, 160, s) * (1 - smooth(lake0 - 90, lake0 - 40, s)) + smooth(lake1 + 40, lake1 + 130, s) * (1 - smooth(finish - 70, finish - 10, s));
-    y += roll * (1.7 * Math.sin(s / 61 + ph) + 0.9 * Math.sin(s / 27 + ph * 2));
-    for (const j of jumps) { const q = s - j; y += 2.0 * smooth(-34, -2, q) * (1 - smooth(1, 26, q)); }
+    const s = sm(i * DS);
+    let y;
+    if (loop) y = 2.6 * Math.sin(s / loop * TAU + 1) + 1.1 * Math.sin(s / loop * TAU * 4 + 2);
+    else if (world === "desert") y = smooth(40, 160, s) * (1 - smooth(finish - 70, finish - 10, s)) * (2.4 * Math.sin(s / 72 + ph) + 1.1 * Math.sin(s / 31 + ph * 2)) * (1 - 0.7 * smooth(canyon1 - 60, canyon1, s) * (1 - smooth(canyon1 + 200, canyon1 + 260, s))) - 12 * smooth(canyon0 - 60, canyon0 + 160, s) + 24 * smooth(canyon0 + 260, canyon1, s) - 14 * smooth(canyon1 + 240, canyon1 + 620, s);
+    else {
+      y = 46 * smooth(climb - 40, crest, s) - 34 * smooth(crest + 30, lake0 - 26, s) + 10 * smooth(lake1 + 60, lake1 + 420, s);
+      const roll = smooth(40, 160, s) * (1 - smooth(lake0 - 90, lake0 - 40, s)) + smooth(lake1 + 40, lake1 + 130, s) * (1 - smooth(finish - 70, finish - 10, s));
+      y += roll * (1.7 * Math.sin(s / 61 + ph) + 0.7 * Math.sin(s / 27 + ph * 2));
+    }
+    for (const j of jumps) { const q = s - j.s; if (q > -j.up && q < j.down) y += q <= 0 ? j.h * (1 + q / j.up) ** 2 : j.h * (1 - smooth(-6, j.down, q)); }
+    for (const g of gaps) { const q = s - g.a; if (q > -g.up && q <= 0) y += g.h * (1 + q / g.up) ** 2; else if (q > 0) { const e = s - g.b; y += e < 0 ? g.h - 1.3 * (q / (g.b - g.a)) : (g.h - 1.3) * (1 - smooth(-4, 58, e)); } }
     Y[i] = y;
   }
-  const lakeY = Y[Math.round((lake0 + lake1) / 2 / DS)];
+  const lakeY = hasLake ? Y[Math.round((lake0 + lake1) / 2 / DS)] : -1e3;
   const climbSide = r() < 0.5 ? 1 : -1;
   const noise = makeNoise(seed ^ 0x77);
-  const T = { seed, n, X, Y, Z, H, K, length, marks, jumps, lakeY, climbSide, noise, finish, start: 26 };
-
+  const T = { seed, world, laps, loop, span: loop || length, n, X, Y, Z, H, K, length, marks, jumps, gaps, bridges, cuts: [], hasLake, lakeY, climbSide, noise, finish, start: 26, sm };
   T.at = (s) => {
     const f = clamp(s / DS, 0, n - 1.001), i = Math.floor(f), k = f - i;
     return { x: lerp(X[i], X[i + 1], k), y: lerp(Y[i], Y[i + 1], k), z: lerp(Z[i], Z[i + 1], k), h: lerp(H[i], H[i + 1], k), k: lerp(K[i], K[i + 1], k) };
@@ -101,10 +169,27 @@ export function makeTrack(seed) {
   /** World position of (s, d); d > 0 is to the left hand of the driving direction's x axis (see `right`). */
   T.pos = (s, d) => { const p = T.at(s); return { x: p.x + Math.cos(p.h) * d, y: p.y, z: p.z - Math.sin(p.h) * d, h: p.h, k: p.k }; };
   T.lakeHalf = (s) => { const u = (s - lake0) / (lake1 - lake0); return u <= 0 || u >= 1 ? 0 : 92 * Math.pow(Math.sin(Math.PI * u), 0.55); };
-  /** 1 on the ice, 0 on snow. */
-  T.ice = (s, d) => smooth(0, 5, T.lakeHalf(s) - Math.abs(d));
-  /** How far from the centre line a car may go. */
-  T.limit = (s) => Math.max(HALF, Math.min(24, T.lakeHalf(s) - 6));
+  T.gapAt = (s) => { const q = sm(s); for (const g of gaps) if (q > g.a - 0.5 && q < g.b + 0.5) return g; return null; };
+  T.bridgeAt = (s) => { const q = sm(s); let k = 0; for (const b of bridges) k = Math.max(k, smooth(b.a - 7, b.a, q) * (1 - smooth(b.b, b.b + 7, q))); return k; };
+  /** 1 on the ice, 0 on snow. A bridge is icy too. */
+  T.ice = (s, d) => (hasLake ? Math.max(smooth(0, 5, T.lakeHalf(s) - Math.abs(d)), 0.55 * T.bridgeAt(s)) : 0);
+  /** How far from the centre line the marked road goes. */
+  T.limit = (s) => (hasLake ? Math.max(HALF, Math.min(24, T.lakeHalf(s) - 6)) : HALF);
+  /** Narrow way through on the inside of a corner: middle of the lane at s, or null. */
+  T.cutAt = (s) => { const q = sm(s); for (const c of T.cuts) if (q > c.a && q < c.b) return c.side * c.off * smooth(c.a, c.a + 44, q) * (1 - smooth(c.b - 44, c.b, q)); return null; };
+  /** 1 in the middle of that way through, 0 outside it. */
+  T.lane01 = (s, d) => { const c = T.cutAt(s); return c == null ? 0 : 1 - smooth(2.7, 4.4, Math.abs(d - c)); };
+  /** How deep in loose snow or sand: 0 on the road, 1 beside it. */
+  T.off = (s, d) => smooth(HALF - 0.4, HALF + 1.4, Math.abs(d)) * (1 - smooth(0, 10, T.lakeHalf(s))) * (1 - T.lane01(s, d));
+  // corners wide enough to offer a way through on the inside
+  { const want = loop ? 1 : 2, l = [];
+    for (let i = 80; i < (loop ? nL : finish / DS) - 60; i++) {
+      const k = Math.abs(K[i]), s = i * DS; if (k < 0.012 || k > 0.0235 || k < Math.abs(K[i - 1]) || k <= Math.abs(K[i + 1])) continue;
+      if (T.lakeHalf(s - 60) || T.lakeHalf(s + 60) || (s > climb - 80 && s < crest + 60) || (s > canyon0 - 90 && s < canyon1 + 90) || s > finish - 130 || s < 230) continue;
+      if (jumps.some((j) => s > j.s - 80 && s < j.s + 125) || bridges.some((b) => s > b.a - 85 && s < b.b + 85) || gaps.some((g) => s > g.a - 120 && s < g.b + 130)) continue;
+      l.push({ a: s - 66, b: s + 66, side: Math.sign(K[i]), off: 13, k });
+    }
+    l.sort((a, b) => a.k - b.k); for (const c of l) if (T.cuts.length < want && T.cuts.every((o) => Math.abs(o.a - c.a) > 320)) T.cuts.push(c); }
   const near = (x, z, i) => { const dx = x - X[i], dz = z - Z[i]; return dx * dx + dz * dz; };
   const refine = (x, z, i) => {
     // project on the two segments around station i
@@ -117,50 +202,83 @@ export function makeTrack(seed) {
     }
     return { s, d };
   };
-  /** Road coordinates of a world point; `hint` (the last s) makes it cheap for cars. */
+  /** Road coordinates of a world point; `hint` (the last s) makes it cheap for cars and keeps the lap. */
   T.locate = (x, z, hint) => {
     let bi = 0, b = 1e18;
     if (hint != null) {
       const c = Math.round(hint / DS);
       for (let i = Math.max(0, c - 14); i <= Math.min(n - 1, c + 14); i++) { const q = near(x, z, i); if (q < b) { b = q; bi = i; } }
-    } else {
-      for (let i = 0; i < n; i += 10) { const q = near(x, z, i); if (q < b) { b = q; bi = i; } }
-      const c = bi; for (let i = Math.max(0, c - 10); i <= Math.min(n - 1, c + 10); i++) { const q = near(x, z, i); if (q < b) { b = q; bi = i; } }
+      return refine(x, z, bi);
     }
-    return refine(x, z, bi);
+    const m = loop ? nL + 1 : n;
+    for (let i = 0; i < m; i += 10) { const q = near(x, z, i); if (q < b) { b = q; bi = i; } }
+    const c = bi; for (let i = Math.max(0, c - 10); i <= Math.min(n - 1, c + 10); i++) { const q = near(x, z, i); if (q < b) { b = q; bi = i; } }
+    const q = refine(x, z, bi); q.s = sm(q.s); return q;
   };
-  const parts = (s) => ({ climb: smooth(climb - 60, climb + 90, s) * (1 - smooth(crest + 60, crest + 190, s)), lake: smooth(lake0 - 90, lake0, s) * (1 - smooth(lake1, lake1 + 80, s)) });
-  T.parts = parts;
-  /** Ground height. `fine` adds the lumps of the ploughed snow bank (used by the road mesh). */
+  const parts = (s) => ({ climb: hasLake ? smooth(climb - 60, climb + 90, s) * (1 - smooth(crest + 60, crest + 190, s)) : 0, lake: hasLake ? smooth(lake0 - 90, lake0, s) * (1 - smooth(lake1, lake1 + 80, s)) : 0, canyon: world === "desert" ? smooth(canyon0 - 40, canyon0 + 50, s) * (1 - smooth(canyon1 - 30, canyon1 + 40, s)) : 0 });
+  T.parts = (s) => parts(sm(s));
+  const wallFoot = (s, side) => 8.6 + (noise(s * 0.045, side > 0 ? 61 : 72) - 0.35) * 5;
+  /** Hard side of the road (canyon wall, bridge rail) as distance from the centre line; Infinity where the land is open. */
+  T.wallAt = (s, side) => {
+    const q = sm(s); if (bridges.length && T.bridgeAt(q) > 0.5) return 4.5;
+    if (world === "desert" && q > canyon0 && q < canyon1 - 10) return wallFoot(q, side) + 0.9;
+    return Infinity;
+  };
+  const seam = (s, k) => (loop ? 0.5 + (k - 0.5) * smooth(0, 14, Math.min(s, loop - s)) : k); // noise along the road must meet itself at the line
+  /** Ground height. `fine` adds the lumps beside the road (used by the road mesh). */
   T.height = (s, d, x, z, fine = 1) => {
-    const a = Math.abs(d), base = T.yAt(s), W = T.lakeHalf(s);
-    const p = parts(s);
+    s = sm(s); const a = Math.abs(d), yb = T.yAt(s), W = T.lakeHalf(s), p = parts(s), sd = d > 0 ? 1 : -1;
+    const base = loop ? lerp(yb, 0, smooth(16, 44, a)) : yb, cut = T.lane01(s, d), c0 = T.cutAt(s), flat2 = c0 == null ? 0 : 1 - smooth(3.4, 10, Math.abs(d - c0));
     let y = base;
     // the road itself: almost flat, a little crown
     y += 0.05 * (noise(x * 0.35, z * 0.35) - 0.5) * smooth(0, 3, a);
-    // ploughed bank: steep, lumpy, then falling back to the untouched snow
-    const open = smooth(0, 14, W);
-    const bankAt = HALF - 0.1 + (noise(s * 0.06, d > 0 ? 3 : 8) - 0.5) * 1.1;
-    const lump = noise(x * 0.75, z * 0.75) * 0.65 + noise(x * 2.1, z * 2.1) * 0.35;
-    const bank = smooth(bankAt, bankAt + 2.1, a) * (0.85 + (noise(s * 0.045, d > 0 ? 21 : 34)) * 0.8 + (lump - 0.4) * 0.85 * fine) - 0.45 * smooth(bankAt + 2.3, bankAt + 7, a);
-    y += bank * (1 - open);
-    const o = Math.max(0, a - 9);
-    if (o > 0) {
-      const rough = noise.fbm(x * 0.022, z * 0.022, 3);
-      const forest = smooth(0, 46, o) * (1.5 + rough * 9) + o * 0.05;
-      const side = Math.sign(d) === climbSide;
-      const steep = side ? Math.min(o, 80) * 0.52 + rough * 8 * smooth(4, 40, o) + Math.max(0, o - 80) * 0.15 : -(smooth(2, 70, o) * 30 + Math.max(0, o - 60) * 0.1) + rough * 6 * smooth(6, 40, o);
-      const flat = W > 0 ? 0 : rough * 1.6 * smooth(0, 20, o);
-      y += lerp(lerp(forest, steep, p.climb), flat, p.lake) + (lump - 0.5) * 0.5 * fine * (1 - open);
-    }
-    if (W > 0) {
-      const out = a - W;                       // metres outside the shore line
-      y = lerp(y, lakeY + (out < 0 ? 0 : 0.5 * smooth(0, 5, out) + smooth(4, 70, out) * (2 + noise.fbm(x * 0.03, z * 0.03, 3) * 9)), smooth(0, 14, W));
+    const lump = noise(x * 0.75, z * 0.75) * 0.65 + noise(x * 2.1, z * 2.1) * 0.35, o = Math.max(0, a - 9);
+    const bankAt = HALF - 0.1 + (seam(s, noise(s * 0.06, d > 0 ? 3 : 8)) - 0.5) * 1.1, bankK = seam(s, noise(s * 0.045, d > 0 ? 21 : 34));
+    if (world === "desert") {
+      // low sandy berm, then dunes; red walls in the canyon
+      y += (smooth(bankAt, bankAt + 2.4, a) * (0.16 + 0.42 * bankK + (lump - 0.4) * 0.35 * fine) - 0.2 * smooth(bankAt + 2.6, bankAt + 8, a)) * (1 - cut);
+      if (o > 0) {
+        const u = (x * 0.8 + z * 0.45) * 0.021 + noise(x * 0.004 + 7, z * 0.004) * 5, tri = u - Math.floor(u), ridge = tri < 0.68 ? smooth(0, 0.68, tri) : 1 - smooth(0.68, 1, tri);
+        y += (1 - p.canyon) * (1 - flat2) * (smooth(0, 40, o) * (1.5 + ridge * 7.5 * (0.35 + noise(x * 0.009, z * 0.009))) + o * 0.03);
+      }
+      if (p.canyon > 0) {
+        const q = a - wallFoot(s, sd), rough = noise(x * 0.11, z * 0.11) * 0.6 + noise(x * 0.31, z * 0.31) * 0.4, H0 = 17 + 13 * noise(s * 0.012, d > 0 ? 5 : 15);
+        // terraces: steep face, ledge, steep face, then the table land
+        y += p.canyon * (H0 * (smooth(0, 2.6 + rough * 1.6, q) * 0.46 + smooth(4.4 + rough * 1.5, 7.2 + rough * 1.6, q) * 0.40 + smooth(8.5, 26, q) * 0.14) + smooth(12, 60, q) * rough * 5);
+      }
+      for (const g of gaps) {
+        const wv = (noise(d * 0.06 + 3, 9) - 0.5) * 12 * smooth(9, 26, a), wide = smooth(9, 90, a) * 9, A = g.a + wv - wide, B = g.b + wv * 0.6 + wide, e = 3.5 + a * 0.05;
+        if (s > A && s < B) y -= Math.min(smooth(0, e, s - A), smooth(0, e, B - s)) * (34 + 8 * noise(x * 0.05, z * 0.05));
+      }
+    } else {
+      // ploughed bank: steep, lumpy, then falling back to the untouched snow
+      const br = bridges.length ? T.bridgeAt(s) : 0, open = Math.max(smooth(0, 14, W), br);
+      y += (smooth(bankAt, bankAt + 2.1, a) * (0.7 + bankK * 0.75 + (lump - 0.4) * 0.85 * fine) - 0.45 * smooth(bankAt + 2.3, bankAt + 7, a)) * (1 - open) * (1 - cut);
+      if (o > 0) {
+        const rough = noise.fbm(x * 0.022, z * 0.022, 3), forest = smooth(0, 46, o) * (1.5 + rough * 9) + o * 0.05;
+        const steep = sd === climbSide ? Math.min(o, 80) * 0.52 + rough * 8 * smooth(4, 40, o) + Math.max(0, o - 80) * 0.15 : -(smooth(2, 70, o) * 30 + Math.max(0, o - 60) * 0.1) + rough * 6 * smooth(6, 40, o);
+        const flat = W > 0 ? 0 : rough * 1.6 * smooth(0, 20, o);
+        y += (lerp(lerp(forest, steep, p.climb), flat, p.lake) + (lump - 0.5) * 0.5 * fine * (1 - open)) * (1 - flat2 * 0.9);
+      }
+      // the ravine under a bridge
+      if (br > 0 && a > 4.6) { const b = bridges[0], u = clamp((s - b.a) / (b.b - b.a), 0, 1); y -= smooth(4.7, 5.9 + a * 0.02, a) * (0.25 + 0.75 * Math.sin(Math.PI * u)) * 11 * br; }
+      if (W > 0) {
+        const out = a - W;                       // metres outside the shore line
+        y = lerp(y, lakeY + (out < 0 ? 0 : 0.5 * smooth(0, 5, out) + smooth(4, 70, out) * (2 + noise.fbm(x * 0.03, z * 0.03, 3) * 9)), smooth(0, 14, W));
+      }
     }
     // far from the road the hills round off, so the land never ends in a cut edge
     if (a > 95 && a > W + 60) y -= smooth(95, 165, a) * Math.max(0, y - base + 12);
     return y;
   };
+  // time of day along the course: [metres, time] (see shade.js)
+  const tod = (t) => (world === "desert" ? [[0, t], [canyon0, 0.22], [canyon1, 0.38], [(canyon1 + finish) / 2, 0.66], [finish, 1]]
+    : loop ? [[0, 0.40], [loop * 0.9, 0.50], [loop * 1.5, 0.585], [loop * 2, 0.70], [finish, 1]]
+    : [[0, t], [climb, 0.2 + t * 0.5], [crest, 0.43], [lake0, 0.505], [(lake0 + lake1) / 2, 0.565], [lake1, 0.65], [lake1 + 190, 0.80], [finish, 1]]);
+  T.todAt = (s, t0 = 0) => { const k = tod(t0); let i = 0; while (i < k.length - 2 && s > k[i + 1][0]) i++; return lerp(k[i][1], k[i + 1][1], clamp((s - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1)); };
+  T.ease = loop ? 1.05 : world === "desert" ? 1.015 : 1; // our own driver finds these easier than people do, so times get some air
+  T.gone = new Set(); T.knocked = []; // what has been driven over in this run
+  T.scenery = makeScenery(T);
   return T;
 }
 

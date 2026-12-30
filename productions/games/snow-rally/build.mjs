@@ -8,7 +8,8 @@ import path from "node:path";
 
 const here = path.dirname(new URL(import.meta.url).pathname), out = path.join(here, "build");
 rmSync(out, { recursive: true, force: true }); mkdirSync(path.join(out, "fonts"), { recursive: true });
-await build({ entryPoints: [path.join(here, "src/main.js")], bundle: true, minify: true, format: "esm", target: "es2022", outfile: path.join(out, "game.js"), legalComments: "none" });
+// splitting: another world's code is its own small file, fetched only when a course there is chosen
+await build({ entryPoints: { game: path.join(here, "src/main.js") }, bundle: true, splitting: true, minify: true, format: "esm", target: "es2022", outdir: out, chunkNames: "part-[hash]", legalComments: "none" });
 for (const f of ["index.html", "CREDITS.txt"]) cpSync(path.join(here, f), path.join(out, f));
 for (const f of readdirSync(path.join(here, "assets"))) cpSync(path.join(here, "assets", f), path.join(out, "fonts", f));
 const size = (d) => readdirSync(d).reduce((s, f) => { const p = path.join(d, f); return s + (statSync(p).isDirectory() ? size(p) : statSync(p).size); }, 0);

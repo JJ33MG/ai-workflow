@@ -26,6 +26,8 @@ export const platform = {
   },
   get active() { return ready; },
   get playing() { return playing; },
+  /** True while an ad really plays: the game stands still. */
+  get adPlaying() { return adOn; },
   /** The player's language from the portal (systemInfo.locale), e.g. "nl-BE"; null when there is no SDK. */
   locale: () => (ready ? safe(() => sdk().user.systemInfo?.locale) ?? null : null),
   loadingStart: () => ready && safe(() => sdk().game.loadingStart()),
@@ -48,8 +50,9 @@ export const platform = {
   midgameAd(then) {
     const s = sdk();
     if (!ready || !s?.ad?.requestAd) { then(); return; }
-    let done = false;
-    const end = () => { if (done) return; done = true; adOn = false; emitMute(); then(); };
+    // no answer within 8 s (a blocked or broken ad): the game goes on
+    let done = false; const wait = setTimeout(() => { if (!adOn) end(); }, 8000);
+    const end = () => { clearTimeout(wait); if (adOn) { adOn = false; emitMute(); } if (done) return; done = true; then(); };
     try {
       s.ad.requestAd("midgame", { adStarted: () => { adOn = true; emitMute(); }, adFinished: end, adError: end });
     } catch { end(); }

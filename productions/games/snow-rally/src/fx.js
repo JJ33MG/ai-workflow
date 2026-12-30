@@ -12,10 +12,10 @@ export class Spray {
     this.u = { ...U, uPx: { value: 800 }, uMap: { value: puff() }, uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector3(0, 0, 1) }, uHemi: { value: new THREE.Color() } };
     this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false,
       vertexShader: "attribute vec4 aD; uniform float uPx; varying float vA,vK; varying vec3 vW; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; float d=max(.1,-p.z); vec4 q=projectionMatrix*vec4(p.xy,min(-.3,p.z+aD.x*.75),1.); gl_Position.z=q.z/q.w*gl_Position.w; gl_PointSize=min(aD.x*uPx/d,360.); vA=aD.y*smoothstep(1.4,4.6,d); vK=aD.z; vW=(modelMatrix*vec4(position,1.)).xyz; }",
-      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uSunDir,uSunCol,uSkyAmb,uFogCol,uHeadDir; uniform vec4 uHead; uniform float uLamp,uFogDens; varying float vA,vK; varying vec3 vW;
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform vec3 uSunDir,uSunCol,uSkyAmb,uFogCol,uHeadDir,uDust; uniform vec4 uHead; uniform float uLamp,uFogDens; varying float vA,vK; varying vec3 vW;
         void main(){ vec2 c=gl_PointCoord; vec4 t; if(vK<4.){ vec2 o=vec2(mod(vK,2.),floor(vK/2.)); t=texture2D(uMap,(c+o)*.5); t.a=min(1.,t.a*1.5); } else { float r=length(c-.5)*2.; t=vec4(vec3(1.-.35*c.y),1.-smoothstep(.55,1.,r)); }
           vec3 rd=vW-cameraPosition; float dist=length(rd); rd/=dist; float back=pow(max(dot(rd,uSunDir),0.),6.);
-          vec3 col=t.rgb*(uSkyAmb*1.05+uSunCol*(.13+.42*back)); vec3 h=vW-uHead.xyz; float hd=length(h); float cone=smoothstep(.80,.97,dot(h/hd,uHeadDir)); col+=vec3(1.,.80,.52)*uLamp*uHead.w*cone*(5./(1.+hd*.35));
+          vec3 col=t.rgb*uDust*(uSkyAmb*1.05+uSunCol*(.13+.42*back)); vec3 h=vW-uHead.xyz; float hd=length(h); float cone=smoothstep(.80,.97,dot(h/hd,uHeadDir)); col+=vec3(1.,.80,.52)*uLamp*uHead.w*cone*(5./(1.+hd*.35));
           col=mix(col,uFogCol,1.-exp(-pow(dist*uFogDens,1.6))); gl_FragColor=vec4(col,t.a*vA); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
@@ -45,7 +45,7 @@ export function makeSnowfall(n = 1100) {
   const u = { ...U, uPx: { value: 800 }, uAmount: { value: 1 }, uHead: { value: new THREE.Vector4() }, uHeadDir: { value: new THREE.Vector3(0, 0, 1) } };
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: "uniform float uTime,uPx,uAmount,uLamp; uniform vec4 uHead; uniform vec3 uHeadDir; varying float vA,vH; void main(){ vec3 B=vec3(34.,16.,34.); vec3 q=position*B+vec3(sin(uTime*.7+position.y*20.)*.6+uTime*.9,-uTime*(1.3+position.x),cos(uTime*.6+position.x*20.)*.6); q=mod(q-cameraPosition,B)-B*.5; vec3 w=q+cameraPosition; vec4 p=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*p; float d=-p.z; gl_PointSize=clamp((.030+.030*position.z)*uPx/max(d,.4),1.,9.); vec3 h=w-uHead.xyz; float hd=length(h); vH=uLamp*uHead.w*smoothstep(.86,.98,dot(h/hd,uHeadDir))*(4./(1.+hd*.25)); vA=step(fract(position.x*7.+position.y*13.),uAmount)*smoothstep(1.2,3.5,d)*(1.-smoothstep(12.,17.,d)); }",
-    fragmentShader: "uniform vec3 uSkyAmb,uSunCol; varying float vA,vH; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(uSkyAmb*1.2+uSunCol*.22+vec3(1.,.82,.58)*vH,(1.-smoothstep(.3,1.,r))*vA*.8); }" }));
+    fragmentShader: "uniform vec3 uSkyAmb,uSunCol,uDust; varying float vA,vH; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(uDust*(uSkyAmb*1.2+uSunCol*.22)+vec3(1.,.82,.58)*vH,(1.-smoothstep(.3,1.,r))*vA*.8); }" }));
   m.frustumCulled = false; m.renderOrder = 6; m.u = u; return m;
 }
 
@@ -106,7 +106,7 @@ export class Post {
     this.bright = mk("uniform sampler2D t; uniform vec2 px; uniform float uExp; void main(){ vec3 c=min(texture2D(t,vUv+px*vec2(-1.,-1.)).rgb,8.)+min(texture2D(t,vUv+px*vec2(1.,-1.)).rgb,8.)+min(texture2D(t,vUv+px*vec2(-1.,1.)).rgb,8.)+min(texture2D(t,vUv+px*vec2(1.,1.)).rgb,8.); c*=.25*uExp; float l=max(c.r,max(c.g,c.b)); float sky=1.-.25*(texture2D(t,vUv+px*vec2(-1.,-1.)).a+texture2D(t,vUv+px*vec2(1.,-1.)).a+texture2D(t,vUv+px*vec2(-1.,1.)).a+texture2D(t,vUv+px*vec2(1.,1.)).a); gl_FragColor=vec4(c*smoothstep(.72,1.7,l),clamp(sky,0.,1.)); }", { t: { value: null }, px: { value: new THREE.Vector2() }, uExp: { value: 1 } });
     this.blur = mk("uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,vUv).rgb*.227; c+=(texture2D(t,vUv+d*1.385).rgb+texture2D(t,vUv-d*1.385).rgb)*.316; c+=(texture2D(t,vUv+d*3.231).rgb+texture2D(t,vUv-d*3.231).rgb)*.070; gl_FragColor=vec4(c,1.); }", { t: { value: null }, d: { value: new THREE.Vector2() } });
     this.shaft = mk("uniform sampler2D t; uniform vec2 sun; void main(){ vec2 d=(sun-vUv)/14.*.72; vec2 p=vUv+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)*.9; vec3 c=vec3(0.); float w=1.; for(int i=0;i<14;i++){ vec4 q=texture2D(t,p); c+=q.rgb*q.a*w; w*=.92; p+=d; } gl_FragColor=vec4(c/9.,1.); }", { t: { value: null }, sun: { value: new THREE.Vector2() } });
-    this.final = mk(/* glsl */`uniform sampler2D t,tB,tC,tS; uniform float uExp,uSpeed,uTime,uNight,uAsp,uBloom,uShaft,uHit; uniform vec2 uVp; uniform vec3 uShaftCol;
+    this.final = mk(/* glsl */`uniform sampler2D t,tB,tC,tS; uniform float uExp,uSpeed,uTime,uNight,uAsp,uBloom,uShaft,uHit; uniform vec2 uVp; uniform vec3 uShaftCol,uDust;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){ vec2 q=vUv-uVp; vec2 qa=q*vec2(uAsp,1.); float r=length(qa/vec2(max(uAsp,1.),1.));
@@ -121,9 +121,9 @@ export class Post {
         c=aces(c*.80);
         // grade: warm lights, cold shadows, a little film contrast
         float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.06); c+=mix(vec3(-.006,.004,.020),vec3(.026,.008,-.022),smoothstep(.08,.85,l))*(1.-.35*uNight); c=mix(c,c*c*(3.-2.*c),.30);
-        float v=length((vUv-.5)*vec2(min(uAsp,1.25),1.)); c*=1.-smoothstep(.42,1.02,v)*.52; c=mix(c,vec3(.93,.96,1.),uHit*smoothstep(.25,.9,v)*.6);
+        float v=length((vUv-.5)*vec2(min(uAsp,1.25),1.)); c*=1.-smoothstep(.42,1.02,v)*.52; c=mix(c,vec3(.93,.96,1.)*sqrt(uDust),uHit*smoothstep(.25,.9,v)*.6);
         c=pow(max(c,0.),vec3(1./2.2)); c+=(hash(gl_FragCoord.xy*.7+uTime*3.)-.5)*.018; gl_FragColor=vec4(c,1.); }`,
-    { t: { value: null }, tB: { value: null }, tC: { value: null }, tS: { value: null }, uExp: { value: 1 }, uSpeed: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uAsp: { value: 1 }, uBloom: { value: 1 }, uShaft: { value: 1 }, uHit: { value: 0 }, uVp: { value: new THREE.Vector2(0.5, 0.55) }, uShaftCol: { value: new THREE.Color("#ffd9ac") } }, { BLUR: 8 });
+    { t: { value: null }, tB: { value: null }, tC: { value: null }, tS: { value: null }, uExp: { value: 1 }, uSpeed: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uAsp: { value: 1 }, uBloom: { value: 1 }, uShaft: { value: 1 }, uHit: { value: 0 }, uDust: U.uDust, uVp: { value: new THREE.Vector2(0.5, 0.55) }, uShaftCol: { value: new THREE.Color("#ffd9ac") } }, { BLUR: 8 });
     this.black = new THREE.DataTexture(new Uint8Array(4), 1, 1); this.black.needsUpdate = true;
   }
   setup(w, h, { msaa, bloom, shafts, blur }) {
