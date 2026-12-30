@@ -12,7 +12,7 @@ export const COURSES = {
   // ---- snow
   aurora: { name: "Aurora Pass", world: "snow", moment: "Race across a frozen lake", seed: 29, fog: 1, snow: 0.4 },
   ring: { name: "Birchwood Ring", fair: { beginner: 1.01, amateur: 1.012, professional: 1.02 }, world: "snow", moment: "Through the ice tunnel, 3 laps", seed: 3, laps: 3, fog: 1.15, snow: 0.6, tunnels: [{ kind: "ice", len: 52, find: [560, 1040] }] },
-  slope: { name: "Thunder Slope", fair: { beginner: 1.055, amateur: 1.025, professional: 1.07 }, world: "snow", moment: "Outrun an avalanche", seed: 41, fog: 1.1, snow: 0.8, tod: [[0, 0.02], [0.45, 0.22], [0.8, 0.40], [1, 0.52]],
+  slope: { name: "Thunder Slope", fair: { beginner: 1.055, amateur: 1.05, professional: 1.07 }, world: "snow", moment: "Outrun an avalanche", seed: 41, fog: 1.1, snow: 0.8, tod: [[0, 0.02], [0.45, 0.22], [0.8, 0.40], [1, 0.52]],
     plan: [T(110, [105, 125], [22, 32], 1), ["jump", 2.6], ["grade", 34, 620], T(560, [86, 118], [38, 66]), ["jump", 3.0, 26, 54, 122], T(180, [88, 110], [44, 70]), ["grade", -44, 640], ["slide"], T(560, [118, 150], [26, 44], 0.2), ["slideEnd"], ["jump", 3.1, 26, 60, 128], T(420, [84, 112], [44, 76]), ["row", 3, 1.75, 46], T(260, [90, 118], [40, 66]), ["jump", 3.0, 26, 52, 122]] },
   // ---- desert
   canyon: { name: "Red Kite Canyon", world: "desert", moment: "Fly over the canyon", seed: 7, fog: 1, snow: 0.05 },
@@ -30,7 +30,7 @@ export const COURSES = {
   // ---- volcano
   leap: { name: "Cinder Leap", fair: { beginner: 1.008, amateur: 1.06, professional: 1.022 }, world: "volcano", moment: "The giant leap down to the sea", seed: 17, fog: 0.8, snow: 0.1, start: 78, tod: [[0, 0], [0.5, 0.35], [1, 0.72]],
     plan: [T(110, [110, 128], [22, 32], 1), ["jump", 2.7], T(520, [96, 128], [38, 66]), ["jump", 3.0, 26, 52, 118], T(300, [92, 120], [40, 68]), ["drop", { h: 3.3, up: 34, fall: 46, len: 172 }], T(500, [94, 124], [42, 74]), ["grade", -18, 520], ["row", 3, 1.8, 47], T(420, [90, 120], [42, 74]), ["jump", 3.2, 26, 54, 126], T(180, [100, 124], [32, 54])] },
-  gorge: { name: "Gull Gorge", fair: { beginner: 1.045, amateur: 1.028, professional: 1.05 }, world: "volcano", moment: "A rope bridge high above the sea", seed: 37, fog: 0.85, snow: 0.05, start: 40, tod: [[0, 0.24], [0.5, 0.60], [1, 0.92]],
+  gorge: { name: "Gull Gorge", fair: { beginner: 1.045, amateur: 1.045, professional: 1.05 }, world: "volcano", moment: "A rope bridge high above the sea", seed: 37, fog: 0.85, snow: 0.05, start: 40, tod: [[0, 0.24], [0.5, 0.60], [1, 0.92]],
     plan: [T(110, [110, 128], [22, 32], 1), ["jump", 2.8], T(420, [92, 124], [40, 70]), ["row", 2, 2.1, 58], T(420, [90, 120], [42, 74]), ["bridge", 128, 46], T(420, [88, 118], [44, 76]), ["jump", 3.1, 26, 54, 124], ["grade", -24, 620], T(520, [88, 118], [42, 76]), ["jump", 3.0, 26, 52, 118], T(260, [96, 122], [34, 60])] },
   crater: { name: "Crater Ring", fair: { beginner: 0.961, amateur: 0.989, professional: 0.97 }, world: "volcano", moment: "Jump the lava river, 3 laps", seed: 33, laps: 3, fog: 1.1, snow: 0.35, lava: true, tod: [[0, 0.62], [0.35, 0.8], [0.7, 0.95], [1, 1]],
     pts: [[0, 0], [0, 110], [0, 205], [-28, 268], [-92, 276], [-126, 226], [-170, 196], [-222, 176], [-240, 112], [-240, 10], [-240, -90], [-214, -164], [-150, -196], [-96, -170], [-44, -178], [-8, -110]], gaps: [{ w: 17, h: 3.7, up: 32, depth: 5, floor: "lava", find: [480, 900] }], jumps: [{ h: 2.5, up: 22, down: 44, s: 124 }] },

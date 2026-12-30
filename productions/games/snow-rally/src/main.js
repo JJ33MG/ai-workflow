@@ -13,6 +13,12 @@ import { platform } from "./platform.js";
 import { LABEL } from "./scenery.js";
 import { rolled } from "./contact.js";
 import { COURSES, ORDER, WORLDS, courseOf } from "./courses.js";
+import { openSave } from "./save.js";
+import { makeCareerUI, CSS as CAREER_CSS } from "./career-ui.js";
+import { standings, eventOf } from "./career.js";
+import { newGarage, cleanGarage, specOf, liveryOf, award, countMedals, hasNew, carOf } from "./garage.js";
+import { makeGarageUI, CSS as GARAGE_CSS } from "./garage-ui.js";
+import { shapeOf } from "./bodies.js";
 
 const $ = (id) => document.getElementById(id), body = document.body, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
@@ -68,7 +74,15 @@ function watchFrames(ms) {
 
 // ---------------------------------------------------------------- the stage
 let T = null, world = null, stage = null, state = "load", envs = [], envsOf = {}, weather = { fog: 1, snow: 0.5 }, driver = null, corners = [], envTex = null;
-const cars = LIVERIES.map((l) => makeCarModel(l)); cars.forEach((c) => scene.add(c.root));
+// the career and the garage live in one save; `tour` is the career round that is on the road now (null = a single race)
+let app = null, garage = newGarage(), tour = null, careerUI = null, garageUI = null, menu = "home";
+const cars = LIVERIES.map((l) => makeCarModel(l)), dressed = LIVERIES.map((l) => JSON.stringify(l)); cars.forEach((c) => scene.add(c.root));
+/** Puts another body or paint on car i, only when it really changes. */
+function dress(i, l) {
+  const k = JSON.stringify(l); if (dressed[i] === k) return; dressed[i] = k; const old = cars[i]; scene.remove(old.root); old.free();
+  cars[i] = makeCarModel(l.car ? { ...l, shape: shapeOf(l.car) } : l); scene.add(cars[i].root);
+}
+const dressAll = () => { dress(0, liveryOf(garage)); for (let i = 1; i < 5; i++) dress(i, tour?.drivers[i - 1]?.livery ?? LIVERIES[i]); };
 const ghostCar = makeCarModel(LIVERIES[0], { ghost: true }); scene.add(ghostCar.root); ghostCar.root.visible = false;
 let level = "beginner", chosen = "aurora", tab = "snow"; // tab: the world whose courses the menu shows
 // each world's look is a small file of its own, fetched the first time it is chosen (the literal paths let the build split them)
@@ -118,18 +132,40 @@ let me, prev, rivals = [], prevR = [], time = 0, count = 0, countShown = 0, acc 
 const cam = { a: 0, x: 0, y: 0, z: 0, fov: 62, shake: 0, roll: 0, lookY: 0, init: false };
 const bestKey = (key = stage.key, lv = level) => `best.${key}.${lv}`, medalKey = (key, lv = level) => `medal.${key}.${lv}`;
 function reset() {
-  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; me = makeCar(T, T.start, 2.1); me.ground = undefined; prev = { ...me }; rivals = makeRivals(T, stage.ref, stage.seed, level); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
+  resetField(T, level); world.items.reset(level); world.moments?.reset(); wet = 0; dressAll(); me = makeCar(T, T.start, 2.1, specOf(garage, stage.world)); me.ground = undefined; prev = { ...me }; rivals = tour ? makeRivals(T, stage.ref, tour.seed, level, 4, tour.drivers) : makeRivals(T, stage.ref, stage.seed, level); rivals.forEach((a) => (a.v = 0)); driver = makeDriver(T, { mu: 15.5, skill: 0.95, far: 0.7, gain: 4, damp: 0.3, list: rivals }); time = 0; stepRivals(rivals, me, T, 0, 0); prevR = rivals.map((a) => ({ ...a }));
   rec = new GhostRecorder(); best = load(bestKey(), null); if (!validGhost(best)) best = null; place = lastPlace = 5; fade = 0; lapShown = 1; result = null; hit = 0; noteI = 0; acc = 0; shownOver = false; body.classList.remove("over");
   spray.clear(); tracks.reset(); cam.init = false; $("delta").className = ""; $("flash").className = "sh"; $("note").className = "sh";
 }
 function begin() { if (adWait) return; audio.start(); reset(); state = "count"; count = 2.1; countShown = 4; body.className = body.className.replace(/\b(title|over)\b/g, "").trim(); body.classList.add("race"); platform.gameplay(false); hudLevel(); }
-async function play(kind) { audio.start(); chosen = kind; save("chosen", kind); if (stage?.key !== stageInfo(kind).key) { if ((await openStage(kind)) === false) { toTitle(); return; } } begin(); }
-function toTitle() { state = "title"; body.classList.add("title"); body.classList.remove("race", "over"); platform.gameplay(false); drawTitle(); reset(); }
+async function play(kind) { audio.start(); single(); chosen = kind; save("chosen", kind); if (stage?.key !== stageInfo(kind).key) { if ((await openStage(kind)) === false) { toTitle(); return; } } begin(); }
+function toTitle() { state = "title"; body.classList.add("title"); body.classList.remove("race", "over", "career", "garage"); platform.gameplay(false); drawTitle(); reset(); }
+/** The order on the road and a time for everybody: who is still driving gets the time their own pace gives. */
+function tourResult(t) {
+  const est = (a) => Math.max(t + 0.01, time + Math.max(0.02, (T.finish - a.s) / Math.max(8, (a.s - T.start) / Math.max(1, time)))), order = [];
+  for (const a of [...rivals].sort((x, y) => y.s - x.s)) order.push({ who: a.who, time: a.finished ?? est(a), est: a.finished == null, crashes: a.crashes, hits: a.hits, airBest: a.airBest });
+  const before = order.filter((c) => !c.est).sort((x, y) => x.time - y.time), after = order.filter((c) => c.est).sort((x, y) => x.time - y.time);
+  const cars = [...before, { who: "player", time: t, est: false, crashes: me.crashes, hits: me.hits, airBest: me.airBest }, ...after].map((c, i) => ({ ...c, place: i + 1 }));
+  return { course: stage.kind, level, seed: tour.seed, playerTime: t, playerPlace: before.length + 1, cars };
+}
+const medals = () => countMedals(load, ORDER, LEVEL_KEYS), ownLevel = () => (TIERS[load("level", "")] ? load("level", "") : "beginner");
+/** Drives the next round of the career; a new player starts one by pressing Race. */
+async function playTour() {
+  if (state === "load") return; audio.start(); if (!app.career) app.start(ownLevel()); if (app.career.phase === "end") { body.classList.remove("title"); careerUI.show(); return; } app.proceed(); await toRound(app.nextRace());
+}
+async function toRound(r) {
+  tour = r; level = r.level; menu = "home"; if (stage?.key !== stageInfo(r.course).key) { if ((await openStage(r.course)) === false) { single(); toTitle(); return; } } else stage.medals = medalTimes(stage.ref, level); begin();
+}
+/** Leaves the career round: a single race goes at the player's own level. */
+function single() { if (!tour) return; tour = null; level = ownLevel(); if (stage?.ref) stage.medals = medalTimes(stage.ref, level); }
+const start = () => (menu === "home" ? playTour() : play(chosen));
 function finish() {
   const t = time - (me.s - T.finish) / Math.max(5, me.speed), medal = medalFor(t, stage.medals), run = rec.pack(t), old = best, isBest = !old || t < old.time;
   result = { t, medal, isBest, old: old?.time ?? null, place, lead: T.finish - Math.max(...rivals.map((a) => a.s)) }; save(bestKey(), betterGhost(old, run));
   if (stage.kind === "daily") { const o = load("lastDaily", null); if (o && o !== stage.key) for (const l of LEVEL_KEYS) { platform.clear("rally." + bestKey(o, l)); platform.clear("rally." + medalKey(o, l)); } save("lastDaily", stage.key); }
   if (isBest) save(medalKey(stage.key), medal);
+  // everything that counts is saved here, at the line, before any screen or ad
+  if (tour) app.finishRace(tourResult(t));
+  const won = award(garage, medals()); result.unlocked = won.unlocked.map((k) => carOf(k).name); if (won.unlocked.length) app.setGarage((garage = won.garage));
   state = "done"; overAt = 1.5; audio.finish(medal); call(medal ? medal.toUpperCase() : "FINISH", medal); platform.gameplay(false); if (medal) platform.happytime();
 }
 
@@ -175,13 +211,13 @@ function input() {
 }
 addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault(); if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; keys.add(e.code);
-  if (e.code === "KeyM") toggleMute(); else if (state === "load") return;
-  else if (state === "title") { if (["ArrowUp", "KeyW", "Space"].includes(e.code) || (e.code === "Enter" && document.activeElement === body)) begin(); }
-  else if (e.code === "KeyR" || (state === "done" && shownOver && (e.code === "Space" || (e.code === "Enter" && document.activeElement === body)))) begin();
+  if (e.code === "KeyM") toggleMute(); else if (state === "load" || body.classList.contains("career") || body.classList.contains("garage")) return;
+  else if (state === "title") { if (["ArrowUp", "KeyW", "Space"].includes(e.code) || (e.code === "Enter" && document.activeElement === body)) start(); }
+  else if ((e.code === "KeyR" && !(tour && state === "done")) || (state === "done" && shownOver && (e.code === "Space" || (e.code === "Enter" && document.activeElement === body)))) begin();
 });
 addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => { keys.clear(); touches.clear(); }); addEventListener("contextmenu", (e) => e.preventDefault());
 const cv = renderer.domElement;
-cv.addEventListener("pointerdown", (e) => { audio.start(); if (e.pointerType === "mouse") { if (state === "title") begin(); return; } touchSeen = true; body.classList.add("touch"); if (state === "title") { begin(); return; } const s = e.clientX < innerWidth / 2 ? 1 : -1; if (![...touches.values()].length) lastSide = s; touches.set(e.pointerId, s); });
+cv.addEventListener("pointerdown", (e) => { audio.start(); const inMenu = state === "title" && body.classList.contains("title"); if (e.pointerType === "mouse") { if (inMenu) start(); return; } touchSeen = true; body.classList.add("touch"); if (inMenu) { start(); return; } const s = e.clientX < innerWidth / 2 ? 1 : -1; if (![...touches.values()].length) lastSide = s; touches.set(e.pointerId, s); });
 for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { touches.delete(e.pointerId); const l = [...touches.values()]; if (l.length === 1) lastSide = l[0]; });
 cv.addEventListener("pointermove", (e) => { if (touches.has(e.pointerId)) { const s = e.clientX < innerWidth / 2 ? 1 : -1; if (touches.size === 1) lastSide = s; touches.set(e.pointerId, s); } });
 for (const n of ["touchstart", "touchmove"]) cv.addEventListener(n, (e) => e.preventDefault(), { passive: false });
@@ -192,25 +228,32 @@ const medalIcon = (m) => svg(`<svg viewBox="0 0 32 32" aria-hidden="true"><path 
 const button = (cls, title, sub, fn, icon) => { const b = h("button", { className: "go " + cls, type: "button" }, h("div", {}, h("b", { textContent: title }), h("span", { textContent: sub }))); if (icon) b.append(h("div", { className: "md" }, icon)); b.onclick = () => { b.blur(); fn(); }; return b; };
 const left = () => { const m = Math.floor(untilNextDay() / 60000); return `${Math.floor(m / 60)} h ${m % 60} min`; };
 const seg = () => h("div", { id: "lv", role: "group", ariaLabel: "Level" }, ...LEVEL_KEYS.map((k) => { const b = h("button", { type: "button", className: k === level ? "on" : "", textContent: TIERS[k].name }); b.setAttribute("aria-pressed", String(k === level)); b.onclick = () => { b.blur(); setLevel(k); }; return b; }));
-function setLevel(k) { level = k; save("level", k); if (stage?.ref) { stage.medals = medalTimes(stage.ref, level); reset(); } drawTitle(); }
+function setLevel(k) { single(); level = k; save("level", k); if (menu === "home" && app.career && !app.career.results.length && app.career.season === 1) app.start(k); if (stage?.ref) { stage.medals = medalTimes(stage.ref, level); reset(); } drawTitle(); }
 /** The letters the player sees on the driving keys: WASD here, ZQSD on a French keyboard (the keys themselves go by position). */
 let letters = "W A S D"; navigator.keyboard?.getLayoutMap?.().then((m) => { const l = ["KeyW", "KeyA", "KeyS", "KeyD"].map((k) => m.get(k)?.toUpperCase()); if (l.every(Boolean)) { letters = l.join(" "); if (state === "title") drawTitle(); } }).catch(() => {});
-async function choose(kind) { audio.start(); chosen = kind; save("chosen", kind); await openStage(kind); toTitle(); }
+async function choose(kind) { audio.start(); single(); chosen = kind; save("chosen", kind); await openStage(kind); toTitle(); }
 function drawTitle() {
   const mine = (k) => { const i = stageInfo(k), b = load(bestKey(i.key), null); return { i, b: validGhost(b) ? b : null, m: load(medalKey(i.key), null) }; }, c = mine(chosen);
   const drive = phone || touchSeen ? h("div", { id: "keys", textContent: "Hold left or right to steer. Hold both to slide." }) : h("div", { id: "keys" }, h("kbd", { textContent: "↑ ← ↓ →" }), " or ", h("kbd", { textContent: letters }), " drive   ", h("kbd", { textContent: "Space" }), " slide   ", h("kbd", { textContent: "R" }), " restart");
   const tabs = h("div", { id: "worlds", role: "group", ariaLabel: "World" }, ...Object.entries(WORLDS).map(([k, name]) => { const b = h("button", { type: "button", className: k === tab ? "on" : "", textContent: name }); b.setAttribute("aria-pressed", String(k === tab)); b.onclick = () => { b.blur(); tab = k; drawTitle(); }; return b; }));
   const chips = h("div", { id: "chips" }, ...[...ORDER.filter((k) => COURSES[k].world === tab), "daily"].map((k) => { const x = mine(k), b = h("button", { type: "button", className: k === chosen ? "on" : "" }, h("b", { textContent: k === "daily" ? "Today’s stage" : x.i.name }), h("span", { textContent: k === "daily" ? `New in ${left()}` : x.i.note }), medalIcon(x.m)); b.onclick = () => { b.blur(); if (k !== chosen) choose(k); }; return b; }));
-  $("menu").replaceChildren(button("main", "Race", c.b ? `${c.i.name}, your best ${formatTime(c.b.time)}` : `${c.i.name}, 4 rivals`, () => play(chosen), medalIcon(c.m)), seg(), h("div", { id: "pick" }, tabs, chips), drive);
+  if (menu === "single") { $("menu").replaceChildren(button("main", "Race", c.b ? `${c.i.name}, your best ${formatTime(c.b.time)}` : `${c.i.name}, 4 rivals`, () => play(chosen), medalIcon(c.m)), seg(), h("div", { id: "pick" }, tabs, chips), h("div", { className: "row" }, button("small", "Back", "To your season", () => { menu = "home"; drawTitle(); }))); return; }
+  const k = app.career, fresh = !k || (k.season === 1 && !k.results.length), r = k && k.phase !== "end" ? app.nextRace() : null, at = k ? standings(k).find((x) => x.id === "player").place : 5;
+  const line = !k ? "Round 1 of your first season" : !r ? `Season ${k.season} is over, see the winner` : `Round ${r.round + 1} of ${r.rounds}, ${eventOf(r.course).name}${k.results.length ? `. You are ${["1st", "2nd", "3rd", "4th", "5th"][at - 1]}` : ""}`;
+  const away = (ui) => () => { body.classList.remove("title"); ui.show(); };
+  // a new player picks the level here, until the first round is driven
+  $("menu").replaceChildren(button("main", "Race", line, playTour), ...(fresh ? [seg()] : []),
+    h("div", { className: "row" }, button("small", "Season", k ? `${TIERS[k.level].name}, season ${k.season}` : "Rounds and rivals", away(careerUI)), button("small", "Garage", hasNew(garage) ? "A new car is waiting" : carOf(garage.car).name, away(garageUI)), button("small", "Single race", "12 courses, 3 levels", () => { menu = "single"; single(); drawTitle(); })), drive);
 }
 function showOver() {
+  if (tour) { shownOver = true; body.classList.remove("race"); careerUI.show({ time: result.t, medal: result.medal, isBest: result.isBest, unlocked: result.unlocked }); return; }
   const r = result, m = stage.medals, nx = nextMedal(r.t, m), nth = ["1st", "2nd", "3rd", "4th", "5th"][r.place - 1]; shownOver = true;
   const a = r.old == null ? "First time on the board." : r.isBest ? `New best, ${(r.old - r.t).toFixed(2)} s faster.` : `${(r.t - r.old).toFixed(2)} s behind your best.`, b = nx ? `${nx.missing.toFixed(2)} s to ${nx.medal}.` : "Gold. Beat your own ghost.";
   const up = LEVEL_KEYS[LEVEL_KEYS.indexOf(level) + 1], list = ORDER, nextC = list[(list.indexOf(stage.kind) + 1) % list.length];
   // a clear win: the next level is the first button, so nobody has to look for a real fight
   const clear = r.place === 1 && up && r.lead > 100, again = (cls) => button(cls, "Again", r.isBest ? "Race your new ghost" : "Chase your ghost", begin), climb = (cls) => button(cls, `Try ${TIERS[up].name}`, "Faster rivals, fewer mistakes", () => { setLevel(up); begin(); });
   const first = clear ? climb("main") : again("main"), second = clear ? again("") : r.place === 1 && up ? climb("") : button("", COURSES[nextC].name, COURSES[nextC].moment, () => play(nextC));
-  $("card").replaceChildren(h("h2", { textContent: `${stage.name}, ${TIERS[level].name}, ${nth} of 5` }), h("div", { id: "rt", className: "sh", textContent: formatTime(r.t) }), h("div", { id: "rl", textContent: `${a} ${b}` }),
+  $("card").replaceChildren(h("h2", { textContent: `${stage.name}, ${TIERS[level].name}, ${nth} of 5` }), h("div", { id: "rt", className: "sh", textContent: formatTime(r.t) }), h("div", { id: "rl", textContent: `${result.unlocked.length ? `New car: ${result.unlocked.join(", ")}. ` : ""}${a} ${b}` }),
     h("div", { id: "medals" }, ...["gold", "silver", "bronze"].map((k) => h("div", { className: r.t <= m[k] ? "got" : "" }, medalIcon(k), formatTime(m[k])))),
     h("div", { className: "row" }, first, second, button("small", "Courses", "12 courses in 4 worlds", toTitle)));
   body.classList.remove("race"); body.classList.add("over");
@@ -226,7 +269,7 @@ let callTimer = 0; function call(t, medal) { const c = $("call"); c.textContent 
 function flash(t) { $("flash").textContent = t; $("flash").classList.add("on"); flashT = 1.3; }
 const icon = { on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" stroke="none"/><path d="M16 8.5a5 5 0 0 1 0 7M18.7 5.8a9 9 0 0 1 0 12.4"/></svg>', off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" stroke="none"/><path d="m16 9 6 6m0-6-6 6"/></svg>' };
 const drawMute = () => $("mute").replaceChildren(svg(audio.muted ? icon.off : icon.on)); function toggleMute() { audio.setMuted(!audio.muted); save("muted", audio.muted); drawMute(); }
-$("mute").onclick = () => { $("mute").blur(); toggleMute(); }; $("again").onclick = () => { $("again").blur(); if (state !== "load") begin(); };
+$("mute").onclick = () => { $("mute").blur(); toggleMute(); }; $("again").onclick = () => { $("again").blur(); if (state !== "load" && !(tour && state === "done")) begin(); };
 
 for (let i = 0; i < 14; i++) $("rev").append(h("i", { className: i > 11 ? "r" : i > 8 ? "h" : "" }));
 const dots = LIVERIES.slice(1).map(() => h("b")), gDot = h("b", { className: "g" }); $("line").append(...dots, gDot);
@@ -347,6 +390,11 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && 
   if (q.has("q")) Q.level = clamp(Number(q.get("q")), 0, 3); if (phone) body.classList.add("touch"), (touchSeen = true);
   try { await document.fonts.load('italic 700 40px "Barlow Condensed"'); await document.fonts.ready; } catch { /* system font */ }
   level = LEVEL_KEYS.includes(q.get("level")) ? q.get("level") : TIERS[load("level", "")] ? load("level", "") : "beginner"; const want = q.get("stage") ?? load("chosen", "aurora"); chosen = want === "daily" || COURSES[want] ? want : "aurora"; tab = COURSES[chosen]?.world ?? "snow";
+  document.head.append(h("style", { textContent: CAREER_CSS + GARAGE_CSS }));
+  app = openSave({ load, save }, { local: (k) => localStorage.getItem("rally." + k) }); garage = cleanGarage(app.garage); { const w = award(garage, medals()); garage = w.garage; }
+  careerUI = makeCareerUI({ app, courses: COURSES, onRace: toRound, onExit: toTitle }); garageUI = makeGarageUI({ get: () => garage, set: (g) => { garage = g; app.setGarage(g); }, progress: medals, onChange: () => dressAll(), onExit: toTitle });
+  // the course of the next round is ready behind the start screen, so Race starts at once
+  if (!q.has("stage")) { const r = app.nextRace(); chosen = r?.course ?? (app.career ? chosen : "aurora"); tab = COURSES[chosen]?.world ?? "snow"; }
   await openStage(chosen); state = "title"; drawTitle(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { order: ORDER, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { order: ORDER, get app() { return app; }, get garage() { return garage; }, get tour() { return tour; }, playTour, get result() { return result; }, choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();
