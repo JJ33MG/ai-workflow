@@ -244,7 +244,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     // The state of 30 Dec: counted as an answer by the old reader.
     await db.crashLead.updateMany({ where: { email: "info@b-law.test" }, data: { status: "replied" } });
     await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "info@b-law.test", kind: "reply", detail: "" } });
-    const item = (kind: string) => ({ key: kind, at: WED.toISOString(), folder: "inbox", from: "info@b-law.test", subject: "", text: "", kind });
+    const item = (kind: string) => ({ key: kind, at: WED.toISOString(), folder: "inbox", from: "kelly@b-law.test", subject: "", text: "", kind });
     await setSetting("crash.post", { items: [item("auto_reply"), item("person")] });
     expect(await ci.undoAutoReplies()).toBe(0);          // a person wrote too: that answer stands
     await setSetting("crash.post", { items: [item("auto_reply")] });

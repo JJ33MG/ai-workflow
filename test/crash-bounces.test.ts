@@ -110,6 +110,9 @@ describe("prevention: which addresses go first", () => {
     const real = bounceBuckets([...at("google", link, 22, 0), ...at("google", foot, 9, 0), ...at("google", ld, 9, 1), ...at("google", "zichtbare tekst op /", 3, 0), ...at("microsoft", link, 17, 1), ...at("microsoft", foot, 7, 1), ...at("microsoft", ld, 7, 2)]);
     expect([link, foot, ld, null].map((s) => holdForHost("google", real, s))).toEqual([false, false, true, true]);
     expect(holdForHost("microsoft", real, link)).toBe(true);
+    // The same evening 1 of 32 linked ones came back (3%): still on. At 2 of 32 (6%) they wait too.
+    const back = (n: number) => bounceBuckets([...at("google", link, 23, n), ...at("google", foot, 9, 0), ...at("google", ld, 9, 1), ...at("microsoft", link, 17, 3), ...at("microsoft", ld, 7, 2)]);
+    expect([1, 2].map((n) => holdForHost("google", back(n), link))).toEqual([false, true]);
     // Once the total is down to 5% again, everyone may get mail again (risk order and the pause rules stay).
     expect(holdForHost("microsoft", bounceBuckets([...rows("google", 130, 0), ...rows("microsoft", 32, 4)]))).toBe(false);
     // A few mails prove nothing: the rule needs 50 sent.

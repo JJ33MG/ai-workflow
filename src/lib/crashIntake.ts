@@ -126,14 +126,18 @@ export const realImapReader: ImapReader = { read: async (m) => (await import("./
 export async function undoAutoReplies(): Promise<number> {
   const { POST_KEY } = await import("./crashPost.js");
   const items = (await getSetting<{ items?: { from: string; kind: string }[] }>(POST_KEY))?.items ?? [];
-  const people = new Set(items.filter((i) => i.kind === "person" || i.kind === "unsubscribe").map((i) => i.from.toLowerCase()));
+  // By firm, not by address: we write to info@, the away message comes from the lawyer's own address.
+  const firm = (a: string) => { const k = firmKey(a); return "domain" in k ? `@${k.domain}` : a.toLowerCase(); };
+  const people = new Set(items.filter((i) => i.kind === "person" || i.kind === "unsubscribe").map((i) => firm(i.from)));
   let n = 0;
-  for (const from of new Set(items.filter((i) => i.kind === "auto_reply").map((i) => i.from.toLowerCase()))) {
+  for (const from of new Set(items.filter((i) => i.kind === "auto_reply").map((i) => firm(i.from)))) {
     if (people.has(from)) continue;
-    const r = await db.crashLead.updateMany({ where: { email: from, status: "replied" }, data: { status: "sent" } });
-    if (!r.count) continue;
-    await db.crashSendEvent.deleteMany({ where: { recipient: from, kind: "reply" } });
-    n += r.count;
+    const leads = await db.crashLead.findMany({ where: { email: from[0] === "@" ? { endsWith: from } : from, status: "replied" }, select: { id: true, email: true } });
+    for (const l of leads) {
+      await db.crashLead.update({ where: { id: l.id }, data: { status: "sent" } });
+      await db.crashSendEvent.deleteMany({ where: { recipient: l.email, kind: "reply" } });
+    }
+    n += leads.length;
   }
   return n;
 }

@@ -154,6 +154,7 @@ export const LEARNED_BAD = 0.2;
 /** A mail provider our numbers prove safe: at least 20 sent, at most 2% bounced (28 Dec: Google 0 of 21). */
 export const PROVEN_MIN = 20;
 export const PROVEN_GOOD = 0.02;
+export const LINKED_GOOD = 0.04;
 
 const isLinked = (kind: string) => kind === "mailto" || kind === "footer-mailto";
 const hostTotals = (mailHost: string | null | undefined, buckets: Bucket[]) =>
@@ -189,7 +190,8 @@ export function sendRisk(lead: { email: string; mailHost?: string | null; addres
  * is back under 5%.
  * 30 Dec: one mail back at Google (1 of 43, an address only its structured data named) held every Google firm, so nearly
  * nothing would leave on 4 January. An address the firm itself links (mailto) is judged on the linked ones of its
- * provider (Google: 31 of 31 arrived); at least 20 of those, at most 2% back.
+ * provider: at least 20 of those, at most 4% back. Not 2%: with some 30 sent that means not a single one, and that
+ * evening the first of 32 came back. The brakes stay: 3 in 24 hours pauses the mailbox, 5% in 7 days pauses everything.
  */
 export const HOLD_MIN = 50;
 export const HOLD_RATE = 0.05;
@@ -199,7 +201,7 @@ export function holdForHost(mailHost: string | null | undefined, buckets: Bucket
   if (all.sent < HOLD_MIN || all.bounced / all.sent <= HOLD_RATE) return false;
   if (mailHost && isLinked(sourceKind(addressSource))) {
     const l = hostTotals(mailHost, buckets.filter((b) => isLinked(b.key.slice(b.key.lastIndexOf("|") + 1))));
-    if (l.sent >= PROVEN_MIN && l.bounced / l.sent <= PROVEN_GOOD) return false;
+    if (l.sent >= PROVEN_MIN && l.bounced / l.sent <= LINKED_GOOD) return false;
   }
   const h = hostTotals(mailHost, buckets);
   return !(mailHost && h.sent >= LEARNED_MIN && h.bounced / h.sent <= PROVEN_GOOD);
