@@ -155,7 +155,8 @@ describe("the Dutch pages", () => {
   });
   it("is Dutch throughout, in hectares: no English sentence, euro amount or acre", () => {
     for (const [p, h] of Object.entries(pages)) {
-      const main = textOf(h.slice(h.indexOf("<main"), h.indexOf("</main>")));
+      // The house film's credits are the English ones on the film itself, marked as such.
+      const main = textOf(h.slice(h.indexOf("<main"), h.indexOf("</main>")).replace(/<span lang="en">[\s\S]*?<\/span>/g, " "));
       expect(main, p).not.toMatch(/\b(the|your|within|hours|with|acres?|feet|ft)\b/i); expect(h, p).not.toMatch(/€\s?\d/);
       expect(h, p).not.toMatch(/\$\{|undefined|NaN|\[object /); expect(main, p).not.toMatch(/—|gegarandeerd|garantie|\breviews?\b|klanten zeggen/i);
       for (const v of h.matchAll(/\b(?:aria-label|alt|placeholder)="([^"]+)"/g)) if (v[1] !== "English") expect(v[1], p).not.toMatch(ENGLISH);
@@ -181,9 +182,9 @@ describe("the Dutch pages", () => {
     const f = pages["/nl/bestellen"];
     const opts = (id: string) => [...(new RegExp(`<select[^>]*id="${id}"[\\s\\S]*?</select>`).exec(f)?.[0] ?? "").matchAll(/<option value="([^"]+)"(?: data-price="([^"]*)")?/g)].map((m) => [m[1], m[2]]);
     expect(f).toMatch(/<form id="order-form"[^>]*data-lang="nl"/); expect(f).toContain('data-symbol="$"');
-    expect(opts("f-package").length).toBe(7); expect(opts("f-role").length).toBeGreaterThanOrEqual(5); expect(opts("f-country").map((o) => o[0]).slice(0, 2)).toEqual(["Belgium", "Netherlands"]);
+    expect(opts("f-package").length).toBe(8); expect(opts("f-role").length).toBeGreaterThanOrEqual(5); expect(opts("f-country").map((o) => o[0]).slice(0, 2)).toEqual(["Belgium", "Netherlands"]);
     for (const [p, price] of opts("f-package")) {
-      const o = order({ package: p });
+      const o = order({ package: p, ...(p === "home_inside" ? { address: "Dorpsstraat 1, Zwalm", photoRights: true } : {}) });
       if (price) expect(pf.priceOf(o), p).toBe(Number(price) ? `$${price}${p === "plan5" ? " per maand" : ""}` : "gratis");
     }
     for (const [r] of opts("f-role")) expect(order({ role: r }).role === "other", r).toBe(r === "other");
@@ -222,7 +223,7 @@ describe("the Dutch pages", () => {
     for (const u of dutch) { expect(all, u).toContain(u); if (u.endsWith(".pdf")) expect(existsSync(SITE + u), u).toBe(true); }
     for (const u of english) expect(all, u).not.toContain(u);
     for (const p of ["/", "/examples"]) { const h = read0(p)!; for (const u of dutch) expect(h, `${p} ${u}`).not.toContain(u); expect(h).not.toContain("-poster-nl.jpg"); }
-    for (const m of all.matchAll(/poster="([^"]+)"/g)) expect(m[1]).toMatch(/-poster-nl\.jpg$/);
+    for (const m of all.matchAll(/poster="([^"]+)"/g)) expect(m[1]).toMatch(/-poster-nl\.jpg$|^\/img\/house\/poster\.jpg$/);
     expect(EXAMPLES_NL.tieltwinge.sheet).toBeNull();                                      // a home's sheet names its address
   });
   it("the home gives its municipality only", () => {
@@ -236,7 +237,7 @@ describe("the Dutch pages", () => {
       expect(t, p).toMatch(/vervult de informatieplicht niet/); expect(t, p).toMatch(/P-score/); expect(t, p).toMatch(/bodemattest/); expect(t, p).toMatch(/geen opmeting/);
       for (const m of t.matchAll(/[^.]*\b[PG]-score[^.]*\./g)) expect(m[0], p).toMatch(/\b(niet|geen|nooit|gratis overstromingsrapport)\b/);
     }
-    for (const p of ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/bestellen"]) expect(textOf(pages[p]), p).not.toMatch(/in het Engels|PDF, Engels/);
+    for (const p of ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/bestellen"]) expect(textOf(pages[p]).replace("De tekst in deze film is in het Engels.", ""), p).not.toMatch(/in het Engels|PDF, Engels/); // only the house example is English
     expect(textOf(pages["/nl"])).toMatch(/In het Nederlands, voor elk perceel in Vlaanderen en Nederland/);
     for (const [p, h] of Object.entries(pages)) expect(textOf(h), p).not.toMatch(/\bbtw\b/i);
     expect(textOf(pages["/nl"])).toMatch(/Wallonië en Brussel/);

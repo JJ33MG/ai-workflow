@@ -1,4 +1,6 @@
 # Titles and thumbnails (chosen 29 Dec)
+
+**30 Dec, Jarne: the thumbnail comes after the film is finished and shows all four rulers. The one-king thumbnails below are dropped; the titles stay.**
 1. **4 Rulers. Whose Ending Was Worse?** = the title.
    Thumbnail: William's huge body wedged in a much too small stone coffin. Words: DIDN'T FIT.
 2. **They Hid This Emperor Behind Dead Fish** = second title for YouTube's own test. Words: SMELLS FINE.

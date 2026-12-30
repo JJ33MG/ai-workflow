@@ -15,22 +15,20 @@ const textOf = (h: string) => h.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").r
 const FILM = { wide: "https://ai-workflow-production-4c95.up.railway.app/files/videos/aaaaaaaaaaaaaaaa.mp4", tall: "https://ai-workflow-production-4c95.up.railway.app/files/videos/bbbbbbbbbbbbbbbb.mp4", poster: "/img/house/poster.jpg", seconds: 80, made: "2026-12-30", credit: "Drawings: HABS FL-612-A, Library of Congress" };
 const build = (out: string, env: Record<string, string>) => spawnSync(process.execPath, [`${BUILD}/build.mjs`], { env: { ...process.env, PF_SITE: out, ...env }, encoding: "utf8" });
 
-describe("while the house film is off", () => {
-  it("nothing of it can be seen or ordered on the built site", () => {
-    expect(HOUSE.live, "live: rebuild the site and change this test on purpose").toBe(false);
-    for (const p of ["send-photos", "nl/fotos-sturen", "nl/woningvideo", "js/house.js"]) expect(existsSync(`${SITE}/${p}`), p).toBe(false);
-    for (const f of files(SITE).filter((x) => /\.(html|js|xml)$/.test(x))) {
-      expect(readFileSync(`${SITE}/${f}`, "utf8"), f).not.toMatch(/home_inside|house film|woningfilm|send-photos|fotos-sturen|photoRights" type|museum house|48 hours|48 uur/i);
+describe("the live site (on since 30 Dec 2026)", () => {
+  const live = (p: string) => readFileSync(`${SITE}/${p}/index.html`, "utf8");
+  it("has the film, its pages, its price and the option on both forms", () => {
+    expect(HOUSE.live, "off: rebuild the site and change this test on purpose").toBe(true);
+    for (const p of ["send-photos", "nl/fotos-sturen", "nl/woningvideo", "real-estate-flyover-video"]) expect(existsSync(`${SITE}/${p}/index.html`), p).toBe(true);
+    expect(existsSync(`${SITE}/js/house.js`)).toBe(true);
+    for (const p of [".", "examples", "real-estate-flyover-video", "nl", "nl/woningvideo"]) {
+      expect(live(p), p).toContain("/files/videos/9d42c65c03761d6a.mp4"); expect(live(p), p).toContain("Library of Congress"); expect(live(p), p).toMatch(/museum house|museumhuis/);
     }
+    for (const p of ["order", "nl/bestellen"]) expect(live(p), p).toContain("home_inside");
+    expect(textOf(live("pricing"))).toContain(`$${HOUSE.price}`);
   });
-  it("the server refuses such an order too", () => {
-    expect(validateOrder({ name: "A B", email: "a@example.com", role: "agent", country: "United States", address: "1 Main St", package: HOUSE_PACKAGE, consent: true, photoRights: true }).ok).toBe(false);
-  });
-  it("the house page and the free still speak of homes without promising the inside", () => {
-    const h = textOf(readFileSync(`${SITE}/real-estate-flyover-video/index.html`, "utf8")), f = textOf(readFileSync(`${SITE}/free-preview/index.html`, "utf8")), nl = textOf(readFileSync(`${SITE}/nl/gratis-beeld/index.html`, "utf8"));
-    expect(h).toContain("It does not go inside"); expect(h).not.toContain("not its architecture up close");
-    expect(f).toContain("your land or home from above"); expect(f).toContain("not the inside"); expect(nl).toContain("uw grond of woning van boven");
-    expect(textOf(readFileSync(`${SITE}/index.html`, "utf8"))).toContain("Your land or home from above.");
+  it("the server takes such an order", () => {
+    expect(validateOrder({ name: "A B", email: "a@example.com", role: "agent", country: "United States", address: "1 Main St", package: HOUSE_PACKAGE, consent: true, photoRights: true }).ok).toBe(true);
   });
 });
 
@@ -47,15 +45,15 @@ describe("the build with the switch on", () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   it("refuses while any part of the film is missing, or its poster is not sharp", () => {
-    const nothing = build(join(dir, "x"), { PF_HOUSE_LIVE: "1" });
+    const nothing = build(join(dir, "x"), { PF_HOUSE_LIVE: "1", PF_HOUSE_FILM: JSON.stringify({ wide: "", tall: "", poster: "", seconds: 0, made: "", credit: "" }) });
     expect(nothing.status).not.toBe(0); expect(nothing.stderr).toContain("no wide, tall, poster, seconds, made, credit");
     for (const k of ["wide", "tall", "poster", "seconds", "credit"]) expect(build(join(dir, "x"), { PF_HOUSE_LIVE: "1", PF_HOUSE_FILM: JSON.stringify({ ...FILM, [k]: "" }) }).stderr, k).toContain(`no ${k}`);
     expect(build(out, { PF_HOUSE_LIVE: "1", PF_HOUSE_FILM: JSON.stringify({ ...FILM, poster: "/img/house/small.jpg" }) }).stderr).toContain("1280 px wide");
   });
-  it("cannot be switched on for the real site by an environment variable", () => {
-    const js = "import('./productions/plotflight_site/build/config.mjs').then((c)=>console.log(c.houseLive))", env = { ...process.env, PF_HOUSE_LIVE: "1" } as Record<string, string>;
+  it("cannot be switched off for the real site by an environment variable", () => {
+    const js = "import('./productions/plotflight_site/build/config.mjs').then((c)=>console.log(c.houseLive))", env = { ...process.env, PF_HOUSE_LIVE: "0" } as Record<string, string>;
     delete env.PF_SITE;
-    expect(execFileSync(process.execPath, ["-e", js], { env, encoding: "utf8" }).trim()).toBe("false");
+    expect(execFileSync(process.execPath, ["-e", js], { env, encoding: "utf8" }).trim()).toBe("true");
   });
 
   it("price, rooms and hours are the server's, everywhere", () => {
@@ -113,9 +111,11 @@ describe("the build with the switch on", () => {
     expect(read("nl/woningvideo")).toContain('hreflang="en" href="https://plotflight.com/real-estate-flyover-video"');
   });
 
-  it("switched off again, a new build takes the pages away", () => {
+  it("switched off, a new build takes every trace away and says it does not go inside", () => {
     const again = join(dir, "again"); mkdirSync(join(again, "send-photos"), { recursive: true });
-    expect(build(again, {}).status).toBe(0);
-    expect(existsSync(join(again, "send-photos"))).toBe(false);
+    expect(build(again, { PF_HOUSE_LIVE: "0" }).status).toBe(0);
+    for (const p of ["send-photos", "nl/fotos-sturen", "nl/woningvideo", "js/house.js"]) expect(existsSync(join(again, p)), p).toBe(false);
+    for (const f of files(again).filter((x) => /\.(html|js|xml)$/.test(x))) expect(readFileSync(join(again, f), "utf8"), f).not.toMatch(/home_inside|house film|woningfilm|send-photos|fotos-sturen|photoRights" type|museum house|48 hours|48 uur/i);
+    expect(textOf(readFileSync(join(again, "real-estate-flyover-video/index.html"), "utf8"))).toContain("It does not go inside");
   });
 });

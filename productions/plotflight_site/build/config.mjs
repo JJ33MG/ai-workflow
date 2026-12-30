@@ -235,18 +235,22 @@ export const EXAMPLES = ALL_EXAMPLES.filter((e) => e.live || process.env.PF_ALL_
 
 // ---------- THE HOUSE FILM (outside, the land and its facts, the house in 3D, the rooms inside) ----------
 // The switch and the price are in src/data/plotflightHouse.json, because the server reads the same file.
-// While `live` is false nothing of the house film is on the site: no page, no price, no option on the form.
-// TO PUT IT LIVE: (1) fill in HOUSE_FILM, (2) set live to true in that file, (3) node build/build.mjs. The build stops
-// with an error when it is live and one of its first six values is empty. Never point it at a customer's film without their yes.
+// Live since 30 Dec 2026 (Jarne: "de huisfilm mag online op de website"). TO TAKE IT OFF: live to false in that file and
+// node build/build.mjs; then nothing of it is on the site: no page, no price, no option on the form. The build stops with
+// an error when it is live and one of the first six values here is empty. Never point it at a customer's film without their yes.
 export const HOUSE_FILM = {
-  wide: '',      // https://ai-workflow-production-4c95.up.railway.app/files/videos/<name>.mp4 (1920x1080)
-  tall: '',      // the 1080x1920 version, same place
-  poster: '',    // a sharp full frame of the wide film as a JPEG under site/, e.g. '/img/house/poster.jpg', at least 1600 px wide, at most 350 KB
-  seconds: 0,    // length of the wide film
-  made: '',      // the day it was uploaded, '2027-01-02' (search engines ask for it)
-  credit: '',    // the credits exactly as on the film: drawings, photos, aerial photo
-  // Optional: the open house and one room, same rules as the poster: [{ src, alt, altNl, what: 'plan' | 'room' }]
-  stills: [],
+  wide: FILM('9d42c65c03761d6a'),   // 1920x1080; the server's library
+  tall: FILM('778a3201032ada37'),   // 1080x1920
+  poster: '/img/house/poster.jpg',  // a sharp full frame of the wide film (0:44) under site/: at least 1600 px wide, at most 350 KB
+  seconds: 89,
+  made: '2026-12-30',               // the day it was uploaded (search engines ask for it)
+  // The credits exactly as on the film.
+  credit: 'House: measured drawings and photos HABS FL-612-A, Library of Congress (photos Robert Lawson, 2020, tinted). Aerial photo: USGS / USDA NAIP, February 2023. Land: Collier County Property Appraiser via Florida Department of Revenue, USGS lidar, FEMA NFHL, Overture Maps, © OpenStreetMap contributors. The outline is the mapped tax parcel, not a survey. House built from the drawings; furniture and grounds simplified, colors approximate.',
+  // Frames of the same film: the open house (0:42) and a room (0:49).
+  stills: [
+    { src: '/img/house/plan.jpg', what: 'plan', alt: 'The example house with its roof off: every room with its name and its area', altNl: 'Het voorbeeldhuis zonder dak: bij elke kamer de naam en de oppervlakte' },
+    { src: '/img/house/room.jpg', what: 'room', alt: 'The living room of the example house in 3D, with its fireplace and green sofa', altNl: 'De woonkamer van het voorbeeldhuis in 3D, met de open haard en de groene zetel' },
+  ],
   // What the example is. Checked against the film's own first card (Roberts Ranch, main house, 1926, Immokalee, Collier County, Florida).
   about: {
     en: 'The main house of Roberts Ranch in Immokalee, Florida: a family home from 1926, today a museum house. We chose it because its drawings and photos are public. It is our own example, not a customer\'s listing.',
@@ -254,7 +258,7 @@ export const HOUSE_FILM = {
   },
 };
 // Only for tests and a look beforehand, and only into another folder than site/ (PF_SITE): PF_HOUSE_LIVE=1 switches it
-// on there, with the film from PF_HOUSE_FILM (JSON).
+// on there, with the film from PF_HOUSE_FILM (JSON); PF_HOUSE_LIVE=0 switches it off there.
 const TRY = Boolean(process.env.PF_SITE) && process.env.PF_HOUSE_LIVE === '1';
 if (TRY && process.env.PF_HOUSE_FILM) Object.assign(HOUSE_FILM, JSON.parse(process.env.PF_HOUSE_FILM));
 export const HOUSE = JSON.parse(readFileSync(new URL('../../../src/data/plotflightHouse.json', import.meta.url), 'utf8'));
@@ -262,7 +266,8 @@ export const HOUSE = JSON.parse(readFileSync(new URL('../../../src/data/plotflig
 export const HOUSE_PAGES = { en: '/real-estate-flyover-video', nl: '/nl/woningvideo', send: '/send-photos', sendNl: '/nl/fotos-sturen' };
 // The legal pages change on the day the house film goes online, so they show that day.
 export const legalDate = (before, lang = 'en-US') => houseLive ? new Date(`${HOUSE_FILM.made}T12:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^(\w+) (\d+), /, '$2 $1 ') : before;
-export const houseLive = HOUSE.live === true || TRY;
+const TRY_OFF = Boolean(process.env.PF_SITE) && process.env.PF_HOUSE_LIVE === '0';
+export const houseLive = (HOUSE.live === true && !TRY_OFF) || TRY;
 if (houseLive) {
   const empty = ['wide', 'tall', 'poster', 'seconds', 'made', 'credit'].filter((k) => !HOUSE_FILM[k]);
   if (empty.length) throw new Error(`The house film is live, but HOUSE_FILM in config.mjs has no ${empty.join(', ')}. Fill it in, or set live to false in src/data/plotflightHouse.json.`);

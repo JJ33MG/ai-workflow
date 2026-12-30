@@ -32,7 +32,7 @@
 <header class="site-head"><div class="wrap">
   <a class="logo" href="/nl" aria-label="PlotFlight startpagina"><i></i><span>PlotFlight</span></a>
   <nav aria-label="Hoofdmenu"><a class="nl" href="/nl#werkwijze">Werkwijze</a><a class="nl" href="/nl#voorbeelden">Voorbeelden</a><a class="nl" href="/nl#prijzen">Prijzen</a><a class="nl" href="/nl#vragen">Vragen</a><a class="lang" href="/" hreflang="en" lang="en" aria-label="English">EN</a><a class="order" href="/nl/bestellen" aria-current="page">Bestellen</a>
-  <details class="menu"><summary>Menu</summary><div class="drop"><a href="/nl">Start</a><a href="/nl#werkwijze">Werkwijze</a><a href="/nl#voorbeelden">Voorbeelden</a><a href="/nl#prijzen">Prijzen</a><a href="/nl#vragen">Vragen</a><a href="/nl/bouwgrond-video">Bouwgrond</a><a href="/nl/landbouwgrond-video">Landbouwgrond</a><a href="/nl/gratis-beeld">Gratis beeld</a><a href="/nl/bestellen">Bestellen</a></div></details></nav>
+  <details class="menu"><summary>Menu</summary><div class="drop"><a href="/nl">Start</a><a href="/nl#werkwijze">Werkwijze</a><a href="/nl#voorbeelden">Voorbeelden</a><a href="/nl#prijzen">Prijzen</a><a href="/nl#vragen">Vragen</a><a href="/nl/bouwgrond-video">Bouwgrond</a><a href="/nl/landbouwgrond-video">Landbouwgrond</a><a href="/nl/woningvideo">Woning</a><a href="/nl/gratis-beeld">Gratis beeld</a><a href="/nl/bestellen">Bestellen</a></div></details></nav>
 </div></header>
 <main id="main">
 <div class="phead">
@@ -55,10 +55,17 @@
         <div><label for="f-country">Land van het perceel</label><select id="f-country" name="country" required><option value="">Kies…</option><option value="Belgium">België (Vlaanderen)</option><option value="Netherlands">Nederland</option><option value="Other (tell us in the notes)">Ander land (zeg het bij de opmerkingen)</option></select></div>
         <div class="full"><label for="f-address">Adres of perceelnummer</label><input id="f-address" name="address" required maxlength="300" placeholder="Straat en nummer, of het kadastrale perceelnummer"><div class="hint">Geen huisnummer? Geef het perceelnummer. In Vlaanderen staat het op Geopunt en op het kadastraal uittreksel, in Nederland bij het Kadaster.</div></div>
         <div><label for="f-county">Gemeente</label><input id="f-county" name="county" maxlength="120" placeholder="bv. Zwalm"></div>
-        <div><label for="f-listing">Link naar de advertentie <small>(mag leeg)</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
-        <div class="full"><label for="f-package">Pakket</label><select id="f-package" name="package" required><option value="land" data-price="99" data-unit="">Video van een perceel grond: $99</option><option value="home" data-price="49" data-unit="">Video van een woning en haar buurt: $49</option><option value="plan5" data-price="149" data-unit="maand">Kantoorplan, 5 video's per maand: $149 per maand</option><option value="agency10" data-price="390" data-unit="">Bundel van 10 video's: $390</option><option value="agency25" data-price="790" data-unit="">Bundel van 25 video's: $790</option><option value="custom" data-price="" data-unit="">Meer dan 25 video's: prijs op maat</option><option value="preview" data-price="0" data-unit="">Eén gratis beeld met watermerk</option></select>
+        <div><label for="f-listing">Link naar de advertentie <small>(mag leeg, of een map met foto's)</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
+        <div class="full"><label for="f-package">Pakket</label><select id="f-package" name="package" required><option value="land" data-price="99" data-unit="">Video van een perceel grond: $99</option><option value="home" data-price="49" data-unit="">Video van een woning en haar buurt: $49</option><option value="home_inside" data-price="149" data-unit="">Woningfilm, buiten en binnen: $149</option><option value="plan5" data-price="149" data-unit="maand">Kantoorplan, 5 video's per maand: $149 per maand</option><option value="agency10" data-price="390" data-unit="">Bundel van 10 video's: $390</option><option value="agency25" data-price="790" data-unit="">Bundel van 25 video's: $790</option><option value="custom" data-price="" data-unit="">Meer dan 25 video's: prijs op maat</option><option value="preview" data-price="0" data-unit="">Eén gratis beeld met watermerk</option></select>
           <div class="hint">Alle prijzen zijn in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.</div>
           <div class="hint" id="f-preview-note" hidden>Eén beeld van uw grond of woning van boven, met watermerk, binnen 24 uur per mail. Gratis, zonder betaling. Hooguit 10 per dag.</div></div>
+        <div class="full hfbox" id="f-house" hidden data-package="home_inside" data-next="/nl/fotos-sturen" data-btn="Verder: foto's toevoegen" data-note="Er wordt nu niets aangerekend. U betaalt pas nadat we uw foto's nagekeken hebben." data-tick="Vink aan dat u de foto's mag gebruiken en dat de verkoper akkoord is." data-steps="[&quot;Antwoord op onze mail met de foto's, of met een link naar uw map of advertentie.&quot;,&quot;We kijken de openbare gegevens en uw foto's na en mailen u dan de betaallink.&quot;,&quot;Binnen 48 uur na uw betaling, zodra alle foto's binnen zijn, krijgt u de film per mail.&quot;]">
+          <h3>De foto's komen in de volgende stap</h3>
+          <p>U hebt nodig: foto's van elke kamer en van het huis van buiten. Een plattegrond met maten is niet verplicht.</p>
+          <p>Staan ze al online? Zet dan hierboven de link naar uw advertentie of map.</p>
+          <label class="check" for="f-rights"><input id="f-rights" name="photoRights" type="checkbox" value="1"><span>Ik mag deze foto's en dit plan gebruiken, en de verkoper gaat akkoord met deze film.</span></label>
+          <p id="f-house-err" role="alert"></p>
+        </div>
         <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="29" data-for="home land"><span><strong style="color:var(--sand)">Voeg het beeldpakket toe, +$29</strong>: 5 beelden zonder tekst, een teaser van 15 seconden en een vierkante versie, uit dezelfde vlucht.</span></label></div>
         <div class="full"><label for="f-notes">Opmerkingen <small>(mag leeg)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Wat moeten we weten? Bijvoorbeeld de sterke punten, de toegangsweg of meer perceelnummers."></textarea></div>
         <div class="hp" aria-hidden="true"><label for="f-web">Laat dit leeg</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -74,6 +81,7 @@
         <li><b>Binnen enkele uren</b> · we kijken uw perceel na en mailen u</li>
         <li><b>U betaalt</b> · pas als we de video kunnen maken, via de link van Stripe in die mail</li>
         <li><b>Binnen 24 uur na betaling</b> · de video in twee formaten en de feitenfiche in uw mailbox</li>
+        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in de volgende stap; de film is er binnen 48 uur na betaling, zodra alle foto's binnen zijn</li>
         <li><b>Niet goed?</b> · opnieuw, of uw geld terug</li>
       </ul>
       <p>Vandaag maken we video's van percelen in Vlaanderen en in heel Nederland. Wallonië en Brussel kunnen we nog niet maken.</p>
@@ -86,10 +94,10 @@
 <footer><div class="wrap">
   <div class="fgrid">
     <div><a class="logo" href="/nl"><i></i><span>PlotFlight</span></a>
-      <p style="margin-top:14px;max-width:320px">3D-video's van grond en woningen, zonder drone, gemaakt van officiële openbare kaartgegevens. Binnen 24 uur na betaling per mail.</p>
+      <p style="margin-top:14px;max-width:320px">3D-video's van grond en woningen, zonder drone, gemaakt van officiële openbare kaartgegevens. Binnen 24 uur na betaling per mail. Woningen ook van binnen, met uw eigen foto's.</p>
       <p style="margin-top:14px"><a href="mailto:hello@plotflight.com">hello@plotflight.com</a></p></div>
     <div><h4>Aanbod</h4><ul><li><a href="/nl#werkwijze">Werkwijze</a></li><li><a href="/nl#voorbeelden">Voorbeelden</a></li><li><a href="/nl#prijzen">Prijzen</a></li><li><a href="/nl#vragen">Vragen</a></li><li><a href="/nl/bestellen">Bestellen</a></li><li><a href="/nl/gratis-beeld">Gratis beeld</a></li></ul></div>
-    <div><h4>Voor welke grond</h4><ul><li><a href="/nl/bouwgrond-video">Bouwgrond en bouwkavels</a></li><li><a href="/nl/landbouwgrond-video">Landbouwgrond</a></li></ul></div>
+    <div><h4>Grond en woningen</h4><ul><li><a href="/nl/bouwgrond-video">Bouwgrond en bouwkavels</a></li><li><a href="/nl/landbouwgrond-video">Landbouwgrond</a></li><li><a href="/nl/woningvideo">Woningfilm, buiten en binnen</a></li></ul></div>
     <div><h4>Meer zien</h4><ul><li><a href="/examples">Alle 12 voorbeelden (Engels)</a></li></ul></div>
   </div>
   <div class="legal"><span>© 2026 PlotFlight · uitgebaat door Mignon, Praag, Tsjechië</span><span><a href="/nl/voorwaarden">Voorwaarden</a> · <a href="/nl/privacy">Privacy</a></span></div>

@@ -45,7 +45,7 @@ export function houseBlock(nl, { id = 'house', link = true, alt = true, h2 = nul
   <div class="wrap">
     <div class="head2"><div><div class="eyebrow">${nl ? 'Woningen · buiten en binnen in één film' : 'Homes · outside and inside in one film'}</div><h2 class="mt">${h2 ?? (nl ? 'Van de perceelgrens<br>tot in de <i>woonkamer</i>.' : 'From the boundary<br>to the <i>living room</i>.')}</h2></div><p>${nl ? 'Eerst het perceel met zijn feiten, dan het huis in 3D, dan de kamers. Wij bouwen het binnendeel na met uw eigen foto\'s, dus er komt niemand langs.' : 'First the land and its facts, then the house in 3D, then the rooms. We build the inside from your own photos, so nobody has to visit.'}</p></div>
     <div class="cinema">${film(nl)}<span class="lbl">${label(nl)}</span></div>
-    <p class="hfnote">${F.about[nl ? 'nl' : 'en']} <span>${esc(F.credit)}</span></p>
+    <p class="hfnote">${F.about[nl ? 'nl' : 'en']} <span${nl ? ' lang="en"' : ''}>${esc(F.credit)}</span></p>
     <div class="btns">${houseBtn(nl)}${link ? `<a class="btn ghost" href="${housePath(nl)}">${nl ? 'Wat u krijgt en wat u stuurt' : 'What you get and what you send'}</a>` : `<a class="btn ghost" href="${F.tall}">${nl ? 'Staande versie 9:16' : 'Vertical 9:16 version'}</a>`}</div>
   </div>
 </section>`;

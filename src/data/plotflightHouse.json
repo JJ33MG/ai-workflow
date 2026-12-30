@@ -1,5 +1,5 @@
 {
-  "live": false,
+  "live": true,
   "price": 149,
   "maxRooms": 8,
   "hours": 48
