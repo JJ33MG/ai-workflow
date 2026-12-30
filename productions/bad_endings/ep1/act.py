@@ -166,7 +166,7 @@ def Q005(t, d):
 def Q006(t, d):
     bg, c, b, em = crown_(); T = d * .42; u = seg(t, T - .22, T) ** 2; k = max(0, t - T); q = math.exp(-k * 7) * math.cos(k * 24) if k > 0 else 0; dy = 178 * u - 10 * q * (k > 0); lean = 5 * ease(seg(t, T + .55, T + .95)) + 1.2 * osc(t, 1.4) * (k > .9); S = mat((640, 640), lean, 1, 1 - .055 * u * (1 - .4 * q)); im = bg; M = chain(S, mat((640, 200), 0, .62, dy=dy + 40 * u)); im = tips(im, M); im = put(im, c, M); im = put(im, b, chain(S, mat((640, 60), 3 * osc(t, 2), .62, dy=dy + 40 * u + 20))); im = put(im, em, S)
     band = c.copy(); band[96:] = 0; hd = np.exp(-((F.XX - 640) / 130.) ** 6)[..., None] * 0
-    im = put(im, band, M); A = [tuple(S @ np.array([x, y, 1.])) for x, y in ((618, 318), (656, 318))]; im = eyes(im, [(x, y, 13, 11) for x, y in A], SK_Q, 0, -.9, 0, pr=.40) if u < .5 else im; s = shake(t, T, 12); im = puffs(im, t - T, 640, 300, 8, 10, 50, (120, 190, 235)); return cam(im, 1.55 + .56 * u, 640 + s[0], 350 + s[1])
+    im = put(im, band, M); A = [tuple(S @ np.array([x, y, 1.])) for x, y in ((618, 318), (656, 318))]; im = eyes(im, [(x, y, 13, 11) for x, y in A], SK_Q, 0, -.9, 0, pr=.40) if u < .5 else im; s = shake(t, T, 12); im = puffs(im, t - T, 640, 300, 8, 10, 50, (120, 190, 235)); return cam(im, 1.55 + .72 * u, 640 + s[0], 350 + 8 * u + s[1])
 @functools.lru_cache(None)
 def papers():
     o = []; r = np.random.default_rng(5)
@@ -485,8 +485,16 @@ def deer2():
         m = lb == i
         if (m & ed).any() or (st[i, 1] + st[i, 3] < h * .36 and st[i, 4] > 5): kill |= m
     kill = cv2.dilate(kill.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; kill &= s[..., :3].min(2) > 110; a = np.where(kill, 0, s[..., 3]).astype(np.uint8); s[..., 3] = cv2.GaussianBlur(a, (0, 0), .6); return np.ascontiguousarray(turn(s, 0, 2.6)[:, ::-1])
+@functools.lru_cache(None)
+def deer3():
+    """The deer of the approved picture itself, cut out, so that it is the same animal in all three shots."""
+    im = deer_()[150:700, 420:740]; m = np.full(im.shape[:2], cv2.GC_BGD, np.uint8); o = lambda q: np.int32([(x - 420, y - 150) for x, y in q])
+    cv2.fillPoly(m, [o([(560, 310), (630, 300), (690, 280), (712, 300), (724, 370), (690, 410), (672, 520), (645, 560), (656, 676), (612, 676), (612, 688), (578, 688), (572, 560), (520, 560), (552, 660), (516, 664), (486, 570), (474, 672), (440, 670), (438, 500), (428, 490), (452, 420), (600, 410), (612, 366), (566, 330)])], cv2.GC_PR_FGD); cv2.fillPoly(m, [o([(470, 170), (720, 160), (720, 300), (640, 322), (600, 320), (470, 270)])], cv2.GC_PR_FGD)
+    for q in ([(480, 440), (610, 430), (650, 420), (650, 510), (500, 510)], [(620, 340), (680, 330), (700, 380), (640, 390)], [(456, 540), (468, 540), (462, 640), (456, 640)], [(588, 560), (602, 560), (600, 660), (592, 660)], [(626, 560), (634, 560), (636, 650), (630, 650)]): cv2.fillPoly(m, [o(q)], cv2.GC_FGD)
+    for q in ([(496, 206), (508, 250), (560, 292), (622, 304)], [(537, 198), (530, 250), (560, 290)], [(610, 262), (624, 306)], [(628, 180), (640, 220), (664, 250), (662, 300)], [(680, 176), (676, 220), (664, 250)], [(700, 248), (690, 280), (664, 300)], [(484, 258), (520, 264)], [(626, 208), (650, 232)]): cv2.polylines(m, [o(q)], False, cv2.GC_FGD, 4)
+    cv2.grabCut(im, m, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK); a = np.where((m == 1) | (m == 3), 255, 0).astype(np.uint8); q = np.zeros_like(a); cv2.fillPoly(q, [o([(470, 165), (720, 165), (720, 300), (672, 318), (600, 330), (470, 275)])], 255); f = im.astype(int); tan = ((f[..., 1] > f[..., 0] * .92) & (f[..., 1] > 52) & (q > 0)).astype(np.uint8) * 255; tan = cv2.morphologyEx(tan, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)); a[q > 0] = 0; a |= cv2.dilate(tan, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (6, 6))); n, J, st, _ = cv2.connectedComponentsWithStats(a, connectivity=8); a[J != 1 + int(np.argmax(st[1:, 4]))] = 0; a = cv2.GaussianBlur(a, (0, 0), .8); return turn(np.dstack([im[..., ::-1], a]), 0, 1.36)
 def Q096(t, d):
-    h = abs(osc(t, 2.7)); im = hall_(t); im = spr(im, deer2(), 260, 420 + 3 * osc(t, .9), 1, 0); im = P.draw(im, (190, 30, 570, 300), lambda dd, q: dd.line(q(ell(378, 160, 165, 98, 0, 50, -90, -90 + 360 * ease(seg(t, d * .5, d * .8)))), fill=(250, 210, 70), width=9 * dd.S, joint="curve"), 2) if t > d * .5 else im
+    h = abs(osc(t, 2.7)); im = hall_(t); im = spr(im, deer3(), 268, 440 + 3 * osc(t, .9), 1, 1.5 * osc(t, .7)); im = P.draw(im, (190, 30, 570, 300), lambda dd, q: dd.line(q(ell(378, 160, 165, 98, 0, 50, -90, -90 + 360 * ease(seg(t, d * .5, d * .8)))), fill=(250, 210, 70), width=9 * dd.S, joint="curve"), 2) if t > d * .5 else im
     return cam(stand(im, scaled("q_huh", 1, 610), 860, 735 + 8 * h, 2 * osc(t, 2.7), 1 - .02 * h, 0), 1.04, 640, 370)
 CEY = {0: (.45, .555, .128, .030), 1: (.405, .585, .172, .056), 2: (.40, .585, .205, .055), 3: (.433, .56, .158, .037), 4: (.42, .582, .172, .051), 5: (.42, .552, .162, .042)}
 @functools.lru_cache(None)
@@ -539,8 +547,8 @@ def plan():
         J = json.load(open(O_ + f"vo/vo_{f}.json"))["lines"]
         for i, x in enumerate(J): s0 = max(0, x["start"] - .12); nx = J[i + 1]["start"] - .12 if i + 1 < len(J) else x["end"] + .55; o.append((x["key"], t, nx - s0, f, s0, x["text"])); t += nx - s0
     return o, t
-if __name__ == "__main__":
-    PL, TOT = plan(); m = sys.argv[1]
+def main(M_):
+    fr = M_.fr; PL, TOT = M_.plan(); m = sys.argv[1]
     if m == "still":
         o = []
         for k, _, d, *_ in PL:
@@ -560,7 +568,8 @@ if __name__ == "__main__":
         print("leak check done")
     elif m == "film":
         n = round(TOT * 30); a, b = int(sys.argv[2]), min(n, int(sys.argv[3])); v, g = F.look()
-        p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", "8M", "-bufsize", "16M", "-threads", "2", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", sys.argv[4]], stdin=subprocess.PIPE)
+        p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", "7M", "-bufsize", "14M", "-threads", "2", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", sys.argv[4]], stdin=subprocess.PIPE)
         for i in range(a, b):
-            t = i / 30; k, t0, d, *_ = [q for q in PL if q[1] <= t + 1e-6][-1]; im = fr(k, t - t0, d); p.stdin.write(np.clip(im.astype(np.float32) * v + g[i // 2 % 5], 0, 255).astype(np.uint8).tobytes()); i % 150 or print(i, n, flush=True)
+            t = i / 30; k, t0, d, *_ = [q for q in PL if q[1] <= t + 1e-6][-1]; im = fr(k, t - t0, d); p.stdin.write(np.clip(im.astype(np.float32) * v + g[i // 2 % 5] * .55, 0, 255).astype(np.uint8).tobytes()); i % 150 or print(i, n, flush=True)
         p.stdin.close(); print("done", p.wait(), b - a)
+if __name__ == "__main__": main(sys.modules["__main__"])

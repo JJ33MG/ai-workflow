@@ -3,7 +3,7 @@ Own ledger (ledger1.jsonl, US cents) with the approved total as ceiling; the ser
 import json, os, subprocess, sys, time, concurrent.futures as cf, threading
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import gen as G
 from prompts1 import P
-H = os.path.dirname(os.path.abspath(__file__)); LED = H + "/ledger1.jsonl"; W = "/tmp/claude-0/s/653606993107/scratchpad/bad-endings-ep1/img/"; LIMIT = 430; DAY = 238; LOCK = threading.Lock()
+H = os.path.dirname(os.path.abspath(__file__)); LED = H + "/ledger1.jsonl"; W = "/tmp/claude-0/s/653606993107/scratchpad/bad-endings-ep1/img/"; LIMIT = 430; DAY = 247; LOCK = threading.Lock()
 def led(): return [json.loads(l) for l in open(LED)] if os.path.exists(LED) else []
 def spent(): return round(sum(r["cents"] for r in led()), 2)
 def url(n):

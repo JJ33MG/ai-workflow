@@ -1,0 +1,9 @@
+Order for the last purchase (after 23:00 UTC on 30 Dec; the daily cap of the Brain stays as it is, gen1.py stops by itself)
+1. run.sh gen1.py money          what is left
+2. run.sh gen1.py C-LAB          one empty set as a test; look at it before going on
+3. run.sh gen1.py C-CLOCK W-ROOM T-ALEX C-OAK C-SMITHY      the other empty sets
+4. run.sh gen1.py C-HERO W-HERO  the two face sheets; look, then
+5. C-BEDW, then C-BODY C-NIGHT C-YOUNG C-PRIEST C-HANDS C-BEDS C-SUN C-BROTHER COURT3 SOL4   (C-BEDS uses C-BEDW)
+6. W-BODY W-RIDE W-BED W-SONS W-PEOPLE W-PROPS W-FLEE
+26 pictures, about 57 US cents, plus at most 10 for retakes. Then act3.py ready / act4.py ready must list nothing,
+tune KING, CLK, OAK_Y, LAB_Y, still-check every line, rend2.sh 3 7935 and rend2.sh 4 12258, fin2.sh, join.sh.
