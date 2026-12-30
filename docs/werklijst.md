@@ -7,6 +7,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
+- [ ] (30 dec, Jarne) Instagram clipssz83 wordt PlotFlight: hij hernoemt en archiveert de 49 clips. Daarna: koppeling controleren (op account-id), `clipping` -> `plotflight` in socialStats.ts/socialVideo.ts en Zelf plaatsen, eerst de staande films.
 - [ ] (30 dec, Jarne twijfelt of Bad Endings past) Spotify: voorstel slaappodcast over geschiedenis, betaald via lidmaatschappen (mag vanuit Tsjechie; reclame niet). Wacht op zijn ja voor 1 proefaflevering. `docs/spotify-onderzoek-dec-2026.md`.
 - [ ] (30 dec) Bad Endings: kijk of het kanaal telefonisch bevestigd is; zonder dat mag een video niet langer dan 15 minuten zijn en geen eigen thumbnail hebben. Jarnes nummer zit aan 2 kanalen, het maximum per jaar.
 - [x] (30 dec, live 13:22) PlotFlight-huisfilm ($149) staat op de site na Jarnes ja: film, bestellen en foto's opladen live getest. De Stripe-betaallink staat erin en de proefbestelling is getest tot en met de mail met de betaallink (30 dec); de betaling zelf is nog niet geprobeerd.
