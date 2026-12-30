@@ -15,6 +15,9 @@ def feet(s):
     s = s.replace('½', ' 1/2').replace('¼', ' 1/4').replace('¾', ' 3/4').replace('’', "'").replace('”', '"').replace('-', ' '); m = re.match(r"\s*(\d+(?:\.\d+)?)\s*(?:'|ft)?\s*(?:(\d+(?:\.\d+)?)(?!\s*/))?\s*(?:(\d+)/(\d+))?\s*\"?\s*$", s)
     if not m: raise SystemExit(f'cannot read the size {s!r}')
     return float(m[1]) + (float(m[2] or 0) + (float(m[3]) / float(m[4]) if m[3] else 0)) / 12
+def written(v):
+    """feet -> 12'3½\" (to the half inch)"""
+    h = round(v * 24); f, h = divmod(h, 24); return f"{f}'{h // 2}{'½' if h % 2 else ''}\""
 def walls(im, outline=False):
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) if im.ndim == 3 else im; d = (g < 110).astype(np.uint8)
     if outline: d = cv2.morphologyEx(d, cv2.MORPH_CLOSE, np.ones((max(5, im.shape[1] // 110),) * 2, np.uint8))
@@ -91,10 +94,14 @@ def trace(F, north, scale=None, base='.', log=print):
                 n = dict(kind=kind, axis='v' if v else 'h', at=at + s * W / 2, a=lo + i, b=lo + j, **({'ext': True} if out_ and kind == 'door' else {}))
                 if not any(p['axis'] == n['axis'] and abs(p['at'] - n['at']) < W and min(p['b'], n['b']) - max(p['a'], n['a']) > .5 * (n['b'] - n['a']) for p in ops): ops.append(n)
     return dict(im=im, S=S, th=th, k=k, rooms=out, ops=ops, warn=warn)
+def outline(P, w):
+    """the outer walls: round the rooms that were given, and nothing more"""
+    from shapely.geometry import Polygon; from shapely.ops import unary_union
+    u = unary_union([Polygon(p).buffer(w * 1.6, join_style=2) for p in P]).buffer(-w * .6, join_style=2); return [[[round(a, 2), round(b, 2)] for a, b in g.exterior.simplify(.08).coords[:-1]] for g in sorted(getattr(u, 'geoms', [u]), key=lambda g: -g.area)]
 def to_house(T, north, org):
     """picture -> house frame: x = west, z = north, feet"""
     k = T['k']; f = dict(up=lambda x, y: (-x, -y), down=lambda x, y: (x, y), left=lambda x, y: (y, -x), right=lambda x, y: (-y, x))[north]; g = lambda x, y: [round(a / k - b, 2) for a, b in zip(f(x, y), org)]; turn = north in ('left', 'right'); R, O = [], []
-    for r in T['rooms']: R.append({**{'id': r.get('id') or re.sub(r'\W+', '', r['name'].lower()), 'name': r['name'], 'poly': [g(*p) for p in r['px']]}, **({'dims': [str(v) for v in (r['size'][::-1] if turn else r['size'])]} if r.get('size') else {}), **({'porch': True} if 'porch' in r['name'].lower() else {})})
+    for r in T['rooms']: R.append({**{'id': r.get('id') or re.sub(r'\W+', '', r['name'].lower()), 'name': r['name'], 'poly': [g(*p) for p in r['px']]}, **({'dims': [written(feet(v)) for v in (r['size'][::-1] if turn else r['size'])]} if r.get('size') else {}), **({'porch': True} if 'porch' in r['name'].lower() else {})})
     for o in T['ops']:
         v = o['axis'] == 'v'; p, q = (g(o['at'], o['a']), g(o['at'], o['b'])) if v else (g(o['a'], o['at']), g(o['b'], o['at'])); v2 = v != turn; O.append({**{x: y for x, y in o.items() if x in ('kind', 'ext')}, 'axis': 'v' if v2 else 'h', 'at': p[0 if v2 else 1], 'a': min(p[1 if v2 else 0], q[1 if v2 else 0]), 'b': max(p[1 if v2 else 0], q[1 if v2 else 0])})
     return R, O
@@ -102,13 +109,13 @@ def main():
     J = json.load(open(sys.argv[1])); out = sys.argv[2]; roof = sys.argv[sys.argv.index('--roof') + 1] if '--roof' in sys.argv else 'gable'; base = os.path.dirname(os.path.abspath(sys.argv[1])); n = J.get('north', 'up'); floors = []; k = None; org = None; h = J.get('ceiling', 8.0); bad = 0
     for i, F in enumerate(J['floors']):
         T = trace(F, n, None, base); w = T['th'] / T['k']; f = dict(up=(-1, -1, 0, 1), down=(1, 1, 0, 1), left=(1, -1, 1, 0), right=(-1, 1, 1, 0))[n]; P = np.concatenate([r['px'] for r in T['rooms']]).astype(float); xz = np.c_[f[0] * P[:, f[2]], f[1] * P[:, f[3]]] / T['k']
-        o = xz.min(0) - w if org is None or 'align' not in F else org; org = o if org is None else org; R, O = to_house(T, n, o); q = np.concatenate([r['poly'] for r in R if not r.get('porch')]); a, b = q.min(0) - w, q.max(0) + w; floors.append(dict(level=round(i * (h + 1), 2), height=h, footprint=[[[round(float(v), 2) for v in p] for p in ((a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1]))]], rooms=R, openings=O))
+        o = xz.min(0) - w if org is None or 'align' not in F else org; org = o if org is None else org; R, O = to_house(T, n, o); foot = outline([r['poly'] for r in R if not r.get('porch')], w); floors.append(dict(level=round(i * (h + 1), 2), height=h, footprint=foot, rooms=R, openings=O))
         im = T['im'].copy(); C = [(60, 160, 60), (200, 120, 30), (40, 120, 230), (170, 60, 170)]
         for j, r in enumerate(T['rooms']): cv2.polylines(im, [np.array(r['px'], np.int32)], True, C[j % 4], 4); cv2.putText(im, r['name'], tuple(np.mean(r['px'], 0).astype(int) - [40, 0]), 0, .8, C[j % 4], 2)
         for p in T['ops']: c = dict(window=(255, 140, 0), door=(0, 0, 255), open=(0, 160, 160))[p['kind']]; A, B = ((p['at'], p['a']), (p['at'], p['b'])) if p['axis'] == 'v' else ((p['a'], p['at']), (p['b'], p['at'])); cv2.line(im, tuple(int(v) for v in A), tuple(int(v) for v in B), c, 7)
         cv2.imwrite(f'{os.path.splitext(out)[0]}_trace_{i}.png', im); print(f"floor {i + 1}: {T['k']:.2f} px per foot, walls {w:.2f} ft, {len(R)} rooms, {len(O)} openings"); bad += len(T['warn'])
         for m in T['warn']: print('  CHECK', m)
-    a, b = map(np.array, (floors[0]['footprint'][0][0], floors[0]['footprint'][0][2])); top = floors[-1]['level'] + h; half = min(b - a) / 2
+    Q = np.concatenate(floors[0]['footprint']); a, b = Q.min(0), Q.max(0); top = floors[-1]['level'] + h; half = min(b - a) / 2
     H = dict(id=J.get('id', 'house'), title=J.get('title', ''), place=J.get('place', ''), units='ft', wall=round(w, 2), geo=J.get('geo', dict(east=0, north=0, bearing=0)), ground=J.get('ground', -1.2), site=dict(gravel=2.0), floors=floors, roofs=[dict(group='roof', type=roof, x=[float(a[0]), float(b[0])], z=[float(a[1]), float(b[1])], plate=top, ridge=round(top + half * J.get('pitch', .5), 2), over=1.4, gables=[1, 1])], furniture=[], photos=J.get('photos', {}), film=J.get('film', {}))
-    json.dump(H, open(out, 'w'), indent=1, ensure_ascii=False); print('written', out, '(roof height and pitch are estimated from nothing but the footprint: set "pitch" from a photo of the outside)'); sys.exit(1 if bad else 0)
+    json.dump(H, open(out, 'w'), indent=1, ensure_ascii=False); print('written', out, '(the roof is one simple shape over all of it with a guessed pitch: set "roofs" from the photos of the outside)'); sys.exit(1 if bad else 0)
 if __name__ == '__main__': main()

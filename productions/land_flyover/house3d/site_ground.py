@@ -26,6 +26,7 @@ def mend(im):
     for v in (Y0, Y1): o[max(v - 2, 0):v + 2, X0:X1] = cv2.blur(o, (1, 7))[max(v - 2, 0):v + 2, X0:X1]
     return o, [X0, Y0, X1, Y1]
 
+parts = lambda g: list(getattr(g, 'geoms', [g]))
 def main(hj, aerial, out):
     H = json.load(open(hj)); B = json.load(open(f'{out}/house.json')); cx, cz, R = B['site']; g = H['geo']; f0 = H['floors'][0]
     # photo -> house frame
@@ -49,14 +50,14 @@ def main(hj, aerial, out):
     M = 512; um = (np.arange(M) + .5) / M * 2 * R - R; E = np.broadcast_to(e0 - (cx + um[None]) * F, (M, M)); Nn = np.broadcast_to(n0 + (cz - um[:, None]) * F, (M, M))
     im = cv2.remap(a, ((E + hf) * s - .5).astype(np.float32), ((hf - Nn) * s - .5).astype(np.float32), cv2.INTER_LINEAR).astype(np.float32)
     foot = unary_union([Polygon(p) for p in f0['footprint']] + [box(*p['rect']) for p in f0.get('porches', [])]); st = H.get('site', {}); px = lambda P, n: np.round(np.c_[(np.array(P)[:, 0] - cx + R), (cz + R - np.array(P)[:, 1])] / (2 * R) * n).astype(np.int32)
-    lum = im.mean(-1); sat = im.max(-1) - im.min(-1); ok = ((lum > 112) & (lum < 195) & (sat > 22) & (im[..., 0] > im[..., 1] - 2)).astype(np.uint8); hm = np.zeros((M, M), np.uint8); cv2.fillPoly(hm, [px(foot.buffer(5).exterior.coords, M)], 1); ok[hm > 0] = 0; ok = cv2.erode(ok, np.ones((5, 5), np.uint8)).astype(np.float32)
+    lum = im.mean(-1); sat = im.max(-1) - im.min(-1); ok = ((lum > 112) & (lum < 195) & (sat > 22) & (im[..., 0] > im[..., 1] - 2)).astype(np.uint8); hm = np.zeros((M, M), np.uint8); cv2.fillPoly(hm, [px(g.exterior.coords, M) for g in parts(foot.buffer(5))], 1); ok[hm > 0] = 0; ok = cv2.erode(ok, np.ones((5, 5), np.uint8)).astype(np.float32)
     base = np.zeros_like(im); left = np.ones((M, M, 1), np.float32)
     for sg in (26, 60, 160):
         q = cv2.GaussianBlur(ok, (0, 0), sg)[..., None]; v = cv2.GaussianBlur(im * ok[..., None], (0, 0), sg) / np.maximum(q, 1e-5); w = np.clip(q * 4, 0, 1) * left; base += v * w; left -= w
     base = cv2.GaussianBlur(base / np.maximum(1 - left, 1e-3), (0, 0), 6); base = cv2.resize(base, (N, N), interpolation=cv2.INTER_CUBIC)
     n1, n2, n3 = noise(1, 1.6, n=N), noise(2, .55, n=N), noise(3, 2.0, n=N)
     grass = base * (1 + .045 * n1 + .05 * n3 + .1 * cv2.GaussianBlur(n2, (0, 0), 1.3) * 2.2)[..., None]
-    m = np.zeros((N, N), np.uint8); cv2.fillPoly(m, [px(foot.exterior.coords, N)], 1); d = cv2.distanceTransform(1 - m, cv2.DIST_L2, 5) * 2 * R / N
+    m = np.zeros((N, N), np.uint8); cv2.fillPoly(m, [px(g.exterior.coords, N) for g in parts(foot)], 1); d = cv2.distanceTransform(1 - m, cv2.DIST_L2, 5) * 2 * R / N
     if st.get('gravel'):
         e = np.clip((st['gravel'] + 1.0 * noise(5, 2.4, n=N) + .12 * n1 - d) / .22, 0, 1)[..., None]; gr = np.array([200, 195, 183]) * (1 + .1 * cv2.GaussianBlur(n2, (0, 0), 1.0) * 2.4 + .03 * n1)[..., None]; grass = grass * (1 - e) + gr * e
     for p in st.get('paths', []):

@@ -42,7 +42,7 @@ const server = http.createServer((req, res) => {
   const port = server.address().port;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  page.on('pageerror', e => { console.log('[pageerror]', e.message); process.exitCode = 3; });
+  page.on('pageerror', e => { console.log('[pageerror]', e.message); process.exitCode = 3; if (HOUSE) process.exit(3); });
   page.on('console', m => { if (m.type() === 'error') console.log('[page]', m.text()); });
   await page.goto(`http://127.0.0.1:${port}/?w=${W}&h=${H}${QS}`);
   await page.waitForFunction(() => window.ready === true, null, { timeout: 600000 });

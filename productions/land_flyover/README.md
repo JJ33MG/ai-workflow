@@ -344,6 +344,7 @@ names and areas, room after room (the model turns into the room's own photo), ro
 ```
 python3 make_order.py ...                                     # first: the flyover of that address (keeps the aerial build)
 python3 house3d/trace_plan.py trace.json house3d/houses/x.json    # plan picture -> rooms, doors, windows; LOOK at the _trace_ picture
+# trace.json: one point per room plus its written sizes; doors drawn with a line across the wall may come out as windows: check
 python3 house3d/room_colours.py house3d/houses/x.json <photos> --write   # colours from the customer's colour photos
 python3 house3d/match_photo.py house3d/houses/x.json living <photos>     # tries to find the camera by itself (see below)
 python3 house3d/make_house.py house3d/houses/x.json <aerial build> <photos> <build> <out>      # everything: both formats, with and without our name
@@ -367,7 +368,8 @@ python3 -m pytest test_house3d.py
 
 Time, measured on the example (4 cores shared with other renders): light 6.5 to 10 min (draft 1 min), ground 15 s, photos 20 to 30 s
 each, film plan and checks 15 s, one frame of film about 1 s, so roughly an hour and a half of rendering for both formats, all in the
-background. Work by hand for a next house is an ESTIMATE, not measured on a second house yet: plan points 5 to 10 min, points in the
+background. A fresh start from the plan picture alone (7 rooms, 1 floor, hip roof, default furniture): tracing 1 s, draft in 3D 75 s;
+one warning (a room without a size grew too far) was put right by hand. Work by hand for a next house is an ESTIMATE, not measured on a second house yet: plan points 5 to 10 min, points in the
 photos 3 to 5 min each, furniture that shows in a photo 5 min a room, texts 5 min, looking at stills and film 15 min.
 
 What we ask the customer for:

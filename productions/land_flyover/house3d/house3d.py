@@ -214,7 +214,7 @@ def build_floor(M, fl, k, H, wall):
     void = unary_union([p for r, p in rooms if r.get('void')] or [Polygon()])
     for r, p in rooms:
         if not r.get('void'): M.flat(p, y0, True, 'deck' if r.get('porch') else 'floor', grp, dens=1.6 if r.get('photo') else 1.15, rot=not r.get('porch'))
-        up = 'f%d' % (k + 2) if k + 1 < len(H['floors']) and unary_union([Polygon(q) for q in H['floors'][k + 1]['footprint']]).contains(p.centroid) else ('low' if k == 0 else 'roof')
+        up = 'f%d' % (k + 2) if k + 1 < len(H['floors']) and unary_union([Polygon(q) for q in H['floors'][k + 1]['footprint']]).contains(p.centroid) else ('low' if k == 0 and len(H['floors']) > 1 else 'roof')
         M.flat(p.difference(Polygon() if k else unary_union([Polygon(q['poly']) for q in H['floors'][1]['rooms'] if q.get('void')] or [Polygon()]) if len(H['floors']) > 1 else Polygon()), y0 + h, False, 'ceil', up, dens=1.3 if r.get('photo') else .6, rot=True)
     M.flat(solid.union(foot.difference(unary_union([p for _, p in rooms]))).difference(solid.buffer(-9)), y0 + .002, True, 'floor', grp, dens=.7, rot=True)
     skirt(M, fl, rooms, ops, y0, grp)
@@ -346,8 +346,10 @@ def build(H):
         for i in range(n):
             u = z0 + (z1 - z0) * i / n; v = z0 + (z1 - z0) * (i + 1) / n; M.box(x0, s['rise'] * i / n if i * s['rise'] / n < 7.4 else 7.4, u, x1, s['rise'] * (i + 1) / n, v, 'floor', 'f1' if s['rise'] * (i + 1) / n < 7.94 else 'f2')
     X = [p[0] for p in H['floors'][0]['footprint'][0]]; Z = [p[1] for p in H['floors'][0]['footprint'][0]]; zz = max([max(Z)] + [p['rect'][3] for p in H['floors'][0].get('porches', [])])
+    under = unary_union([Polygon(q) for q in H['floors'][0]['footprint']] + [shapely.box(*q['rect']) for q in H['floors'][0].get('porches', [])]).buffer(.5)
     for x in np.linspace(min(X) + .4, max(X) - .4, 4):
-        for z in np.linspace(min(Z) + .4, zz - .4, 6): M.box(x - .36, gr, z - .36, x + .36, -1.1, z + .36, 'concrete', 'f1', skip='tb')
+        for z in np.linspace(min(Z) + .4, zz - .4, 6):
+            if under.intersects(shapely.Point(x, z)): M.box(x - .36, gr, z - .36, x + .36, -1.1, z + .36, 'concrete', 'f1', skip='tb')
     for f in H.get('furniture', []) + (default_furniture(H) if H.get('default_furniture', True) else []):
         k = f.get('floor', 0); furniture(M, f, H['floors'][k]['level'], 'f%d' % (k + 1))
     cx, cz = (min(X) + max(X)) / 2, (min(Z) + zz) / 2; R = 72; M.quad((cx - R, gr, cz - R), (cx - R, gr, cz + R), (cx + R, gr, cz + R), (cx + R, gr, cz - R), 'ground', 'site', dens=.33)

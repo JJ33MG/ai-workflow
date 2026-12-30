@@ -102,3 +102,7 @@ def test_colours_come_from_a_colour_photo_only():
 def test_a_broken_tile_in_the_aerial_is_mended_and_a_good_one_left_alone():
     g = np.random.default_rng(1); n = cv2.GaussianBlur(g.normal(0, 60, (1024, 1024)).astype(np.float32), (0, 0), 9) * 9; good = np.clip(np.stack([90 + n, 118 + n, 112 + n * 1.1], 2), 0, 255).astype(np.uint8); q, b = site_ground.mend(good); assert b is None
     bad = good.copy(); bad[300:560, 420:680, 0] = np.clip(bad[300:560, 420:680, 0].astype(int) + 110, 0, 255); q, b = site_ground.mend(bad); assert b and max(abs(np.array(b) - [420, 300, 680, 560])) <= 6 and np.abs(q[320:540, 440:660].astype(int) - good[320:540, 440:660]).mean() < 6
+
+def test_a_plan_leaves_out_what_was_not_given_and_one_floor_opens_up():
+    a, b = [[0, 0], [10, 0], [10, 10], [0, 10]], [[10.4, 0], [20, 0], [20, 6], [10.4, 6]]; f = trace_plan.outline([a, b], .4); assert len(f) == 1 and abs(Polygon(f[0]).area - (10.8 * 10.8 + 9.6 * 6.8 + .0)) < 3 and not Polygon(f[0]).contains(__import__('shapely').Point(15, 9)); assert trace_plan.written(12 + 3.5 / 12) == "12'3½\"" and trace_plan.written(12) == "12'0\""
+    H = dict(units='ft', ground=-1.2, wall=.4, floors=[dict(level=0, height=8, footprint=f, rooms=[dict(id='a', name='A', poly=a), dict(id='b', name='B', poly=b)], openings=[])], roofs=[dict(group='roof', type='hip', x=[-.4, 20.4], z=[-.4, 10.4], plate=8, ridge=12, over=1)], furniture=[]); M = house3d.build(H)[0]; assert {q['grp'] for q in M.F if q['mat'] == 'ceil'} == {'roof'}
