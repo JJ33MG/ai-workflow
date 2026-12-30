@@ -319,7 +319,7 @@ def test_film_length_is_a_rule_of_the_region():
     assert make_order.send_kbps(46) == 4100 and make_order.send_kbps(65) < 3400         # the copy to send stays under 30 MB
     assert (make_order.send_kbps(65) + 128) * 65 / 8000 <= 28.6
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'render.cjs')).read()
-    assert "[?&]T=" in src and 't <= T' in src and 'FPS * T' in src                    # the renderer takes the length from the order
+    assert "[?&]T=" in src and 't <= T' in src and 'FPS * LEN' in src and 'Math.abs(F1 - F0) : T)' in src                    # the renderer takes the length from the order
     qa = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'qa.py')).read()
     assert "get('total', 46)" in qa
 

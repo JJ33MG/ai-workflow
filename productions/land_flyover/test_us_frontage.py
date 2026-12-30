@@ -140,6 +140,16 @@ def test_film_card_and_sheet_say_the_same():
     assert s['v'] == 'None found' and s['s'] == 'Only a driveway or private lane is mapped here. Check legal access.'
 
 
+def test_more_roads_than_names_are_counted():
+    from shapely.geometry import LineString, box
+    f = uf.frontage(box(0, 0, 200, 100), [(LineString([(-50, -10), (250, -10)]), 'A Road', 'residential'), (LineString([(210, -50), (210, 150)]), 'B Road', 'residential'), (LineString([(-10, -50), (-10, 150)]), 'C Road', 'residential')])
+    assert f['access_roads'][0] == 'A Road' and len(f['access_roads']) == 2 and f['road_count'] == 3
+    assert uf.where(f) == 'along 3 roads, the longest stretch on A Road'
+    assert uf.where(dict(f, road_count=2)).count(' and ') == 1
+    g = uf.frontage(box(0, 0, 200, 100), [(LineString([(-50, -10), (250, -10)]), None, 'residential'), (LineString([(210, -50), (210, 150)]), 'B Road', 'residential')])
+    assert g['road_count'] == 2 and uf.where(g) == 'along 2 roads, one of them B Road'      # a road without a name is a road too
+
+
 if __name__ == '__main__':
     n = 0
     for k, fn in list(globals().items()):

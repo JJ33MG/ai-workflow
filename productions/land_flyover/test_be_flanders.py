@@ -119,6 +119,22 @@ def test_shares_and_frontage():
     assert be.frontage(p, [(LineString([(-50, -80), (150, -80)]), 'Ver', 103)], reach=12)['frontage_m'] == 0.0
 
 
+def test_never_the_whole_length_on_two_streets_when_there_are_more():
+    p = box(0, 0, 100, 50)
+    A, B, C = (LineString([(-50, -6), (150, -6)]), 'Molenstraat', 103), (LineString([(106, -50), (106, 100)]), 'Kouter', 103), (LineString([(-6, -50), (-6, 100)]), 'Kerkstraat', 103)
+    two, three = be.frontage(p, [A, B], reach=12), be.frontage(p, [A, B, C], reach=12)
+    assert two['road_count'] == 2 and three['road_count'] == 3 and len(three['access_roads']) == 2
+    f = dict(facts(), **three)
+    card = lambda f: [m for m in be.moments(f) if m['id'] == 'frontage'][0]['s']
+    assert card(f) == 'Along 3 roads, the longest stretch on Molenstraat.' and card(dict(facts(), **two)) == 'Along Molenstraat and Kouter.'
+    row = {k: v for k, v, _ in be.sheet_rows(f)}['Road frontage']
+    assert row.endswith('along 3 roads, the longest stretch on Molenstraat') and be.public_facts(f)['road_count'] == 3
+    unnamed = be.frontage(p, [A, (B[0], None, 103)], reach=12)            # a road without a name is a road too
+    assert unnamed['road_count'] == 2 and card(dict(facts(), **unnamed)) == 'Along 2 roads, the longest stretch on Molenstraat.'
+    longest = be.frontage(p, [(A[0], None, 103), B], reach=12)
+    assert card(dict(facts(), **longest)) == 'Along 2 roads, one of them Kouter.'
+
+
 def test_sample_points_inside():
     p = Polygon([(0, 0), (100, 0), (100, 20), (20, 20), (20, 100), (0, 100)])       # an L: the centroid lies outside
     pts = be.sample_points(p, 40)

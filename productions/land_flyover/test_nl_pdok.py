@@ -117,6 +117,14 @@ def test_ditch_length_along_the_boundary():
     assert nl.ditch_along(parcel, [box(300, 300, 310, 310)])['ditch_m'] == 0
 
 
+def test_never_the_whole_length_on_two_roads_when_there_are_more():
+    p = box(0, 0, 100, 50)
+    R = [(LineString([(-50, -6), (150, -6)]), 'Voorbeeldweg', None), (LineString([(106, -50), (106, 100)]), 'Dijkweg', None), (LineString([(-6, -50), (-6, 100)]), 'Molenweg', None)]
+    f = dict(facts(), **nl.frontage(p, R, 12)); assert f['road_count'] == 3
+    assert [m for m in nl.moments(f) if m['id'] == 'frontage'][0]['s'] == 'Along 3 roads, the longest stretch on Voorbeeldweg.'
+    assert {k: v for k, v, _ in nl.sheet_rows(f)}['Road frontage'].endswith('along 3 roads, the longest stretch on Voorbeeldweg') and nl.public_facts(f)['road_count'] == 3
+
+
 def test_public_strips_do_not_block_frontage():
     parcel = box(0, 0, 100, 50)
     verge = box(0, -8, 100, 0)                              # the road's own parcel with verge and ditch

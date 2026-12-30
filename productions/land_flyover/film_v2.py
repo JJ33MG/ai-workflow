@@ -143,6 +143,34 @@ def need(m):
     return max(MIN_READ, PER_WORD * words(m))
 
 
+def in_or_near(town):
+    return (' in ' if town.get('inside') else ' near ') + town['name'] if town and not town.get('spot') else ''
+
+
+def _close(town):
+    return town.get('inside', False) is None and town['straight_mi'] < 3 and town.get('central', True) and not town.get('spot')
+
+
+def town_label(town):
+    """The way to town. The measured point is the town's centre: for a lot in the town, or so close that the data does not
+    say, the label names it, else the film says "in Immokalee" and "1.2 miles to Immokalee". `central` False = the point
+    is no center (fetch.nearest_things): for a lot in the town no way is drawn. `spot` = a named place measured instead of
+    the point ("… City Hall"), also when it is not confirmed that the lot lies in the town: then neither in nor near."""
+    if town.get('inside') and not town.get('central', True):
+        return None
+    d = town.get('drive_mi')
+    name = ('Center of ' if town.get('inside') or _close(town) else '') + (town.get('spot') or town['name'])
+    return f"{name}, {miles(d)} by road" if d else f"{name}, {miles(town['straight_mi'])} in a straight line"
+
+
+def town_row(town):
+    """The same for the sheet."""
+    d = town.get('drive_mi'); by = f"≈ {miles(d)} by road" if d else f"{miles(town['straight_mi'])} in a straight line"
+    if town.get('inside'):
+        return f"In {town['name']}" + (f', {by} to its center' if town.get('central', True) else '')
+    return f"{'Center of ' if _close(town) else ''}{town.get('spot') or town['name']} {by}"
+
+
 # ---------------------------------------------------------------- the moments
 def moments(f, public_sample=False):
     """The film's texts in order: one fact each, in the words a careful estate agent would use."""
@@ -156,14 +184,13 @@ def moments(f, public_sample=False):
     ac = acres_txt(f['gis_acres'])
     out = []
 
-    where = f" near {town['name']}" if town else ''
+    where = in_or_near(town)
     if home and f.get('city'):
         where = f" in {str(f['city']).title()}"
     what = f'Home on {ac} acres' if home else f'{ac} acres of land'
     title = {'id': 'title', 'k': f"{f['county']} County, Texas", 'v': what + where, 's': '', 'src': None}
-    if town and not (home and f.get('city')):       # the way to town is drawn on the land, with its distance
-        d = town.get('drive_mi')
-        title['labels'] = [f"{town['name']}, {miles(d)} by road" if d else f"{town['name']}, {miles(town['straight_mi'])} in a straight line"]
+    if town and town_label(town) and not (home and f.get('city')):       # the way to town is drawn on the land, with its distance
+        title['labels'] = [town_label(town)]
     out.append(title)
 
     la = f.get('legal_acres') or None
@@ -251,7 +278,7 @@ def moments(f, public_sample=False):
     if home:
         line = f'A home on {ac} acres' + where + (f", built in {f['year_built']}" if f.get('year_built') else '')
     else:
-        line = f'{ac} acres' + where + (f', with {us_frontage.feet(fr)} ft of road frontage' if fr >= us_frontage.SHOW_M else '')
+        line = f'{ac} acres' + (where or (f" in {f['county']} County" if (town or {}).get('spot') else '')) + (f', with {us_frontage.feet(fr)} ft of road frontage' if fr >= us_frontage.SHOW_M else '')
     out.append({'id': 'summary', 'k': '', 'v': line + '.', 's': '', 'src': None})
     return out
 

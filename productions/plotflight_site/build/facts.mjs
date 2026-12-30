@@ -16,7 +16,7 @@ export function siteFacts(f, type) {
     frontage_m: f.frontage_m ?? 0, ...(home ? {} : { access_roads: f.access_roads ?? (f.access_road ? [f.access_road] : []), frontage_end: f.frontage_end ?? [] }),
     elev_ft: f.elev_ft, slope: { median_pct: s.median_pct, acres_lt15: s.acres_lt15, acres_ge30: s.acres_ge30 },
     flood: { status: fl.status, zones: fl.zones ?? null, sfha_share: fl.sfha_share ?? null }, year_built: f.year_built ?? null,
-    town: home ? null : f.near?.town ? { name: f.near.town.name, drive_mi: f.near.town.drive_mi } : null,
+    town: home ? null : f.near?.town ? { name: f.near.town.spot || f.near.town.name, drive_mi: f.near.town.drive_mi } : null,
   };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -428,7 +428,7 @@ def gather(P, sc):
                 got[k] = fu.result()
             except Exception as e:
                 print('   fact failed', k, e); got[k] = None
-    for k, what in (('roads', 'road data'), ('others', 'neighbouring parcels')):      # never "none found" because a server did not answer
+    for k, what in (('roads', 'road data'), ('others', 'neighboring parcels')):      # never "none found" because a server did not answer
         if got[k] is None:
             raise SystemExit(f'the {what} did not answer: frontage unknown, try again')
     shapes = {}

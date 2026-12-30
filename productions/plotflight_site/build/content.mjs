@@ -93,7 +93,7 @@ export const STATES = [
     lede: 'In Florida the first question about any lot is water: flood zone, shoreline, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
     intro: `<p>Florida publishes a statewide parcel map. The Florida Department of Revenue brings together the maps and tax rolls of the county property appraisers of all 67 counties. That gives us the boundary, the parcel number and the just value, and the sheet names the county behind each figure.</p>
 <p>Our own <a href="#state-example">Florida example</a> is 15.8 acres of vacant land on Crescent Lake in Putnam County. The film shows about 830 ft of shoreline, about 970 ft of road frontage, and the 6% of the lot that lies in flood zone AE.</p>
-<p>Florida is flat, so the flyover puts less weight on relief and more on context: water, roads, neighbouring development and the distance to town. The elevation is still on the sheet, because a few feet matter here.</p>`,
+<p>Florida is flat, so the flyover puts less weight on relief and more on context: water, roads, neighboring development and the distance to town. The elevation is still on the sheet, because a few feet matter here.</p>`,
     sources: [
       ['Parcel boundary and ID', 'Statewide parcels of the Florida Department of Revenue, from the county property appraisers'],
       ['Just value, land use code', 'The county property appraiser\'s roll, via the Florida Department of Revenue'],
@@ -101,7 +101,7 @@ export const STATES = [
       ['Aerial photo', 'USDA NAIP (60 cm, January 2023 in our Putnam County example)'],
       ...commonUS,
     ],
-    shows: ['The parcel in its surroundings: water, roads, neighbouring development', 'The boundary drawn on the aerial photo, with the shoreline where the lot touches water', 'Acreage, elevation, flood zone and distance to town on screen', 'The flood zone, soil and septic facts on the sheet, each with its source'],
+    shows: ['The parcel in its surroundings: water, roads, neighboring development', 'The boundary drawn on the aerial photo, with the shoreline where the lot touches water', 'Acreage, elevation, flood zone and distance to town on screen', 'The flood zone, soil and septic facts on the sheet, each with its source'],
     extra: `<h2>Florida's flood disclosure</h2><p>Florida law (section 689.302, Florida Statutes) requires a seller of residential property to give the buyer a flood disclosure at or before the contract. Our fact sheet does not replace that form, but it gathers the public flood facts for the parcel with their sources, which is a useful start.</p><h2>What the sheet leaves open</h2><p>Wetlands and their buffers, dock rights and zoning are not in the statewide data. The sheet lists them as still to check and names the office to ask.</p>`,
     cov: 'we have made one Florida parcel so far, the Putnam County example on this page. Orders here are checked first: we look up the public parcel data for your lot, and you only pay if we can make it.',
   },
