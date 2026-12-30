@@ -234,7 +234,7 @@ export const SNOW = {
 // ---------------------------------------------------------------- the whole stage
 export async function buildWorld(T, renderer, step, kit = SNOW) {
   const root = new THREE.Group(), r = rng(T.seed ^ 0x4321), signTex = signs(), plants = kit.plants();
-  const torch = T.loop ? [0, T.loop] : [T.hasLake ? T.marks.lake1 + 30 : T.finish - 520, T.finish + 90]; shared.uTorch.value.set(torch[0], torch[1]); shared.uSpan.value = T.loop || 1e7;
+  const torch = T.scenery.torch; shared.uTorch.value.set(torch[0], torch[1]); shared.uSpan.value = T.loop || 1e7;
 
   // trees and rocks come from the course itself (the cars crash into them); their shade is baked into the ground
   const { trees, rocks, cell } = T.scenery, { marks } = T;
@@ -242,12 +242,11 @@ export async function buildWorld(T, renderer, step, kit = SNOW) {
   await step("trees");
 
   // road ribbon: fine across the road and the ploughed banks
-  const snow = kit.ground(), cols = [0, 1.3, 2.6, 3.9, 5, 5.7, 6.2, 6.7, 7.2, 7.8, 8.5, 9.4, 10.6, 12.5, 15.5, 19.8];
-  const across = [...cols.slice(1).reverse().map((v) => -v), ...cols], C = across.length, DSR = 1.5, rows = T.loop ? Math.round(T.loop / DSR) + 1 : Math.floor(T.length / DSR);
+  const snow = kit.ground(), C = T.cols(0, 1).length * 2 - 1, DSR = T.rows, rows = T.loop ? Math.round(T.loop / DSR) + 1 : Math.floor(T.length / DSR);
   { const P = new Float32Array(rows * C * 3), SD = new Float32Array(rows * C * 4), AO = new Float32Array(rows * C);
-    for (let i = 0; i < rows; i++) { const s = T.loop ? i * T.loop / (rows - 1) : i * DSR, c = T.at(s), cs = Math.cos(c.h), sn = Math.sin(c.h), W = T.lakeHalf(s); for (let j = 0; j < C; j++) {
+    for (let i = 0; i < rows; i++) { const s = T.loop ? i * T.loop / (rows - 1) : i * DSR, c = T.at(s), cs = Math.cos(c.h), sn = Math.sin(c.h), W = T.lakeHalf(s), across = [...T.cols(s, -1).slice(1).reverse().map((v) => -v), ...T.cols(s, 1)]; for (let j = 0; j < C; j++) {
       const d = across[j], k = i * C + j, x = c.x + cs * d, z = c.z - sn * d, a = Math.abs(d);
-      let y = T.height(s, d, x, z); if (a > 19) y -= 0.7; if (W > 0) y -= Math.max(0, Math.min(1.6, (W - a) * 0.35));
+      let y = T.height(s, d, x, z); if (j === 0 || j === C - 1) y -= 0.7; if (W > 0) y -= Math.max(0, Math.min(1.6, (W - a) * 0.35));
       P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; SD[k * 4] = s; SD[k * 4 + 1] = d; SD[k * 4 + 2] = cs; SD[k * 4 + 3] = sn;
       AO[k] = occl(x, z) * (1 - 0.2 * Math.exp(-(((a - 6.1) / 0.8) ** 2)) * (W > 0 ? 0 : 1));
     } }
@@ -259,7 +258,7 @@ export async function buildWorld(T, renderer, step, kit = SNOW) {
   // land: an even grid around the road, sunk a little where the ribbon lies
   { const S = 5, map = new Map(), P = [], SD = [], AO = [], tiles = new Map(), reach = 172, id = (i, j) => (i + 4000) * 10000 + j + 4000, cells = new Set();
     for (let s = 0; s < T.span; s += 40) { const c = T.at(s), n = Math.ceil(reach / S), ci = Math.round(c.x / S), cj = Math.round(c.z / S); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= n * n) cells.add(id(ci + i, cj + j)); }
-    const vert = (i, j) => { const k = id(i, j); let v = map.get(k); if (v != null) return v; const x = i * S, z = j * S, L = T.locate(x, z), a = Math.abs(L.d), W = T.lakeHalf(L.s); v = P.length / 3; let y = T.height(L.s, L.d, x, z) - 1.9 * (1 - smooth(12, 17.5, a)) - (W > 0 ? Math.max(0, Math.min(1.8, (W - a) * 0.4)) : 0); const h = T.at(L.s).h; P.push(x, y, z); SD.push(L.s, Math.max(21, a) * Math.sign(L.d || 1), Math.cos(h), Math.sin(h)); AO.push(occl(x, z)); map.set(k, v); return v; };
+    const vert = (i, j) => { const k = id(i, j); let v = map.get(k); if (v != null) return v; const x = i * S, z = j * S, L = T.locate(x, z), a = Math.abs(L.d), W = T.lakeHalf(L.s); v = P.length / 3; const rk = T.rockAt(L.s, L.d > 0 ? 1 : -1); let y = a < rk + 7 && rk < 1e3 ? Math.min(T.height(L.s, L.d, x, z), T.yAt(L.s)) - 3.5 : T.height(L.s, L.d, x, z) - 1.9 * (1 - smooth(12, 17.5, a)) - (W > 0 ? Math.max(0, Math.min(1.8, (W - a) * 0.4)) : 0); const h = T.at(L.s).h; P.push(x, y, z); SD.push(L.s, Math.max(21, a) * Math.sign(L.d || 1), Math.cos(h), Math.sin(h)); AO.push(occl(x, z)); map.set(k, v); return v; };
     let c = 0; for (const k of cells) { const i = Math.floor(k / 10000) - 4000, j = (k % 10000) - 4000, a = vert(i, j), b = vert(i + 1, j), e = vert(i, j + 1), f = vert(i + 1, j + 1), t = id(Math.floor(i / 24), Math.floor(j / 24)); let l = tiles.get(t); if (!l) tiles.set(t, l = []); (i + j) & 1 ? l.push(a, e, b, b, e, f) : l.push(a, e, f, a, f, b); if (++c % 9000 === 0) await step("land"); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("aSD", new THREE.Float32BufferAttribute(SD, 4)); g.setAttribute("aAO", new THREE.Float32BufferAttribute(AO, 1));
     const all = []; for (const l of tiles.values()) for (const v of l) all.push(v); g.setIndex(all); g.computeVertexNormals(); for (const l of tiles.values()) chunks(g, l, l.length, snow, root, false); }
@@ -299,8 +298,8 @@ export async function buildWorld(T, renderer, step, kit = SNOW) {
     const q = new THREE.Matrix4(), e = new THREE.Euler(); for (let s = 0; s < T.span; s += 160) { const l = rocks.filter((k) => k.s >= s && k.s < s + 160); if (!l.length) continue; const m = new THREE.InstancedMesh(g, mat, l.length); l.forEach((k, i) => { q.makeRotationFromEuler(e.set(0, k.a, 0)).scale(new THREE.Vector3(k.k, k.k, k.k)).setPosition(k.x, k.y - k.k * 0.04, k.z); m.setMatrixAt(i, q); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); root.add(m); } }
   await step("props");
 
-  buildProps(T, root, signTex, r, kit, torch);
-  const items = makeItems(T, kit, signTex, root.userData.rock); root.add(items.root);
+  const lampOn = buildProps(T, root, signTex, r, kit);
+  const items = makeItems(T, kit, signTex, root.userData.rock, lampOn); root.add(items.root);
   const mountains = kit.mountains(T.seed); root.add(mountains);
 
   // which trees are close: refreshed a few times per second
@@ -321,8 +320,8 @@ function chunks(g, all, per, mat, root, road) {
   }
 }
 
-function buildProps(T, root, signTex, r, kit, torch) {
-  const solid = new Builder(), cloth = new Builder(), glow = new Builder(), lamps = [];
+function buildProps(T, root, signTex, r, kit) {
+  const solid = new Builder(), cloth = new Builder(), glow = new Builder(), lamps = [], lampOf = new Map();
   const at = (s, d) => { const p = T.pos(s, d); return { x: p.x, z: p.z, y: T.height(s, d, p.x, p.z), h: p.h }; };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const UV = { start: [0, 0.76, 1, 0.23], finish: [0, 0.51, 1, 0.23], chevron: [0, 0, 0.5, 0.5], cloth: [0.5, 0, 0.5, 0.5] };
@@ -334,16 +333,18 @@ function buildProps(T, root, signTex, r, kit, torch) {
     cloth.add(new THREE.PlaneGeometry(W * 1.72, 1.9), "#ffffff", L(0, 5.15, -0.66, Math.PI), uv); cloth.add(new THREE.PlaneGeometry(W * 1.72, 1.9), "#ffffff", L(0, 5.15, 0.66), uv);
     for (let k = -3; k <= 3; k++) { const q = new THREE.Vector3(k * 2.1, 6.95, -0.2).applyMatrix4(m); glow.add(new THREE.SphereGeometry(0.13, 8, 6), "#ffd9a0", M(q.x, q.y, q.z)); lamps.push([q.x, q.y, q.z, 2.2]); }
   }
-  // lanterns in the night part: every 28 m, left and right in turn (their light on the snow is in the snow shader)
-  for (let k = Math.ceil(torch[0] / 28); (k + 0.5) * 28 < Math.min(torch[1] - 10, T.span); k++) { const s = (k + 0.5) * 28, d = k % 2 ? -7.9 : 7.9; if ((T.bridges.length && T.bridgeAt(s) > 0) || Math.abs((T.cutAt(s) ?? 99) - d) < 4) continue; const p = at(s, d); solid.add(new THREE.CylinderGeometry(0.05, 0.07, 1.7, 6), "#3b2f28", M(p.x, p.y + 0.6, p.z)); solid.add(new THREE.ConeGeometry(0.26, 0.2, 6), "#2a2522", M(p.x, p.y + 1.86, p.z)); glow.add(new THREE.CylinderGeometry(0.15, 0.12, 0.34, 8), "#ffb25a", M(p.x, p.y + 1.6, p.z)); lamps.push([p.x, p.y + 1.6, p.z, 3.4]); }
+  // lanterns are items (a car can knock them over): only their halo is made here. Their light on the snow is in the snow shader
+  T.scenery.items.forEach((it, i) => { if (it.kind === "lantern") { lampOf.set(i, lamps.length); lamps.push([it.x, it.y + 1.6, it.z, 3.4]); } });
   // cabins with lit windows near the start, the lake and the finish
-  const cabin = (s, d, k) => { const p = at(s, d), m = new THREE.Matrix4().makeRotationY(p.h + (d > 0 ? -1 : 1) * 1.57 + (r() - 0.5) * 0.5).setPosition(p.x, p.y - 0.4, p.z), L = (x, y, z, ry = 0, rx = 0, rz = 0) => m.clone().multiply(M(x * k, y * k, z * k, ry, rx, rz)), b = (w, h, dd) => box(w * k, h * k, dd * k);
-    kit.house(solid, glow, lamps, m, k, L, b); };
-  if (T.loop) for (const [s, d, k] of [[46, 25, 1], [92, -25, 1.05], [150, 27, 0.95], [22, -27, 1], [T.jumps[1].s + 40, 27, 1]]) cabin(s, d, k);
-  else { cabin(T.start + 58, 24, 1); cabin(T.start + 82, -26, 0.9); cabin(T.finish - 16, 23, 1); cabin(T.finish + 28, -24, 1.1); cabin(T.finish + 62, 24, 0.95); if (T.hasLake) cabin(T.marks.lake1 + 34, -27, 1); }
+  for (const { x, y, z, a, k } of T.scenery.houses) { const m = new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z), L = (X, Y, Z, ry = 0, rx = 0, rz = 0) => m.clone().multiply(M(X * k, Y * k, Z * k, ry, rx, rz)), b = (w, h, dd) => box(w * k, h * k, dd * k); kit.house(solid, glow, lamps, m, k, L, b); }
   // the timber bridge over the ravine: rails, posts down into the snow and braces
   for (const b of T.bridges) for (const e of [-1, 1]) for (let s = b.a - 6; s <= b.b + 6; s += 4) {
     const p = T.pos(s, e * 4.85), y = T.yAt(s), q = T.pos(s + 2, e * 4.85), ry = p.h; solid.add(box(0.26, 11, 0.26), "#4d3527", M(p.x, y - 4.2, p.z, ry)); solid.add(box(0.2, 0.2, 4.1), "#6b4a34", M(q.x, y + 1.15, q.z, q.h)); solid.add(box(0.2, 0.2, 4.1), "#6b4a34", M(q.x, y + 0.6, q.z, q.h)); solid.add(box(0.34, 0.6, 4.1), "#5a3d2b", M(q.x, y - 0.25, q.z, q.h)); solid.add(box(0.3, 0.1, 4.1), kit.cap, M(q.x, y + 1.29, q.z, q.h)); solid.add(box(0.16, 0.2, 5.4), "#4d3527", M(q.x, y - 2.2, q.z, q.h, (s / 4 | 0) % 2 ? 0.7 : -0.7));
+  }
+  // the canyon gap: a timber ramp with a striped edge, so the lip stands out from the sand long before you reach it
+  for (const g of T.gaps) for (let s = g.a - 15; s < g.a + 0.3; s += 0.62) {
+    const p = T.at(s), pitch = -Math.atan2(T.yAt(Math.min(g.a, s + 0.4)) - T.yAt(Math.min(g.a, s + 0.4) - 1.4), 1.4), edge = s > g.a - 1.5, n = Math.round((s - g.a) / 0.62);
+    if (!edge) solid.add(box(12.4, 0.1, 0.56), ["#8a5f3c", "#9b6c45", "#7d5535"][((n % 3) + 3) % 3], M(p.x, T.yAt(s) + 0.01, p.z, p.h, pitch)); else for (let k = 0; k < 10; k++) { const q = T.pos(s, (k - 4.5) * 1.24); solid.add(box(1.24, 0.12, 0.62), (k + n) & 1 ? "#1f2329" : "#ffcf33", M(q.x, Math.min(T.yAt(s), T.yAt(g.a)) + 0.02, q.z, p.h, pitch)); }
   }
   const mk = (b, mat, shadow) => { const g = b.build(); if (!g.attributes.position) return; const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = shadow; m.frustumCulled = false; root.add(m); return m; };
   mk(solid, patch(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: "plain" }), true);
@@ -359,4 +360,6 @@ function buildProps(T, root, signTex, r, kit, torch) {
     vertexShader: "attribute float aSize; uniform float uPx,uLamp; varying float vA; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; float d=-p.z; gl_PointSize=min(aSize*uPx/d,420.); vA=uLamp*exp(-d*.006)*smoothstep(.5,4.,d); }",
     fragmentShader: "varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=pow(max(1.-r,0.),2.6); gl_FragColor=vec4(vec3(1.,.56,.22)*a*vA*.85,1.); }" }));
   halo.frustumCulled = false; halo.layers.enable(LAYER_MIRROR); root.add(halo);
+  /** A lantern that lies in the snow gives no light any more. */
+  return (i, on) => { const n = lampOf.get(i); if (n == null) return; hg.attributes.aSize.setX(n, on ? lamps[n][3] : 0); hg.attributes.aSize.needsUpdate = true; };
 }

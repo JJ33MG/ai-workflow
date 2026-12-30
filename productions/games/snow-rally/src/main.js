@@ -11,6 +11,7 @@ import { Spray, makeSnowfall, Tracks, Mirror, Post } from "./fx.js";
 import { audio } from "./audio.js";
 import { platform } from "./platform.js";
 import { LABEL } from "./scenery.js";
+import { rolled } from "./contact.js";
 
 const $ = (id) => document.getElementById(id), body = document.body, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
@@ -242,10 +243,21 @@ function hud(dt) {
 // ---------------------------------------------------------------- picture
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), slope = (s, d, h2) => { const p = T.at(s), e = 1.3, rel = wrap(h2 - p.h), c = Math.cos(rel), n = Math.sin(rel), H = (ds, dd) => { const a = T.pos(s + ds, d + dd); return T.height(s + ds, d + dd, a.x, a.z, 0); }; return { pitch: -Math.atan2(H(c * e, n * e) - H(-c * e, -n * e), 2 * e), roll: Math.atan2(H(-n * 0.8, c * 0.8) - H(n * 0.8, -c * 0.8), 1.6) }; };
 const looks = cars.map(() => ({ pitch: 0, roll: 0, bp: 0, br: 0, brake: 0, v: 0, gas: 1 }));
+/** How much of the way from the car (x0, y0, z0) to the camera is free of rock and other solid things: 0.25 .. 1. */
+function sight(x0, y0, z0, x, y, z, s) {
+  const L = Math.hypot(x - x0, z - z0), n = Math.ceil(L / 0.25); let q = s;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, px = lerp(x0, x, t), pz = lerp(z0, z, t), py = lerp(y0, y, t), p = T.locate(px, pz, q); q = p.s; const a = Math.abs(p.d), rock = T.rockAt(p.s, p.d < 0 ? -1 : 1);
+    let shut = a > rock - 0.7 && T.height(p.s, Math.sign(p.d) * (a + 0.7), ...(({ x, z }) => [x, z])(T.pos(p.s, Math.sign(p.d) * (a + 0.7))), 0) > py - 0.5;
+    if (!shut) for (const o of T.solidsNear(px, pz)) if (o.kind !== "soft" && o.kind !== "log" && o.kind !== "bale" && o.kind !== "rail" && py < o.y + o.h + 0.3 && Math.hypot(px - o.x, pz - o.z) < o.r + 0.45 && !T.gone.has(o.id)) { shut = true; break; }
+    if (shut) return Math.max(0.25, (i - 1) / n);
+  }
+  return 1;
+}
 function poseCar(i, st, dt, up) {
   const L = looks[i], g = st.air ? { pitch: clamp(-(st.vy ?? 0) * 0.018, -0.12, 0.16), roll: L.roll * 0.98 } : slope(st.s, st.d, st.h), k = Math.min(1, dt * (st.air ? 3 : 14)); L.pitch += (g.pitch - L.pitch) * k; L.roll += (g.roll - L.roll) * k;
   const acc2 = dt > 0 ? clamp((st.speed - L.v) / dt, -16, 14) : 0; L.v = st.speed; L.bp += (-acc2 * 0.0036 - L.bp) * Math.min(1, dt * 6); const side = clamp(st.latG ?? 0, -1, 1); L.br += (side * 0.055 - L.br) * Math.min(1, dt * 7);
-  const comp = st.comp ?? 0; const tum = st.tum ?? 0; cars[i].pose({ x: st.x, y: st.y + Math.abs(Math.sin(tum / 2)) * 1.15, z: st.z, h: st.h, pitch: L.pitch + Math.sin(tum) * 0.12, roll: -L.roll + tum, bp: L.bp, br: L.br, heave: -comp * 0.09 + Math.sin(clock * 31 + i) * 0.004 * Math.min(1, st.speed / 20), steer: st.steer, speed: st.speed, up }, dt);
+  const comp = st.comp ?? 0; const tum = st.tum ?? 0; cars[i].pose({ x: st.x, y: st.y + rolled(tum).lift, z: st.z, h: st.h, pitch: L.pitch + Math.sin(tum) * 0.12, roll: -L.roll + tum, bp: L.bp, br: L.br, heave: -comp * 0.09 + Math.sin(clock * 31 + i) * 0.004 * Math.min(1, st.speed / 20), steer: st.steer, speed: st.speed, up }, dt);
   L.brake += ((st.braking ? 1 : 0) - L.brake) * Math.min(1, dt * 14); cars[i].u.uBrake.value = L.brake; cars[i].u.uSnowed.value = 0.45 + 0.34 * clamp((st.s - T.start) / 2200, 0, 1); if (stage.world === "desert") cars[i].u.uSnowed.value *= 0.55;
 }
 function frame(dt, still = false) {
@@ -266,16 +278,19 @@ function frame(dt, still = false) {
 
   // camera
   const L = LEVELS[Q.level], tall = camera.aspect < 0.8, sp = clamp(kmh / 46, 0, 1);
-  if (state === "title" || state === "load") { const a = P.h + 2.42 + Math.sin(clock * 0.16) * 0.3, r = tall ? 8.2 : 6.2; const sideShift = tall ? 0 : 1.7; V.set(P.x + Math.sin(a) * r, P.y + 1.35 + Math.sin(clock * 0.21) * 0.25, P.z + Math.cos(a) * r); camera.position.copy(V); V2.set(P.x, P.y + (tall ? 0.9 : 0.85), P.z); const rx = Math.cos(a), rz = -Math.sin(a); V2.x -= rx * sideShift; V2.z -= rz * sideShift; camera.up.set(0, 1, 0); camera.lookAt(V2); camera.fov = tall ? 58 : 44; cam.init = false; }
-  else if (state === "done") { const a = cam.a + Math.min(1.9, (1.5 - overAt) * 0.42 + 0.0) , r = 7.2; const g = Math.max(P.y + 1.7, P.y); V.set(P.x - Math.sin(a) * r, g, P.z - Math.cos(a) * r); camera.position.lerp(V, Math.min(1, dt * 4)); V2.set(P.x, P.y + 0.9, P.z); camera.up.set(0, 1, 0); camera.lookAt(V2); if (!tall) camera.rotateY(0.20); else camera.rotateX(-0.12); camera.fov += (50 - camera.fov) * Math.min(1, dt * 2); }
+  if (state === "title" || state === "load") { const a = P.h + 2.42 + Math.sin(clock * 0.16) * 0.3, r = tall ? 8.2 : 6.2; const sideShift = tall ? 0 : 1.7; V.set(P.x + Math.sin(a) * r, P.y + 1.35 + Math.sin(clock * 0.21) * 0.25, P.z + Math.cos(a) * r); { const f = sight(P.x, P.y + 1.2, P.z, V.x, V.y, V.z, P.s); V.x = lerp(P.x, V.x, f); V.z = lerp(P.z, V.z, f); } camera.position.copy(V); V2.set(P.x, P.y + (tall ? 0.9 : 0.85), P.z); const rx = Math.cos(a), rz = -Math.sin(a); V2.x -= rx * sideShift; V2.z -= rz * sideShift; camera.up.set(0, 1, 0); camera.lookAt(V2); camera.fov = tall ? 58 : 44; cam.init = false; }
+  else if (state === "done") { const a = cam.a + Math.min(1.9, (1.5 - overAt) * 0.42 + 0.0) , r = 7.2; const g = Math.max(P.y + 1.7, P.y); V.set(P.x - Math.sin(a) * r, g, P.z - Math.cos(a) * r); camera.position.lerp(V, Math.min(1, dt * 4)); { const c = camera.position, f = sight(P.x, P.y + 1.2, P.z, c.x, c.y, c.z, P.s); c.x = lerp(P.x, c.x, f); c.z = lerp(P.z, c.z, f); } V2.set(P.x, P.y + 0.9, P.z); camera.up.set(0, 1, 0); camera.lookAt(V2); if (!tall) camera.rotateY(0.20); else camera.rotateX(-0.12); camera.fov += (50 - camera.fov) * Math.min(1, dt * 2); }
   else {
     const travel = me.down > 0 ? cam.a : kmh > 4 ? Math.atan2(me.vx, me.vz) : P.h, aim = me.down > 0 ? cam.a + dt * 0.5 : P.h + clamp(wrap(travel - P.h), -0.7, 0.7) * 0.62; if (!cam.init) { cam.a = P.h; cam.y = P.y; cam.init = true; cam.fov = 60; }
     cam.a += wrap(aim - cam.a) * Math.min(1, dt * 7); cam.y += (P.y - cam.y) * Math.min(1, dt * (me.air ? 5 : 13));
-    cam.out = lerp(cam.out ?? 0, me.down > 0 ? 1 : 0, Math.min(1, dt * 5)); const back = (tall ? 6.3 : 5.5) + sp * 0.15 + cam.out * 2.6, hi = (tall ? 2.65 : 2.2) - sp * 0.2 + cam.out * 0.9 + clamp((me.air ? me.airTime : 0) * 0.35, 0, 0.6), sx = Math.sin(cam.a), cz = Math.cos(cam.a); let x = P.x - sx * back, z = P.z - cz * back; const c = T.locate(x, z, me.s), gr = T.gapAt(c.s) ? -1e3 : T.height(c.s, c.d, x, z) + 0.9;
-    let y = Math.max(cam.y + hi, gr); cam.shake *= Math.exp(-dt * 6); const sh = cam.shake + sp * sp * 0.018 + (Math.abs(me.d) > HALF - 0.3 && T.lakeHalf(me.s) < 10 ? 0.05 * sp : 0); x += Math.sin(clock * 47) * sh * 0.22; y += Math.sin(clock * 61 + 1) * sh * 0.26;
+    cam.out = lerp(cam.out ?? 0, me.down > 0 ? 1 : 0, Math.min(1, dt * 5)); const back = (tall ? 6.3 : 5.5) + sp * 0.15 + cam.out * 2.6, hi = (tall ? 2.65 : 2.2) - sp * 0.2 + cam.out * 0.9 + clamp((me.air ? me.airTime : 0) * 0.35, 0, 0.6), sx = Math.sin(cam.a), cz = Math.cos(cam.a); let x = P.x - sx * back, z = P.z - cz * back;
+    { const f = sight(P.x, P.y + 1.2, P.z, x, cam.y + hi, z, me.s); cam.room = Math.min(f, (cam.room ?? 1) + dt * 1.6); x = lerp(P.x, x, cam.room); z = lerp(P.z, z, cam.room); } // closer to the car rather than into a rock
+    const c = T.locate(x, z, me.s), gr = T.gapAt(c.s) ? -1e3 : T.height(c.s, c.d, x, z) + 0.9;
+    let y = Math.max(cam.y + hi + (1 - cam.room) * 1.1, gr); cam.shake *= Math.exp(-dt * 6); const sh = cam.shake + sp * sp * 0.018 + (Math.abs(me.d) > HALF - 0.3 && T.lakeHalf(me.s) < 10 ? 0.05 * sp : 0); x += Math.sin(clock * 47) * sh * 0.22; y += Math.sin(clock * 61 + 1) * sh * 0.26;
     camera.position.set(x, y, z); const f = T.at(Math.min(T.length - 4, me.s + 14)); V2.set(P.x + sx * 9, cam.y + (tall ? 0.7 : 0.9) + clamp((f.y - me.y) * 0.35, -1.6, 1.6), P.z + cz * 9); cam.roll += (clamp(-me.yaw * sp * 0.035, -0.05, 0.05) - cam.roll) * Math.min(1, dt * 4); camera.up.set(Math.cos(cam.a) * cam.roll, 1, -Math.sin(cam.a) * cam.roll); camera.lookAt(V2);
     cam.fov += ((tall ? 74 : 58) + sp * sp * (tall ? 14 : 20) - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov;
   }
+  if (viewAt) { camera.position.set(...viewAt[0]); camera.up.set(0, 1, 0); camera.lookAt(...viewAt[1]); } // tools only
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sky.position.copy(camera.position); world.mountains.position.set(camera.position.x, camera.position.y * 0.55, camera.position.z);
 
   // sun, headlights
@@ -310,7 +325,7 @@ function frame(dt, still = false) {
 // ---------------------------------------------------------------- go
 let last = 0;
 function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; if (state === "load" || paused || platform.adPlaying) return; watchFrames(ms); frame(Math.min(0.1, ms / 1000)); }
-let paused = false, noDraw = false; document.addEventListener("visibilitychange", () => { paused = document.hidden; audio.pause(paused); if (state === "race") platform.gameplay(!paused); last = performance.now(); if (paused) { keys.clear(); touches.clear(); } });
+let paused = false, noDraw = false, viewAt = null; document.addEventListener("visibilitychange", () => { paused = document.hidden; audio.pause(paused); if (state === "race") platform.gameplay(!paused); last = performance.now(); if (paused) { keys.clear(); touches.clear(); } });
 addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && state !== "load") frame(0, true); } });
 (async () => {
   await platform.init(); platform.loadingStart(); platform.onMute((m) => audio.setPortalMute(m)); audio.setMuted(!!load("muted", false)); drawMute(); const s = load("quality", null); if (s != null && !dev) Q.level = clamp(s, 0, phone ? 2 : 3);
@@ -318,5 +333,5 @@ addEventListener("resize", () => { if (T && world) { applyQuality(); if (dev && 
   try { await document.fonts.load('italic 700 40px "Barlow Condensed"'); await document.fonts.ready; } catch { /* system font */ }
   level = LEVEL_KEYS.includes(q.get("level")) ? q.get("level") : TIERS[load("level", "")] ? load("level", "") : "beginner"; const want = q.get("stage") ?? load("chosen", "aurora"); chosen = want === "daily" || COURSES[want] ? want : "aurora";
   await openStage(chosen); state = "title"; drawTitle(); platform.loadingStop(); if (!dev) requestAnimationFrame((t) => { last = t; loop(t); });
-  if (dev) window.__rally = { choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
+  if (dev) window.__rally = { choose, setLevel, get level() { return level; }, platform, frame, begin, reset, toTitle, play, renderer, scene, camera, Q, applyQuality, get state() { return state; }, get me() { return me; }, get T() { return T; }, get time() { return time; }, get rivals() { return rivals; }, cars, get stage() { return stage; }, get place() { return place; }, set auto(v) { auto = v; }, set noDraw(v) { noDraw = v; }, set view(v) { viewAt = v; }, run(n) { for (let i = 0; i < n; i++) simulate(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, prog: renderer.info.programs.length }) };
 })();

@@ -170,6 +170,8 @@ export function makeTrack(course) {
   T.pos = (s, d) => { const p = T.at(s); return { x: p.x + Math.cos(p.h) * d, y: p.y, z: p.z - Math.sin(p.h) * d, h: p.h, k: p.k }; };
   T.lakeHalf = (s) => { const u = (s - lake0) / (lake1 - lake0); return u <= 0 || u >= 1 ? 0 : 92 * Math.pow(Math.sin(Math.PI * u), 0.55); };
   T.gapAt = (s) => { const q = sm(s); for (const g of gaps) if (q > g.a - 0.5 && q < g.b + 0.5) return g; return null; };
+  /** The canyon gap whose cliffs a car at s could touch, or null. */
+  T.gapNear = (s) => { const q = sm(s); for (const g of gaps) if (q > g.a - 14 && q < g.b + 14) return g; return null; };
   T.bridgeAt = (s) => { const q = sm(s); let k = 0; for (const b of bridges) k = Math.max(k, smooth(b.a - 7, b.a, q) * (1 - smooth(b.b, b.b + 7, q))); return k; };
   /** 1 on the ice, 0 on snow. A bridge is icy too. */
   T.ice = (s, d) => (hasLake ? Math.max(smooth(0, 5, T.lakeHalf(s) - Math.abs(d)), 0.55 * T.bridgeAt(s)) : 0);
@@ -215,14 +217,25 @@ export function makeTrack(course) {
     const c = bi; for (let i = Math.max(0, c - 10); i <= Math.min(n - 1, c + 10); i++) { const q = near(x, z, i); if (q < b) { b = q; bi = i; } }
     const q = refine(x, z, bi); q.s = sm(q.s); return q;
   };
-  const parts = (s) => ({ climb: hasLake ? smooth(climb - 60, climb + 90, s) * (1 - smooth(crest + 60, crest + 190, s)) : 0, lake: hasLake ? smooth(lake0 - 90, lake0, s) * (1 - smooth(lake1, lake1 + 80, s)) : 0, canyon: world === "desert" ? smooth(canyon0 - 40, canyon0 + 50, s) * (1 - smooth(canyon1 - 30, canyon1 + 40, s)) : 0 });
+  const parts = (s) => ({ climb: hasLake ? smooth(climb - 60, climb + 90, s) * (1 - smooth(crest + 60, crest + 190, s)) : 0, lake: hasLake ? smooth(lake0 - 90, lake0, s) * (1 - smooth(lake1, lake1 + 80, s)) : 0, canyon: world === "desert" ? smooth(canyon0 - 46, canyon0 - 4, s) * (1 - smooth(canyon1 - 4, canyon1 + 38, s)) : 0 });
   T.parts = (s) => parts(sm(s));
-  const wallFoot = (s, side) => 8.6 + (noise(s * 0.045, side > 0 ? 61 : 72) - 0.35) * 5;
-  /** Hard side of the road (canyon wall, bridge rail) as distance from the centre line; Infinity where the land is open. */
+  // where the rock begins: close by in the canyon, opening like a funnel at both ends so no wall ever starts in front of a car
+  const wallFoot = (s, side) => 8.6 + (noise(s * 0.045, side > 0 ? 61 : 72) - 0.35) * 5 + 12 * (1 - smooth(canyon0 - 50, canyon0 + 6, s)) + 12 * smooth(canyon1 - 10, canyon1 + 40, s);
+  /** The canyon wall as the cars feel it: distance of the rock from the centre line, Infinity where there is none. */
+  T.rockAt = (s, side) => { if (world !== "desert") return Infinity; const q = sm(s); return parts(q).canyon > 0.07 ? wallFoot(q, side) : Infinity; };
+  /** Columns of the road mesh on one side. In the canyon one column always lies on the foot of the rock, so what you see is
+   *  exactly where the cars are stopped. */
+  const COLS = [0, 1.3, 2.6, 3.9, 5, 5.7, 6.2, 6.7, 7.2, 7.8, 8.5, 9.4, 10.6, 12.5, 15.5, 19.8];
+  T.cols = (s, side) => {
+    const q = sm(s); if (world !== "desert" || q < canyon0 - 49 || q > canyon1 + 41) return COLS;
+    const f = wallFoot(q, side), k = smooth(canyon0 - 49, canyon0 - 45, q) * (1 - smooth(canyon1 + 37, canyon1 + 41, q)), at = [0, 1.3, 2.6, 3.9, 5, 5.7, 6.2, lerp(6.2, f, 0.5), f, f + 0.4, f + 1.0, f + 1.9, f + 3.2, f + 5.2, f + 7.6, Math.max(19.8, f + 9.6)];
+    return COLS.map((c, i) => lerp(c, at[i], k));
+  };
+  T.rows = 1.5; // metres between two rows of the road mesh
+  /** Hard side of the road (rock or bridge rail) as distance from the centre line; Infinity where the land is open. */
   T.wallAt = (s, side) => {
-    const q = sm(s); if (bridges.length && T.bridgeAt(q) > 0.5) return 4.5;
-    if (world === "desert" && q > canyon0 && q < canyon1 - 10) return wallFoot(q, side) + 0.9;
-    return Infinity;
+    const q = sm(s); if (bridges.length && T.bridgeAt(q) > 0.05) return 4.68;
+    return T.rockAt(q, side);
   };
   const seam = (s, k) => (loop ? 0.5 + (k - 0.5) * smooth(0, 14, Math.min(s, loop - s)) : k); // noise along the road must meet itself at the line
   /** Ground height. `fine` adds the lumps beside the road (used by the road mesh). */
@@ -236,7 +249,7 @@ export function makeTrack(course) {
     const bankAt = HALF - 0.1 + (seam(s, noise(s * 0.06, d > 0 ? 3 : 8)) - 0.5) * 1.1, bankK = seam(s, noise(s * 0.045, d > 0 ? 21 : 34));
     if (world === "desert") {
       // low sandy berm, then dunes; red walls in the canyon
-      y += (smooth(bankAt, bankAt + 2.4, a) * (0.16 + 0.42 * bankK + (lump - 0.4) * 0.35 * fine) - 0.2 * smooth(bankAt + 2.6, bankAt + 8, a)) * (1 - cut);
+      y += (smooth(bankAt, bankAt + 2.4, a) * (0.16 + 0.42 * bankK + (lump - 0.4) * 0.35 * fine) - 0.2 * smooth(bankAt + 2.6, bankAt + 8, a)) * (1 - cut) * (1 - 0.75 * p.canyon); // between the rocks the sand lies low
       if (o > 0) {
         const u = (x * 0.8 + z * 0.45) * 0.021 + noise(x * 0.004 + 7, z * 0.004) * 5, tri = u - Math.floor(u), ridge = tri < 0.68 ? smooth(0, 0.68, tri) : 1 - smooth(0.68, 1, tri);
         y += (1 - p.canyon) * (1 - flat2) * (smooth(0, 40, o) * (1.5 + ridge * 7.5 * (0.35 + noise(x * 0.009, z * 0.009))) + o * 0.03);
@@ -277,6 +290,7 @@ export function makeTrack(course) {
     : [[0, t], [climb, 0.2 + t * 0.5], [crest, 0.43], [lake0, 0.505], [(lake0 + lake1) / 2, 0.565], [lake1, 0.65], [lake1 + 190, 0.80], [finish, 1]]);
   T.todAt = (s, t0 = 0) => { const k = tod(t0); let i = 0; while (i < k.length - 2 && s > k[i + 1][0]) i++; return lerp(k[i][1], k[i + 1][1], clamp((s - k[i][0]) / (k[i + 1][0] - k[i][0]), 0, 1)); };
   T.ease = loop ? 1.05 : world === "desert" ? 1.015 : 1; // our own driver finds these easier than people do, so times get some air
+  T.fair = loop ? { amateur: 1.015, professional: 0.985 } : world === "desert" ? { amateur: 1.012, professional: 1.008 } : { amateur: 1.012 }; // rival pace per course, measured with tools/odds.mjs
   T.gone = new Set(); T.knocked = []; // what has been driven over in this run
   T.scenery = makeScenery(T);
   return T;

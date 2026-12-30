@@ -1,4 +1,4 @@
-import{Ca as V,Da as j,Ea as K,J as $,O as F,S as A,b as W,j as z,ka as y,la as O,o as D,qa as I,r as H,ta as G,u as E,ua as _,v as N,w as B,y as q,ya as P}from"./part-OIFTHHXY.js";var L=`
+import{Da as P,Ha as V,Ia as j,J as $,Ja as K,O as F,S as A,b as W,j as z,o as D,pa as y,qa as O,r as H,u as E,v as N,va as I,w as B,y as q,ya as G,za as _}from"./part-GTBWHP6V.js";var L=`
 vec3 strata(float y,float w,float g){ float q=y*.30+w*1.5; float a=texture2D(uNoise,vec2(q*.031,.37)).b, b=texture2D(uNoise,vec2(q*.11,.81)).b;
   vec3 c=mix(vec3(.36,.085,.035),vec3(.62,.21,.085),smoothstep(.36,.62,a)); c=mix(c,vec3(.80,.47,.26),smoothstep(.56,.70,b)*.75); c=mix(c,vec3(.20,.05,.032),smoothstep(.44,.34,b)*.65); return c*(.72+.56*g); }`;function U(){return _(new F({color:16777215}),{key:"sand",uniforms:K,vertPars:"attribute vec4 aSD; attribute float aAO; varying vec4 vSD; varying float vAO;",vertEnd:"vSD=aSD; vAO=aAO;",pars:`${j}
       uniform sampler2D uNoise; uniform vec2 uTorch; uniform float uDetail; varying vec4 vSD; varying float vAO; vec3 gWN; vec3 gLamp; float gRock;
