@@ -31,10 +31,19 @@ const PLACES_A = ["Raven", "Frost", "Wolf", "Birch", "Ember", "Silver", "Hollow"
 const PLACES_B = ["Pass", "Ridge", "Valley", "Fell", "Crossing", "Gorge", "Pines", "Saddle", "Run", "Heights"];
 export function stageName(seed) { const r = rng(seed ^ 0x51ab); return `${PLACES_A[Math.floor(r() * PLACES_A.length)]} ${PLACES_B[Math.floor(r() * PLACES_B.length)]}`; }
 
+/** Three levels. pace: finishing times of the four rivals against our reference driver, without mistakes; slips: how many
+ *  mistakes each makes; medals: gold, silver and bronze against the same reference time. */
+export const LEVELS = {
+  beginner: { name: "Beginner", pace: [1.465, 1.54, 1.62, 1.72], slips: [2, 3, 3, 4], medals: [1.22, 1.40, 1.62] },
+  amateur: { name: "Amateur", pace: [1.12, 1.16, 1.21, 1.27], slips: [2, 2, 3, 3], medals: [1.09, 1.16, 1.25] },
+  professional: { name: "Professional", pace: [1.055, 1.075, 1.10, 1.14], slips: [0, 1, 1, 2], medals: [1.03, 1.08, 1.15] },
+};
+export const LEVEL_KEYS = Object.keys(LEVELS);
+
 /** Medal times from the time our reference driver needs on exactly this stage, rounded to a tenth. */
-export function medalTimes(refSeconds) {
-  const t = (k) => Math.round(refSeconds * k * 10) / 10;
-  return { gold: t(1.07), silver: t(1.16), bronze: t(1.24) };
+export function medalTimes(refSeconds, level = "amateur") {
+  const [gold, silver, bronze] = LEVELS[level].medals.map((k) => Math.round(refSeconds * k * 10) / 10);
+  return { gold, silver, bronze };
 }
 export function medalFor(seconds, times) {
   if (!(seconds > 0)) return null;

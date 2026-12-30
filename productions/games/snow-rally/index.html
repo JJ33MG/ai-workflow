@@ -25,6 +25,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #clock .big{font-size:2.1em;font-variant-numeric:tabular-nums;line-height:1}
 #delta{display:inline-block;margin-top:.25em;padding:.08em .5em;font:italic 700 1.25em/1.2 "Barlow Condensed";background:rgba(8,20,30,.55);transform:skewX(-8deg);opacity:0;transition:opacity .2s;font-variant-numeric:tabular-nums}
 #delta.up{background:var(--teal)}#delta.down{background:var(--coral)}#delta.on{opacity:1}
+#lvl{font-size:1.15em;line-height:1;margin-top:.5em;opacity:.85}#lap{font:italic 700 1.35em/1 "Barlow Condensed";margin-top:.3em}
 #note{position:absolute;left:50%;top:calc(var(--st) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:.5em;opacity:0;transition:opacity .15s}
 #note.on{opacity:1}
 #note svg{width:3.3em;height:3.3em;filter:drop-shadow(0 2px 5px rgba(6,16,26,.55))}
@@ -36,9 +37,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #rev i{width:.5em;height:1.05em;background:rgba(248,241,226,.24);transform:skewX(-14deg)}
 #rev i.on{background:var(--cream)}#rev i.on.h{background:var(--gold)}#rev i.on.r{background:var(--coral)}
 #call{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:7.5em;line-height:1;opacity:0}
+#call.word{font-size:4.6em}
 #call.pop{animation:pop .75s cubic-bezier(.2,.9,.3,1) both}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
-#flash{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:italic 700 1.9em/1 "Barlow Condensed";white-space:nowrap;opacity:0;transition:opacity .2s}
+#flash{position:absolute;left:50%;top:19%;transform:translateX(-50%);font:italic 700 1.9em/1 "Barlow Condensed";white-space:nowrap;opacity:0;transition:opacity .2s}
 #flash.on{opacity:1}
 #touch{position:absolute;inset:auto 0 calc(var(--sb) + 5.6em) 0;display:none;justify-content:space-between;padding:0 calc(var(--sl) + 6px)}
 .touch #touch{display:flex}
@@ -62,6 +64,12 @@ h1 em{font-style:inherit;color:var(--coral)}
 .go b{display:block;font:italic 700 1.85em/1 "Barlow Condensed"}
 .go span{opacity:.92;font-size:1.02em}
 .go .md{margin-left:auto;padding-left:.8em}
+#lv{display:flex;gap:4px}#lv button,#chips button{border:0;cursor:pointer;color:var(--cream);background:rgba(9,24,36,.78);font:inherit;text-align:left}
+#lv button{padding:.5em 1.1em;font:italic 700 1.15em/1 "Barlow Condensed";transform:skewX(-8deg)}#lv button.on{background:var(--cream);color:var(--ink)}
+#lv button:hover,#chips button:hover{background:rgba(24,52,72,.92)}#lv button.on:hover{background:var(--cream)}#lv button:focus-visible,#chips button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:34em}#chips button{position:relative;padding:.55em 3em .6em .9em;border-left:4px solid transparent}#chips button.on{border-left-color:var(--coral);background:rgba(9,24,36,.94)}
+#chips b{display:block;font:italic 700 1.3em/1.05 "Barlow Condensed"}#chips span{opacity:.88}#chips svg{position:absolute;right:.6em;top:50%;width:1.7em;height:1.7em;margin-top:-.85em}
+.go.small b{font-size:1.35em}
 .md svg{width:2.3em;height:2.3em;display:block}
 #keys{font-size:1.05em;opacity:.92}
 #keys kbd{font:inherit;padding:0 .4em;background:rgba(9,24,36,.6);border-radius:3px}
@@ -78,7 +86,8 @@ h1 em{font-style:inherit;color:var(--coral)}
 #load{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--st) + 1.2em) 22px calc(var(--sb) + 2em) calc(var(--sl) + .8em);background:linear-gradient(#1a3354,#7d7da6 58%,#f0a37d 82%,#f6d8bd);transition:opacity .5s}
 #load.off{opacity:0;pointer-events:none}
 #bar{height:5px;width:min(420px,70vw);background:rgba(9,22,34,.35);margin-top:1em}#bar i{display:block;height:100%;width:4%;background:var(--cream);transition:width .2s}
-@media (max-aspect-ratio:3/4){#title,#over{background:linear-gradient(rgba(9,22,34,.5),transparent 34%,transparent 52%,rgba(9,22,34,.7))}#over{align-items:flex-end;background:linear-gradient(transparent 20%,rgba(9,22,34,.82) 62%)}.go{min-width:min(21em,84vw)}#note{top:calc(var(--st) + 6.2em)}#call{top:30%}#flash{top:33%}}
+@media (max-aspect-ratio:3/4){#title,#over{background:linear-gradient(rgba(9,22,34,.5),transparent 34%,transparent 52%,rgba(9,22,34,.7))}#over{align-items:flex-end;background:linear-gradient(transparent 20%,rgba(9,22,34,.82) 62%)}.go{min-width:min(21em,84vw)}#note{top:calc(var(--st) + 6.2em)}#call{top:30%}#flash{top:25%}}
+@media (max-height:520px){h1{font-size:14vmin}#menu{gap:8px}.go{padding-top:.4em;padding-bottom:.44em}#card .go b{font-size:1.4em}#rl{margin-bottom:.4em}#medals{margin-bottom:.5em}#card .row{display:flex;gap:8px;flex-wrap:wrap}#card .go{min-width:0;margin-top:4px}#card{max-width:46em}#over{padding-top:1.4em}}
 @media (max-height:430px){.go{padding-top:.4em;padding-bottom:.44em}h1{font-size:17vmin}#over{padding-top:1.4em}#card .go b{font-size:1.5em}#rl{margin-bottom:.4em}#medals{margin-bottom:.5em}#call{font-size:5.5em}#card .row{display:flex;gap:10px}#card .go{min-width:0}}
 @media (prefers-reduced-motion:reduce){#card,#call.pop{animation-duration:.01s}#call.pop{animation-duration:.75s}}
 </style>
@@ -87,9 +96,9 @@ h1 em{font-style:inherit;color:var(--coral)}
 <div id="game"></div>
 <div id="hud">
   <div id="line"><i></i></div>
-  <div id="pos" class="sh"><span class="big" id="p">5</span><small id="pn">/5</small></div>
+  <div id="pos" class="sh"><span class="big" id="p">5</span><small id="pn">/5</small><div id="lvl"></div></div>
   <div id="note" class="sh"></div>
-  <div id="clock" class="sh"><div class="big" id="time">0:00.00</div><div id="delta"></div></div>
+  <div id="clock" class="sh"><div class="big" id="time">0:00.00</div><div id="delta"></div><div id="lap"></div></div>
   <div id="call" class="big sh"></div><div id="flash" class="sh"></div>
   <div id="touch"><svg viewBox="0 0 48 48" id="tl"><path d="M30 8 12 24l18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg><svg viewBox="0 0 48 48" id="tr"><path d="m18 8 18 16-18 16" fill="none" stroke="#f8f1e2" stroke-width="6"/></svg></div>
   <div id="speed" class="sh"><div id="rev"></div><span class="big" id="v">0</span><small>km/h</small></div>

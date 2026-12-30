@@ -106,7 +106,7 @@ q([[0.25, 0.712, -2.029], [-0.25, 0.712, -2.029], [-0.25, 0.798, -2.029], [0.25,
 }
 
 const SNOW = { // snow and road dirt that packs onto the car, thickest low and at the back
-  pars: "varying vec4 vSurf; varying vec3 vObj; uniform float uSnowed,uBrake,uCarLamp; uniform sampler2D uNoise;",
+  pars: "varying vec4 vSurf; varying vec3 vObj; uniform vec3 uDust; uniform float uSnowed,uBrake,uCarLamp; uniform sampler2D uNoise;",
 };
 let shape = null;
 export const LIVERIES = [
@@ -124,7 +124,7 @@ export function makeCarModel(l, { ghost = false } = {}) {
     : patch(new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 1.25 }), {
       key: "car", uniforms: u, vertPars: "attribute vec4 aSurf; varying vec4 vSurf; varying vec3 vObj;", vertEnd: "vSurf=aSurf; vObj=position;", pars: SNOW.pars,
       frag: {
-        color_fragment: "#include <color_fragment>\nvec4 cn=texture2D(uNoise,vObj.xy*.55+vObj.z*.21), cm=texture2D(uNoise,vObj.zy*1.7+vObj.x*.6); vec3 wN=inverseTransformDirection(normalize(vNormal),viewMatrix); float pack=(1.-smoothstep(.25,.95,vObj.y))*.62+smoothstep(-1.6,-2.05,vObj.z)*.34*(1.-smoothstep(.6,1.3,vObj.y))+max(wN.y,0.)*.16; float sn=smoothstep(.0,.16,(pack*(uSnowed*1.1)+cn.b*.75+cm.b*.35-1.0))*min(vSurf.w,1.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95),sn*.94);",
+        color_fragment: "#include <color_fragment>\nvec4 cn=texture2D(uNoise,vObj.xy*.55+vObj.z*.21), cm=texture2D(uNoise,vObj.zy*1.7+vObj.x*.6); vec3 wN=inverseTransformDirection(normalize(vNormal),viewMatrix); float pack=(1.-smoothstep(.25,.95,vObj.y))*.62+smoothstep(-1.6,-2.05,vObj.z)*.34*(1.-smoothstep(.6,1.3,vObj.y))+max(wN.y,0.)*.16; float sn=smoothstep(.0,.16,(pack*(uSnowed*1.1)+cn.b*.75+cm.b*.35-1.0))*min(vSurf.w,1.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95)*uDust*mix(.62,1.,step(.99,uDust.b)),sn*.94);",
         roughnessmap_fragment: "float roughnessFactor=mix(vSurf.y,.92,sn);", metalnessmap_fragment: "float metalnessFactor=vSurf.x*(1.-sn);",
         emissivemap_fragment: "if(vSurf.z>0.) totalEmissiveRadiance+=vec3(1.,.86,.62)*vSurf.z*uCarLamp*(uLamp*5.+.25)*(1.-sn*.6); else if(vSurf.z<0.) totalEmissiveRadiance+=diffuseColor.rgb*-vSurf.z*(.35+uLamp*1.5+uBrake*4.);",
       },

@@ -1,23 +1,102 @@
 // Car handling (arcade, tuned for long controllable slides), the rivals and the reference driver. Runs in node too.
 import { DS, HALF, smooth, speedProfile } from "./track.js";
-import { rng } from "./logic.js";
+import { rng, LEVELS } from "./logic.js";
 
 export const STEP = 1 / 60;
 export const VMAX = 47;
-const G = 21;
+const G = 21, G_AIR = 16.5; // a flight hangs a little longer than the springs would like
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
 
 export function makeCar(T, s, d) {
   const p = T.pos(s, d);
-  return { x: p.x, z: p.z, y: T.height(s, d, p.x, p.z, 0), h: p.h, vx: 0, vz: 0, vy: 0, yaw: 0, steer: 0, s, d, slip: 0, speed: 0, vf: 0, ice: 0, air: false, airTime: 0, landed: 0, wall: 0, bump: 0, spin: 0, gear: 1, rpm: 0.2, roll: 0, pitch: 0, comp: 0, throttle: 0, braking: 0 };
+  return { x: p.x, z: p.z, y: T.height(s, d, p.x, p.z, 0), h: p.h, vx: 0, vz: 0, vy: 0, yaw: 0, steer: 0, s, d, slip: 0, speed: 0, vf: 0, ice: 0, air: false, airTime: 0, landed: 0, wall: 0, bump: 0, spin: 0, gear: 1, rpm: 0.2, roll: 0, pitch: 0, comp: 0, throttle: 0, braking: 0,
+    stun: 0, down: 0, tum: 0, tumRate: 0, safe: 0, stuck: 0, event: null, land: null, respawned: false, crashes: 0, hits: 0, scrapes: 0, airTotal: 0, airBest: 0 };
+}
+
+// ---------------------------------------------------------------- crashes
+/** How bad it is, from the speed and the angle of the impact (0 = along the obstacle, PI/2 = head on). Only the part of
+ *  the speed that goes INTO the obstacle counts: 60 km/h or more straight in ends the run-up, the rest you can hold. */
+export const HIT = 6.5, CRASH = 16.5;
+export function crashGrade(speed, angle = Math.PI / 2) {
+  const n = Math.abs(speed * Math.sin(angle));
+  return n >= CRASH ? "crash" : n >= HIT ? "hit" : "scrape";
+}
+const CRASH_TIME = 1.5, SAFE_TIME = 1.7;
+/** A hard crash: the car tumbles on with what speed is left, then comes back on the road. */
+function goDown(c, n, side) { if (c.down > 0) return; c.down = CRASH_TIME; c.crashes++; c.tum = 0; c.tumRate = (side || 1) * clamp(4 + n * 0.16, 5, 10); c.vy = Math.max(c.vy, clamp(n * 0.2, 3, 6)); c.air = true; c.airTime = 0; c.vx *= 0.45; c.vz *= 0.45; c.bump = 1; }
+/** A spot on the road, on the free line, never in front of an obstacle's nose or short of a canyon run-up. */
+export function respawnSpot(T, s) {
+  let q = Math.max(T.start, s - 7);
+  const m = T.sm(q);
+  for (const g of T.gaps) if (m > g.a - 84 && m < g.b + 1) q += g.a - 86 - m;
+  return { s: q, d: T.lane(q).line };
+}
+export function respawn(c, T) {
+  const p = respawnSpot(T, c.s), w = T.pos(p.s, p.d), v = 13;
+  Object.assign(c, { x: w.x, z: w.z, h: w.h, s: p.s, d: p.d, vx: Math.sin(w.h) * v, vz: Math.cos(w.h) * v, vy: 0, yaw: 0, steer: 0, slip: 0, speed: v, vf: v, air: false, airTime: 0, down: 0, tum: 0, stun: 0, stuck: 0, safe: SAFE_TIME, comp: 0, bump: 0, respawned: true, gear: 1 });
+  c.y = c.ground = T.height(c.s, c.d, c.x, c.z, 0);
+}
+/** Apply an impact: normal (nx, nz) points away from the obstacle. Nothing here turns the car back to the road. */
+export function impact(c, nx, nz, kind = "rock") {
+  const n = -(c.vx * nx + c.vz * nz); if (n <= 0) return null;
+  let grade = crashGrade(n); const v = Math.hypot(c.vx, c.vz), side = Math.sign(nx * Math.cos(c.h) - nz * Math.sin(c.h)) || 1;
+  if (kind === "log" && grade === "crash") grade = "hit"; // you bounce over a log
+  if (kind === "log") { const k = grade === "hit" ? 0.66 : 0.9; c.vx *= k; c.vz *= k; if (!c.air && v > 9) { c.air = true; c.airTime = 0; c.vy = 3.4; } }
+  else {
+    c.vx += nx * n * (grade === "scrape" ? 1.02 : 1.18); c.vz += nz * n * (grade === "scrape" ? 1.02 : 1.18);
+    const k = grade === "scrape" ? 1 - n * 0.012 : 0.74; c.vx *= k; c.vz *= k;
+  }
+  if (n > 1) c.wall = Math.max(c.wall, clamp(n / 9, 0.2, 1));
+  c.bump = Math.max(c.bump, clamp(n / 13, 0, 1));
+  if (grade === "hit") { c.hits++; c.stun = Math.max(c.stun, 0.55 + n * 0.035); c.yaw += side * clamp(n * 0.26, 1.4, 3.4) * (kind === "log" ? 0.35 : 1); }
+  if (grade === "crash") goDown(c, n, side);
+  if (n > 1.2) { if (grade === "scrape") c.scrapes++; if (!c.event || c.event.n < n) c.event = { grade, kind, n, x: c.x - nx, z: c.z - nz }; }
+  return grade;
+}
+function hitSolids(c, T) {
+  if (c.safe > 0) return;
+  const sin = Math.sin(c.h), cos = Math.cos(c.h);
+  for (const e of [1.15, -1.15]) {
+    const x = c.x + sin * e, z = c.z + cos * e;
+    for (const o of T.solidsNear(x, z)) {
+      const dx = x - o.x, dz = z - o.z, R = o.r + 0.92, d2 = dx * dx + dz * dz;
+      if (d2 > R * R || c.y > o.y + o.h || T.gone.has(o.id)) continue;
+      if (o.kind === "soft") { // barrels, snowmen and crates fly; it costs a little speed, nothing more
+        T.gone.add(o.id); T.knocked.push({ item: o.item, vx: c.vx, vz: c.vz });
+        if (o.light) { if (!c.event) c.event = { grade: "scrape", kind: "pole", n: 2, x: o.x, z: o.z }; continue; }
+        c.vx *= 0.93; c.vz *= 0.93; c.bump = Math.max(c.bump, 0.25); c.yaw += (Math.sign(dx * cos - dz * sin) || 1) * 0.35; c.scrapes++;
+        if (!c.event) c.event = { grade: "scrape", kind: T.scenery.items[o.item].kind, n: 5, x: o.x, z: o.z };
+        continue;
+      }
+      if (o.kind === "log") { if (!c.air && !(c.logT > 0)) { c.logT = 0.7; impact(c, -Math.sin(Math.atan2(c.vx, c.vz)), -Math.cos(Math.atan2(c.vx, c.vz)), "log"); } continue; }
+      const d = Math.sqrt(d2) || 1e-3, nx = dx / d, nz = dz / d;
+      c.x += nx * (R - d); c.z += nz * (R - d); impact(c, nx, nz, o.kind);
+      if (c.down > 0) return;
+    }
+  }
+}
+/** Lying in the snow: slides and rolls on, then back to the road. */
+function tumble(c, T, dt) {
+  c.down -= dt; c.tum += c.tumRate * dt; c.tumRate *= 1 - 1.1 * dt; c.h = wrap(c.h + c.yaw * dt); c.yaw *= 1 - 1.5 * dt;
+  c.vy -= G * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.y += c.vy * dt;
+  const q = T.locate(c.x, c.z, c.s); c.s = q.s; c.d = q.d;
+  if (Math.abs(c.d) > Math.max(10.5, T.limit(c.s) + 4)) { const h = T.at(c.s).h, sg = Math.sign(c.d), o = (c.vx * Math.cos(h) - c.vz * Math.sin(h)) * sg; if (o > 0) { c.vx -= Math.cos(h) * sg * o; c.vz += Math.sin(h) * sg * o; } } // never into the people
+  const g = T.height(c.s, c.d, c.x, c.z, 0); c.ground = g;
+  if (c.y <= g && !(T.gapAt(c.s) && g < T.yAt(c.s) - 3)) { c.y = g; if (c.vy < -2.5) { c.vy *= -0.38; c.comp = Math.max(c.comp, 0.5); } else c.vy = 0; const k = 1 - 1.6 * dt; c.vx *= k; c.vz *= k; }
+  c.vf = c.speed = Math.hypot(c.vx, c.vz); c.throttle = c.braking = 0; c.slip = 0; c.rpm += (0.15 - c.rpm) * 3 * dt; c.gear = 1;
+  c.bump *= 1 - 4 * dt; c.comp *= 1 - 5 * dt; c.wall = 0;
+  if (c.down <= 0) respawn(c, T);
 }
 
 /** One fixed step. input: { steer: -1..1 (+ = left), gas: 0..1, brake: 0..1, hand: bool } */
 export function stepCar(c, input, T, dt = STEP) {
-  const wide = T.lakeHalf(c.s);
-  c.ice = wide > 0 ? T.ice(c.s, c.d) : 0;
-  const off = smooth(HALF - 0.4, HALF + 1.4, Math.abs(c.d)) * (1 - smooth(0, 10, wide));
+  c.event = null; c.land = null; c.respawned = false; c.safe = Math.max(0, c.safe - dt); c.logT = Math.max(0, (c.logT ?? 0) - dt);
+  if (c.down > 0) return tumble(c, T, dt);
+  c.stun = Math.max(0, c.stun - dt);
+  c.ice = T.ice(c.s, c.d);
+  // beside the road: loose snow or sand, deeper further out. It costs time, it does not steer you back.
+  const off = T.off(c.s, c.d), deep = off * smooth(HALF + 1.5, HALF + 8, Math.abs(c.d)), dizzy = clamp(c.stun * 1.6, 0, 1);
   // steering eases in and lets go faster, so a tap is a nudge and a hold is a turn
   const target = clamp(input.steer, -1, 1), rate = Math.abs(target) < Math.abs(c.steer) || target * c.steer < 0 ? 9 : 4.6;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
@@ -26,12 +105,12 @@ export function stepCar(c, input, T, dt = STEP) {
   const v = Math.hypot(vf, vr);
   c.throttle = input.gas; c.braking = input.brake;
   if (!c.air) {
-    const mu = (16.5 - 6.8 * c.ice - 5 * off) * (input.hand ? 0.72 : 1);
+    const mu = (16.5 - 6.8 * c.ice - 3.2 * off - 1.8 * deep) * (input.hand ? 0.72 : 1) * (1 - 0.45 * dizzy);
     // engine, brakes, drag
-    let a = input.gas * (vf < 0 ? 20 : 12.5 * (1 - Math.pow(Math.max(0, vf) / VMAX, 2.2)) * (1 - 0.25 * c.ice));
+    let a = input.gas * (1 - 0.6 * dizzy) * (vf < 0 ? 20 : 12.5 * (1 - Math.pow(Math.max(0, vf) / VMAX, 2.2)) * (1 - 0.25 * c.ice));
     if (input.brake) a -= vf > 0.5 ? input.brake * (15 - 6 * c.ice) : input.brake * 6 * (vf > -9 ? 1 : 0);
     if (input.hand && vf > 0) a -= 7;
-    a -= vf * (0.03 + 0.42 * off) + (input.gas ? 0 : Math.sign(vf) * Math.min(1.6, Math.abs(vf) * 2));
+    a -= vf * (0.03 + 0.2 * off + 0.45 * deep) + (input.gas ? 0 : Math.sign(vf) * Math.min(1.6, Math.abs(vf) * 2));
     vf += a * dt;
     // side grip: strong until it lets go, then it slides at a constant force
     const lat = clamp(vr * 7, -mu, mu);
@@ -44,38 +123,51 @@ export function stepCar(c, input, T, dt = STEP) {
     const align = beta * (input.hand ? 0.5 : 1.55 + 1.5 * (1 - Math.abs(c.steer)) + 5 * smooth(0.6, 1.05, Math.abs(beta)));
     c.yaw += (want + align - c.yaw) * Math.min(1, (7.5 - 2.5 * c.ice) * dt);
     c.slip = beta;
-  } else { c.yaw *= 1 - 0.8 * dt; }
+  } else { c.yaw += (c.steer * 1.1 - c.yaw) * Math.min(1, 1.6 * dt); }
   c.h = wrap(c.h + c.yaw * dt);
   // turning the nose does not turn the direction of travel: only the grip above does that, so the car really slides
   c.vx = vf * sin + vr * cos; c.vz = vf * cos - vr * sin;
   c.x += c.vx * dt; c.z += c.vz * dt;
   const q = T.locate(c.x, c.z, c.s); c.s = q.s; c.d = q.d;
-  // snow bank: soft push, then a wall that takes some speed; never lost in the woods
+  // the ploughed edge: going through it brakes, more the straighter you go in. No push back, the nose stays yours.
   c.wall = Math.max(0, c.wall - dt * 4);
-  const lim = T.limit(c.s) + 1.7, a = Math.abs(c.d);
-  if (a > lim - 1.3) {
-    const h = T.at(c.s).h, sg = Math.sign(c.d), nx = Math.cos(h) * sg, nz = -Math.sin(h) * sg, out = c.vx * nx + c.vz * nz;
-    const push = (a - lim + 1.3) * 20; c.vx -= nx * push * dt; c.vz -= nz * push * dt;
-    if (a > lim) {
-      c.x -= nx * (a - lim); c.z -= nz * (a - lim); c.d = sg * lim;
-      if (out > 0) {
-        c.vx -= nx * out * 1.22; c.vz -= nz * out * 1.22;
-        const k = 1 - clamp(out * 0.024, 0, 0.3); c.vx *= k; c.vz *= k;
-        if (out > 1.5) { c.wall = Math.max(c.wall, clamp(out / 9, 0.2, 1)); c.bump = Math.max(c.bump, clamp(out / 12, 0, 1)); }
-        // the bank turns the nose back along the road
-        c.yaw += clamp(wrap(h - c.h), -0.6, 0.6) * 1.4;
-      }
-    }
+  const ad = Math.abs(c.d), was = c.offWas ?? 0; c.offWas = off;
+  if (off > 0.5 && was <= 0.5 && !c.air && c.speed > 6) {
+    const h = T.at(c.s).h, sg = Math.sign(c.d), n = Math.max(0, (c.vx * Math.cos(h) - c.vz * Math.sin(h)) * sg), k = 1 - clamp(n * 0.016, 0.02, 0.28);
+    c.vx *= k; c.vz *= k; c.wall = Math.max(c.wall, clamp(n / 11, 0.15, 0.8)); c.bump = Math.max(c.bump, clamp(n / 20, 0, 0.6)); c.scrapes++;
+    c.event = { grade: "scrape", kind: "bank", n: Math.max(2, n), x: c.x, z: c.z };
   }
+  // canyon wall or bridge rail: really hard
+  const wallD = T.wallAt(c.s, Math.sign(c.d)) - 0.95;
+  if (ad > wallD && ad < wallD + 5 && c.y < T.yAt(c.s) + 4) {
+    const h = T.at(c.s).h, sg = Math.sign(c.d), nx = -Math.cos(h) * sg, nz = Math.sin(h) * sg;
+    c.x += nx * (ad - wallD); c.z += nz * (ad - wallD); c.d = sg * wallD;
+    if (c.safe <= 0) impact(c, nx, nz, "wall"); else { const o = -(c.vx * nx + c.vz * nz); if (o > 0) { c.vx += nx * o; c.vz += nz * o; } }
+  }
+  if (!(c.down > 0)) hitSolids(c, T);
+  if (c.down > 0) return;
   // height: springs over crests and lands again
   const ground = T.height(c.s, c.d, c.x, c.z, 0), gv = clamp((ground - (c.ground ?? ground)) / dt, -14, 14);
   c.ground = ground; c.landed = 0;
   if (c.air) {
-    c.vy -= G * dt; c.y += c.vy * dt; c.airTime += dt;
-    if (c.y <= ground) { c.landed = clamp((gv - c.vy) / 9, 0, 1.2); c.y = ground; c.air = false; c.vy = gv; c.comp = Math.max(c.comp, c.landed); }
-  } else {
-    if (gv < c.vy - G * dt - 0.35 && c.vy > 0.5 && v > 18) { c.air = true; c.airTime = 0; c.vy = Math.min(c.vy, 7); c.y += c.vy * dt; } else { c.vy = gv; c.y = ground; }
-  }
+    c.vy -= G_AIR * dt; c.y += c.vy * dt; c.airTime += dt;
+    if (ground > c.y + 1.5 && T.gapAt(c.s)) { goDown(c, 20, 1); c.event = { grade: "crash", kind: "wall", n: 20, x: c.x, z: c.z }; return; } // short: into the far cliff
+    if (c.y <= ground) {
+      const down = gv - c.vy; c.landed = clamp(down / 9, 0, 1.2); c.y = ground; c.air = false; c.vy = gv; c.comp = Math.max(c.comp, c.landed);
+      const sp = Math.hypot(c.vx, c.vz), side = Math.abs(wrap(Math.atan2(c.vx, c.vz) - c.h)), t = c.airTime;
+      c.airTotal += t; c.airBest = Math.max(c.airBest, t);
+      if (t > 0.45) { // a real jump: nose along the flight and on the road gives speed, sideways or in the rough takes it
+        const good = side < 0.16 && off < 0.3 && down < 12.5, bad = side > 0.5 || off > 0.7, k = good ? 1 + 1.6 / Math.max(12, sp) : bad ? 0.8 : 1;
+        c.vx *= k; c.vz *= k; if (bad) { c.stun = Math.max(c.stun, 0.6); c.hits++; }
+        c.land = { time: t, grade: good ? "clean" : bad ? "rough" : "ok" };
+      }
+    }
+  } else if ((gv < c.vy - G * dt - 0.35 && c.vy > 0.5 && v > 18) || ground < c.y - 0.45) { c.air = true; c.airTime = 0; c.vy = Math.min(c.vy, 11); c.y += c.vy * dt; } else { c.vy = gv; c.y = ground; }
+  // back to the road only when it is hopeless: down in the canyon, far off, or standing still against something
+  const lost = c.y < T.yAt(c.s) - 9 && T.gapAt(c.s), far = Math.abs(c.d) > T.limit(c.s) + 27;
+  c.stuck = input.gas > 0.3 && Math.hypot(c.vx, c.vz) < 1.6 && !c.air ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
+  if (lost) { c.event = { grade: "crash", kind: "fall", n: 20, x: c.x, z: c.z }; c.crashes++; respawn(c, T); c.speed = c.vf; return; }
+  if (far || c.stuck > 1.6) { respawn(c, T); return; }
   c.comp *= 1 - 5 * dt; c.bump *= 1 - 4 * dt;
   c.vf = vf; c.speed = Math.hypot(c.vx, c.vz);
   // gears are only for the ears and the rev bar
@@ -86,14 +178,17 @@ export function stepCar(c, input, T, dt = STEP) {
 }
 
 /** Drives like a decent player: looks ahead, brakes for the corner, countersteers. Used for medal times and tests. */
-export function makeDriver(T, { mu = 17.5, skill = 1 } = {}) {
+export function makeDriver(T, { mu = 17.5, skill = 1, list = [], far = 0.42, gain = 5.2, damp = 0.12 } = {}) {
   const prof = speedProfile(T, { mu, vmax: 46, accel: 9, brake: 10.5 });
   return (c) => {
-    const look = 7 + c.speed * 0.42, s1 = Math.min(T.length - 5, c.s + look), at = T.at(Math.min(T.length - 5, s1 + 12));
-    const line = clamp(at.k * 95, -1, 1) * Math.min(3, T.limit(c.s) - 3) , p = T.pos(s1, line);
+    const look = 7 + c.speed * far, s1 = Math.min(T.length - 5, c.s + look);
+    const ln = T.lane(Math.min(T.length - 5, s1 + 4)); let aim = ln.line;
+    for (const o of list) { const ds = o.s - c.s; if (ds > 1 && ds < 26 && !(o.down > 0) && Math.abs(o.d - aim) < 2.6) aim = clamp(o.d + (o.d > (ln.lo + ln.hi) / 2 ? -3 : 3), ln.lo, ln.hi); }
+    const p = T.pos(s1, aim);
     const dir = Math.atan2(p.x - c.x, p.z - c.z), travel = c.speed > 4 ? Math.atan2(c.vx, c.vz) : c.h;
-    const steer = clamp(wrap(dir - travel) * 5.2 + wrap(dir - c.h) * 0.6 - c.yaw * 0.12, -1, 1);
+    const steer = clamp(wrap(dir - travel) * gain + wrap(dir - c.h) * 0.6 - c.yaw * damp, -1, 1);
     const want = prof[clamp(Math.round((c.s + c.speed * 0.12) / DS), 0, T.n - 1)] * skill;
+    const m = T.sm(c.s); if (T.gaps.some((g) => m > g.a - 80 && m < g.a)) return { steer, gas: 1, brake: 0, hand: false }; // a canyon wants full throttle
     return { steer, gas: c.speed < want + 0.6 ? 1 : 0, brake: c.speed > want + 2.2 ? 1 : 0, hand: false };
   };
 }
@@ -102,69 +197,106 @@ export function makeDriver(T, { mu = 17.5, skill = 1 } = {}) {
  *  itself and softens a turn that is already enough; against the road the player always wins. */
 export function helpSteer(c, steer, T, hand) {
   if (hand || c.speed < 4) return steer;
-  const s1 = Math.min(T.length - 5, c.s + 8 + c.speed * 0.42), lim = Math.max(2.2, T.limit(c.s) - 4), p = T.pos(s1, clamp(c.d, -lim, lim) * 0.8), travel = Math.atan2(c.vx, c.vz);
+  const s1 = Math.min(T.length - 5, c.s + 8 + c.speed * 0.42), lim = Math.max(2.2, T.limit(c.s) - 4), ln = T.lane(s1), p = T.pos(s1, clamp(clamp(c.d, -lim, lim) * 0.8, ln.lo, ln.hi)), travel = Math.atan2(c.vx, c.vz);
   const need = clamp(wrap(Math.atan2(p.x - c.x, p.z - c.z) - travel) * 4.6 - c.yaw * 0.12, -1, 1);
   if (!steer) return need * 0.12;
   return Math.sign(need) === Math.sign(steer) ? steer * (0.68 + 0.32 * Math.abs(need)) : steer * 0.72;
 }
 
+/** Put every barrel, crate and snowman back up. */
+export function resetField(T, level) { T.gone = new Set(level === "beginner" ? T.scenery.easy.ids : []); T.knocked = []; }
+
 /** The reference time of a stage: our own driver, alone, on the real physics. */
 export function referenceRun(T, maxTime = 200) {
-  const c = makeCar(T, T.start, 0), drive = makeDriver(T);
-  let t = 0, top = 0, slip = 0, wall = 0, air = 0;
-  while (c.s < T.finish && t < maxTime) { stepCar(c, drive(c), T); t += STEP; top = Math.max(top, c.speed); slip = Math.max(slip, Math.abs(c.slip)); if (c.wall === 1 || c.bump > 0.3) wall++; if (c.air) air += STEP; }
-  return { time: t, top, slip, wall, air, done: c.s >= T.finish };
+  let best = null;
+  for (const o of [{ far: 0.7, gain: 4, mu: 16, damp: 0.3 }, { far: 0.55, gain: 4, mu: 16, damp: 0.3 }, { far: 0.42, gain: 4, mu: 16, damp: 0.3 }, { far: 0.8, gain: 3, mu: 16, damp: 0.3 }]) {
+    resetField(T); const c = makeCar(T, T.start, 0), drive = makeDriver(T, o); let t = 0, top = 0;
+    while (c.s < T.finish && t < Math.min(maxTime, best?.time ?? maxTime)) { stepCar(c, drive(c), T); t += STEP; top = Math.max(top, c.speed); }
+    if (c.s >= T.finish && (!best || t < best.time)) best = { time: t, top, crashes: c.crashes, hits: c.hits, airBest: c.airBest, done: true };
+  }
+  resetField(T); if (best) best.time *= T.ease; return best ?? { time: maxTime, top: 0, crashes: 0, hits: 0, airBest: 0, done: false };
+}
+
+/** The stage of a day: the first course from its seed that our own driver finishes without a crash (about 1 in 20 is
+ *  skipped). The same for everyone, because nothing here is random. */
+export function dailyTrack(seed, world, make) {
+  let T, ref; for (let i = 0; i < 8; i++) { T = make({ seed: (seed + i * 7919) >>> 0, world }); ref = referenceRun(T); if (ref.done && !ref.crashes && ref.hits < 3) break; }
+  return { T, ref };
 }
 
 // ---------------------------------------------------------------- rivals
-/** Rivals follow the road in (s, d) with real speeds, pick a side to pass, make room and can be bumped. */
-export function makeRivals(T, refTime, seed, n = 4) {
-  const r = rng(seed ^ 0xca75), base = speedProfile(T, { mu: 17, vmax: 44.5, accel: 8, brake: 10 });
+/** Rivals follow the road in (s, d) with real speeds, pick a side to pass, make room and can be bumped. Each level sets
+ *  their pace and how often they get it wrong: running wide, spinning, or a real crash with the same rules as yours. */
+export function makeRivals(T, refTime, seed, level = "beginner", n = 4) {
+  const L = LEVELS[level], r = rng(seed ^ 0xca75), base = speedProfile(T, { mu: 17, vmax: 44.5, accel: 8, brake: 10 });
   let natural = 0; for (let i = Math.round(T.start / DS); i * DS < T.finish; i++) natural += DS / Math.max(3, base[i]);
-  // finishing times against the reference driver: the first is close to a gold run, the last a gentle first victim
-  const pace = [1.09, 1.15, 1.21, 1.28].slice(0, n);
-  return pace.map((k, i) => {
-    const s = T.start + 34 - i * 9.5, d = i % 2 ? 2.2 : -2.2;
-    return { id: i, s, d, want: d, v: 0, factor: natural / (refTime * k), base, dv: 0, push: 0, wob: r() * 9, slip: 0, h: 0, x: 0, y: 0, z: 0, yawOff: 0, finished: null, air: false, vy: 0, lane: d, spray: 0 };
+  // places where it goes wrong: tight corners, never on a jump, a bridge or in the last 250 m
+  const spots = []; for (let i = 100; i * DS < T.finish - 250; i++) { const k = Math.abs(T.K[i]); if (k > 0.014 && k >= Math.abs(T.K[i - 1]) && k > Math.abs(T.K[i + 1]) && !T.lakeHalf(i * DS) && !T.gaps.some((g) => Math.abs(T.sm(i * DS) - g.a) < 130)) spots.push(i * DS); }
+  return L.pace.slice(0, n).map((k, i) => {
+    const s = T.start + 34 - i * 9.5, d = i % 2 ? 2.2 : -2.2, count = Math.min(spots.length, L.slips[i]), slips = [];
+    for (let j = 0; j < count; j++) { const a = Math.floor(spots.length * j / count), b = Math.max(a + 1, Math.floor(spots.length * (j + 1) / count)), u = r(); slips.push({ s: spots[a + Math.floor(r() * (b - a))], kind: u < 0.5 ? "wide" : u < 0.8 ? "spin" : "crash" }); }
+    return { id: i, s, d, want: d, v: 0, factor: natural / (refTime * k), base, dv: 0, push: 0, wob: r() * 9, slip: 0, h: 0, x: 0, y: 0, z: 0, yawOff: 0, finished: null, air: false, vy: 0, lane: d, spray: 0, slips, spin: 0, wide: 0, down: 0, tum: 0, safe: 0, crashes: 0, hits: 0, event: null };
   });
+}
+/** The same three grades for a rival. */
+export function rivalImpact(a, n, kind = "car") {
+  let g = crashGrade(kind === "car" ? n * 0.5 : n); // two cars share the blow
+  if (a.down > 0 || a.spin > 0) return g;
+  if (g === "crash") { a.down = CRASH_TIME; a.tum = 0; a.crashes++; a.vy = 4.5; a.air = true; a.v *= 0.5; a.event = { grade: g, n, x: a.x, z: a.z }; }
+  else if (g === "hit") { a.spin = 1.1; a.hits++; a.event = { grade: g, n, x: a.x, z: a.z }; }
+  return g;
 }
 export function stepRivals(list, player, T, time, dt = STEP) {
   for (const a of list) {
+    a.event = null; a.safe = Math.max(0, a.safe - dt);
     const i = clamp(Math.round(a.s / DS), 0, T.n - 1);
-    // soft catch-up: far ahead they ease off a little, far behind they push a little
-    const gap = a.s - player.s, elastic = 1 - clamp((gap - 28) / 600, 0, 0.13) + clamp((-gap - 22) / 700, 0, 0.085);
-    let target = a.base[i] * a.factor * elastic * (1 + 0.025 * Math.sin(a.s * 0.013 + a.wob)), k = T.K[clamp(i + 5, 0, T.n - 1)];
-    // racing line inside the corner, plus an own preference
-    let want = clamp(k * 80, -2.6, 2.6) + Math.sin(a.s * 0.008 + a.wob) * 1.5 * (T.lakeHalf(a.s) > 20 ? 3 : 1);
+    if (a.down > 0) { a.down -= dt; a.tum += 6.5 * dt; a.v *= 1 - 1.5 * dt; if (a.down <= 0) { a.tum = 0; a.v = 13; a.safe = SAFE_TIME; const p = respawnSpot(T, a.s); a.s = p.s; a.d = p.d; a.dv = 0; a.air = false; a.ground = null; a.yawOff = 0; } }
+    while (a.slips.length && a.s > a.slips[0].s) { const m = a.slips.shift(); if (m.kind === "wide") a.wide = 1.5; else rivalImpact(a, m.kind === "spin" ? 9 : 18, "rock"); }
+    // honest: nearly their own pace all the way. Far ahead they ease off a touch, far behind they push a touch.
+    const gap = a.s - player.s, elastic = 1 - clamp((gap - 60) / 1500, 0, 0.05) + clamp((-gap - 40) / 1500, 0, 0.03), m = T.sm(a.s), run = T.gaps.some((g) => m > g.a - 90 && m < g.b + 4);
+    let target = a.base[i] * a.factor * elastic * (1 + 0.025 * Math.sin(a.s * 0.013 + a.wob));
+    if (run) target = Math.max(target, 36);
+    const ln = T.lane(Math.min(T.length - 5, a.s + a.v * 0.55 + 4));
+    // racing line, plus an own preference, always inside the free lane
+    let want = ln.line + Math.sin(a.s * 0.008 + a.wob) * 1.5 * (T.lakeHalf(a.s) > 20 ? 3 : 1);
     for (const o of [...list, player]) {
-      if (o === a) continue;
+      if (o === a || o.down > 0) continue;
       const ds = o.s - a.s, dd = o.d - a.d;
       const ov = o === player ? player.speed : o.v;
-      if (ds > 0 && ds < 16 && Math.abs(dd) < 2.5) { want = o.d + (o.d > 0 ? -3.4 : 3.4); if (ds < 6.2) target = Math.min(target, ov * 0.98); }
+      if (ds > 0 && ds < 16 && Math.abs(dd) < 2.5) { want = o.d + (o.d > (ln.lo + ln.hi) / 2 ? -3.4 : 3.4); if (ds < 6.2 && !run) target = Math.min(target, ov * 0.98); }
       else if (Math.abs(ds) < 5.5 && Math.abs(dd) < 3) want = a.d - Math.sign(dd || 1) * 1.4;
     }
-    const lim = T.limit(a.s) - 1.2;
-    a.want = clamp(want, -lim, lim);
-    a.v += clamp(target - a.v, -11 * dt, (11.5 * (1 - Math.pow(a.v / 52, 2)) + 0.5) * dt);
+    a.want = clamp(want, ln.lo, ln.hi);
+    if (a.wide > 0) { a.wide -= dt; a.want = -Math.sign(T.K[i] || 1) * (T.limit(a.s) + 1.6); target *= 0.62; }
+    if (a.spin > 0) { a.spin = Math.max(0, a.spin - dt); target = Math.min(target, 10); a.want = -Math.sign(T.K[i] || 1) * (T.limit(a.s) + 1); }
+    if (!(a.down > 0)) a.v += clamp(target - a.v, -11 * dt, (11.5 * (1 - Math.pow(a.v / 52, 2)) + 0.5) * dt);
     a.push *= 1 - 3 * dt;
-    a.dv += (clamp((a.want - a.d) * 1.1, -3.4, 3.4) + a.push - a.dv) * Math.min(1, 4 * dt);
-    a.d = clamp(a.d + a.dv * dt * Math.min(1, a.v / 8), -lim - 1.4, lim + 1.4);
-    a.s += a.v * dt / (1 - clamp(T.K[i] * a.d, -0.4, 0.4));
+    a.dv += (clamp((a.want - a.d) * 1.1, -3.4, 3.4) * (a.down > 0 ? 0 : 1) + a.push - a.dv) * Math.min(1, 4 * dt);
+    const lim = Math.min(T.limit(a.s) + 1.8, T.wallAt(a.s, Math.sign(a.d)) - 1);
+    a.d = clamp(a.d + a.dv * dt * Math.min(1, a.v / 8), -lim, lim);
+    a.s = Math.min(T.length - 6, a.s + a.v * dt / (1 - clamp(T.K[i] * a.d, -0.4, 0.4)));
     const p = T.pos(a.s, a.d), kk = T.K[i], ice = T.ice(a.s, a.d);
     a.x = p.x; a.z = p.z;
     // looks: the tail hangs out in corners, more on the ice
     const drift = clamp(kk * a.v * (0.42 + ice * 0.5), -0.55, 0.55);
     a.yawOff += (drift + Math.atan2(a.dv, Math.max(6, a.v)) * 0.8 - a.yawOff) * Math.min(1, 5 * dt);
-    a.h = p.h + a.yawOff; a.slip = Math.abs(drift); a.ice = ice;
-    const g = T.height(a.s, a.d, p.x, p.z, 0), gv = clamp((g - (a.ground ?? g)) / dt, -14, 14); a.ground = g;
-    if (a.air) { a.vy -= G * dt; a.y += a.vy * dt; if (a.y <= g) { a.y = g; a.air = false; a.vy = gv; } } else if (gv < a.vy - G * dt - 0.35 && a.vy > 0.5 && a.v > 18) { a.air = true; a.vy = Math.min(a.vy, 7); a.y += a.vy * dt; } else { a.vy = gv; a.y = g; }
+    a.h = p.h + a.yawOff + (a.spin > 0 ? (1 - a.spin / 1.1) * Math.PI * 2 : 0); a.slip = a.spin > 0 ? 0.8 : Math.abs(drift); a.ice = ice;
+    const over = T.gapAt(a.s), g = over ? T.yAt(a.s) : T.height(a.s, a.d, p.x, p.z, 0), gv = clamp((g - (a.ground ?? g)) / dt, -14, 14); a.ground = g;
+    if (a.air) { a.vy -= G_AIR * dt; a.y += a.vy * dt; if (a.y <= g) { a.y = g; a.air = false; a.vy = gv; } } else if (gv < a.vy - G * dt - 0.35 && a.vy > 0.5 && a.v > 18) { a.air = true; a.vy = Math.min(a.vy, 11); a.y += a.vy * dt; } else { a.vy = gv; a.y = g; }
     if (a.finished == null && a.s >= T.finish) a.finished = time;
   }
+}
+function bang(player, a, n, side) {
+  const g = rivalImpact(a, n); if (g === "scrape") return;
+  if (g === "crash") { goDown(player, n, side); player.event = { grade: "crash", kind: "car", n, x: a.x, z: a.z }; }
+  else { player.hits++; player.stun = Math.max(player.stun, 0.5); player.yaw += side * 1.2; player.event = { grade: "hit", kind: "car", n, x: a.x, z: a.z }; }
 }
 /** Car against car: pushes both apart; returns how hard it was (0..1). */
 export function collide(player, list, T) {
   let hit = 0;
+  if (player.safe > 0 || player.down > 0) return 0;
   for (const a of list) {
+    if (a.safe > 0 || a.down > 0) continue;
     const dx = player.x - a.x, dz = player.z - a.z;
     if (dx * dx + dz * dz > 30 || Math.abs(player.y - a.y) > 1.6) continue;
     // in the rival's frame: boxes 1.85 x 4.1 m
@@ -173,11 +305,11 @@ export function collide(player, list, T) {
     if (ox < oz * 0.55) {
       const g = Math.sign(r) || 1, nx = c * g, nz = -s * g, rel = player.vx * nx + player.vz * nz - a.dv * g;
       player.x += nx * ox * 0.6; player.z += nz * ox * 0.6; a.d -= g * ox * 0.4;
-      if (rel < 0) { player.vx -= nx * rel * 0.75; player.vz -= nz * rel * 0.75; a.push += rel * g * 1.1; hit = Math.max(hit, clamp(-rel / 6, 0.05, 1)); }
+      if (rel < 0) { player.vx -= nx * rel * 0.75; player.vz -= nz * rel * 0.75; a.push += rel * g * 1.1; hit = Math.max(hit, clamp(-rel / 6, 0.05, 1)); bang(player, a, -rel, g); }
     } else {
       const g = Math.sign(f) || 1, ah = a.v, pf = player.vx * s + player.vz * c, rel = pf - ah;
       player.x += s * oz * g * 0.6; player.z += c * oz * g * 0.6; a.s -= g * oz * 0.4;
-      if (rel * g < 0) { const j = rel * 0.62; player.vx -= s * j; player.vz -= c * j; a.v = Math.max(0, a.v + j * 0.9); hit = Math.max(hit, clamp(Math.abs(rel) / 9, 0.05, 1)); }
+      if (rel * g < 0) { const j = rel * 0.62; player.vx -= s * j; player.vz -= c * j; a.v = Math.max(0, a.v + j * 0.9); hit = Math.max(hit, clamp(Math.abs(rel) / 9, 0.05, 1)); bang(player, a, Math.abs(rel), Math.sign(r) || 1); }
     }
   }
   return hit;

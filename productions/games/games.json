@@ -107,9 +107,9 @@
   {
     "slug": "snow-rally",
     "name": "Nordlight Rally",
-    "kind": "Sneeuwrally in 3D: één etappe van 90 seconden tegen 4 rivalen, van avondzon tot noorderlicht (werktitel, computer en gsm)",
+    "kind": "Rally in 3D: twee etappes (sneeuw en woestijn), een circuit van 3 ronden en elke dag een nieuwe etappe, tegen 4 rivalen op 3 niveaus (werktitel, computer en gsm)",
     "status": "testing",
     "added": "2026-12-30",
-    "note": "Proefversie voor Jarne: speel 3 minuten en zeg of we doorgaan. Pijltjes of WASD, spatie = handrem, R = opnieuw; op de gsm links of rechts vasthouden. Om terug te komen: je eigen beste rit als spookauto, medailles en elke dag een nieuwe etappe."
+    "note": "Fase 1 voor Jarne: nieuwe crashes (schampen, klap, echte crash met koprol), hogere sprongen, hindernissen, Beginner, Amateur en Professional, woestijn en circuit. Begin op Amateur als Beginner te makkelijk is. Pijltjes of WASD (ZQSD), spatie = handrem, R = opnieuw; op de gsm links of rechts vasthouden."
   }
 ]
