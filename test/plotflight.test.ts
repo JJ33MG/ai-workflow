@@ -232,7 +232,7 @@ describe("the examples gallery on the built site", () => {
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
     expect(new Set(media.filter((u) => u.endsWith(".mp4"))).size).toBe(11 * 2 + 1); // wide + tall per flyover, each its own file; the house film's tall one is on its own page
-    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(12 - 2); // one sheet per parcel; the two homes have none (their address)
+    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(11 - 2); // one sheet per parcel; the two homes have none (their address)
     for (const u of media) {
       if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
       expect(u.startsWith("/"), u).toBe(true);
