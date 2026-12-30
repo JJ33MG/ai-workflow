@@ -50,17 +50,32 @@ describe("ads-plan.json, what the script in Google Ads reads", () => {
   const plan = JSON.parse(readFileSync("productions/plotflight_site/site/ads-plan.json", "utf8"));
   const js = readFileSync("productions/plotflight_ads/google_ads_script.js", "utf8");
   const built = JSON.parse(/var PLAN = (\{[\s\S]*?\n\});/.exec(js)![1]);
-  it("carries the keywords and excluded words of the document, and is not stopped", () => {
-    expect(plan.groups.map((g: { keywords: string[] }) => g.keywords)).toEqual(blocks(ads, "Zoekwoorden"));
-    expect(plan.negatives).toEqual(blocks(ads, "Uitgesloten woorden")[0]);
+  type G = { name: string; url: string; path1: string; path2: string; keywords: string[]; headlines: string[]; descriptions: string[] };
+  const nlDoc = readFileSync("docs/plotflight-google-ads-nl-dec-2026.md", "utf8");
+  const us = plan.groups.filter((g: G) => !g.name.startsWith("nl-")), nl: G[] = plan.groups.filter((g: G) => g.name.startsWith("nl-"));
+  it("carries the keywords and excluded words of both documents, and is not stopped", () => {
+    expect(us.map((g: G) => g.keywords)).toEqual(blocks(ads, "Zoekwoorden"));
+    expect(plan.negatives).toEqual([...new Set([...blocks(ads, "Uitgesloten woorden")[0], ...blocks(nlDoc, "Uitgesloten woorden")[0]])]);
     expect(plan.stop).toBe(false);
   });
   it("changes nothing Jarne approved: the same groups, texts and links as the script itself", () => {
-    const same = (p: typeof plan) => p.groups.map((g: Record<string, unknown>) => ({ ...g, keywords: 0 }));
-    expect(same(plan)).toEqual(same(built));
+    const same = (list: G[]) => list.map((g) => ({ ...g, keywords: 0 }));
+    expect(same(us)).toEqual(same(built.groups));
   });
   it("bids on land only, never on homes", () => {
-    for (const k of plan.groups.flatMap((g: { keywords: string[] }) => g.keywords)) { expect(k).toMatch(/land|acreage|ranch|farm|parcel|property|vacant lot/); expect(k).not.toMatch(/home|house|real estate/); }
+    for (const k of us.flatMap((g: { keywords: string[] }) => g.keywords)) { expect(k).toMatch(/land|acreage|ranch|farm|parcel|property|vacant lot/); expect(k).not.toMatch(/home|house|real estate/); }
+  });
+  it("the Dutch groups are exactly the texts Jarne approved on 30 December, in the same campaign", () => {
+    expect(nl.map((g) => g.name)).toEqual(["nl-bouwgrond", "nl-landbouwgrond", "nl-perceel"]);
+    expect(nl.map((g) => g.keywords)).toEqual(blocks(nlDoc, "Zoekwoorden")); expect(nl.map((g) => g.headlines)).toEqual(blocks(nlDoc, "Koppen")); expect(nl.map((g) => g.descriptions)).toEqual(blocks(nlDoc, "Beschrijvingen"));
+    for (const g of nl) {
+      const u = new URL(g.url); expect(u.pathname).toMatch(/^\/nl/); expect(u.searchParams.get("utm_campaign")).toBe("pf-land-us-jan"); expect(u.searchParams.get("utm_content")).toBe(g.name);
+      expect(Math.max(g.path1.length, g.path2.length)).toBeLessThanOrEqual(15);
+    }
+  });
+  it("no excluded word blocks a keyword of any group", () => {
+    const bare = (k: string) => ` ${k.replace(/["[\]]/g, "")} `;
+    for (const k of plan.groups.flatMap((g: G) => g.keywords)) for (const n of plan.negatives) expect(bare(k).includes(bare(n)), `${n} blocks ${k}`).toBe(false);
   });
 });
 

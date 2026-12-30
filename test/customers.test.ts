@@ -21,6 +21,13 @@ describe("customerList", () => {
     expect(l.map((c) => [c.key, c.paid, c.amountCents, c.state])).toEqual([["crash:o1", true, 39000, "wacht"], ["plot:pf_1", false, null, "fout"]]);
     expect(l[1].steps.find((s) => s.state === "fout")!.note).toBe("niet aangekomen");
   });
+  it("counts a PlotFlight payment in euro (30 Dec: the Dutch site), but never less than the price, and no euro for Crash Explainer", () => {
+    const o = { ...plot, package: "land", status: "checked", priceCents: 9900 };
+    const paid = (p: object) => customerList({ payments: [pay({ id: "e", kind: null, ref: "pf_1", currency: "EUR", ...p })], crash: [], plot: [o] }, now).find((c) => c.key === "plot:pf_1")!;
+    expect([paid({ amountCents: 9900 }).paid, paid({ amountCents: 9900 }).currency]).toEqual([true, "EUR"]);
+    expect(paid({ amountCents: 4900 }).paid).toBe(false); expect(paid({ amountCents: 9900, currency: "CZK" }).paid).toBe(false);
+    expect(customerList({ payments: [pay({ id: "c", kind: null, ref: "o1", amountCents: 39000, currency: "EUR" })], crash: [{ ...crash, priceCents: 39000 }], plot: [] }, now)[0].paid).toBe(false);
+  });
   it("calls a late delivery and money without an order a fault", () => {
     const l = customerList({ payments: [pay({ id: "a", at: ago(80), kind: null, ref: "o1" }), pay({ id: "b", kind: null, ref: null })], crash: [crash], plot: [] }, now);
     expect(l.map((c) => [c.business, c.state])).toEqual([["Onbekend", "fout"], ["Crash Explainer", "fout"]]);

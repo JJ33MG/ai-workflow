@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, HOUSE, HOUSE_FILM as F, HOUSE_PAGES as PATHS, money, byId } from './config.mjs';
+import { SITE, HOUSE, HOUSE_FILM as F, HOUSE_PAGES as PATHS, money, euro, byId } from './config.mjs';
 
 const SITE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -29,11 +29,11 @@ export function picture(src) {
   throw new Error(`HOUSE_FILM: ${src} is not a JPEG`);
 }
 
-const PRICE = () => money(byId('home_inside').price), OUT = () => money(byId('home').price);
+const PRICE = (nl) => (nl ? euro : money)(byId('home_inside').price), OUT = (nl) => (nl ? euro : money)(byId('home').price);
 const R = HOUSE.maxRooms, H = HOUSE.hours;
 export const housePath = (nl) => PATHS[nl ? 'nl' : 'en'];
 const orderHref = (nl) => `${nl ? '/nl/bestellen' : '/order'}?package=home_inside`;
-export const houseBtn = (nl, ghost = false) => `<a class="btn${ghost ? ' ghost' : ''}" href="${orderHref(nl)}">${nl ? 'Bestel een woningfilm' : 'Order a house film'} · ${PRICE()}</a>`;
+export const houseBtn = (nl, ghost = false) => `<a class="btn${ghost ? ' ghost' : ''}" href="${orderHref(nl)}">${nl ? 'Bestel een woningfilm' : 'Order a house film'} · ${PRICE(nl)}</a>`;
 
 const film = (nl) => { const p = picture(F.poster); return `<video controls preload="none" playsinline poster="${p.src}" width="${p.w}" height="${p.h}" aria-label="${nl ? 'Voorbeeld van een woningfilm: een museumhuis van buiten en binnen, liggend 16:9' : 'Example house film: a museum house, outside and inside, widescreen 16:9'}"><source src="${F.wide}" type="video/mp4"></video>`; };
 const label = (nl) => (nl ? 'Voorbeeld · museumhuis' : 'Example · museum house');
@@ -147,8 +147,8 @@ ${withOrWithout(nl)}
     <aside class="aside">
       <h3>${nl ? 'Kort' : 'The short version'}</h3>
       <ul>${(nl ? [
-    ['Prijs', `${PRICE()} voor één woning, tot ${R} kamers. In Amerikaanse dollar; uw bank rekent om naar euro`], ['Levering', `binnen ${H} uur na uw betaling, zodra alle foto's binnen zijn`],
-    ['Betalen', 'pas nadat we alles nagekeken hebben'], ['Alleen buiten?', `De film zonder binnendeel kost ${OUT()}`], ['Niet goed?', 'opnieuw, of uw geld terug']] : [
+    ['Prijs', `${PRICE(true)} voor één woning, tot ${R} kamers`], ['Levering', `binnen ${H} uur na uw betaling, zodra alle foto's binnen zijn`],
+    ['Betalen', 'pas nadat we alles nagekeken hebben'], ['Alleen buiten?', `De film zonder binnendeel kost ${OUT(true)}`], ['Niet goed?', 'opnieuw, of uw geld terug']] : [
     ['Price', `${PRICE()} for one home, up to ${R} rooms`], ['Delivery', `within ${H} hours of payment, once all photos are in`],
     ['You pay', 'only after we checked everything'], ['Outside only?', `The film without the inside is ${OUT()}`], ['Not right?', 'We redo it, or you get your money back']]).map(([a, b]) => `<li><b>${a}</b> · ${b}</li>`).join('')}</ul>
       <div class="btns">${houseBtn(nl)}</div>

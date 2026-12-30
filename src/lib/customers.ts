@@ -11,9 +11,11 @@ export interface Step { label: string; state: StepState; note?: string }
 export interface Customer { key: string; businessId: string; business: string; what: string; at: string; amountCents: number | null; currency: string; paid: boolean; steps: Step[]; state: StepState }
 
 const H = 3_600_000;
-/** The reference in a payment link can be edited by whoever opens it: a payment only counts when it covers the order's price (US dollars). */
-export const covers = (p: Pick<Payment, "amountCents" | "currency">, priceCents: number | null | undefined): boolean =>
-  priceCents == null || (p.currency.toUpperCase() === "USD" && p.amountCents >= priceCents);
+/** The reference in a payment link can be edited by whoever opens it: a payment only counts when it covers
+ *  the order's price. In US dollars; PlotFlight's links also take the same number in euro (30 Dec). */
+export const covers = (p: Pick<Payment, "amountCents" | "currency">, priceCents: number | null | undefined, currencies = ["USD"]): boolean =>
+  priceCents == null || (currencies.includes(p.currency.toUpperCase()) && p.amountCents >= priceCents);
+export const PLOT_CURRENCIES = ["USD", "EUR"];
 const TOO_LOW = "Betaald bedrag is lager dan de prijs (of in een andere munt)";
 const KIND: Record<string, string> = { plus: "RoamGem Plus", trip_pass: "Trip pass", kids_book: "Kinderboekje", gift: "Cadeaubon" };
 const step = (label: string, state: StepState, note?: string): Step => ({ label, state, ...(note ? { note } : {}) });
@@ -51,7 +53,7 @@ function crash(o: CrashRow, given: Payment | undefined, now: Date): Customer {
 }
 
 function plot(o: PlotRow, given: Payment | undefined, now: Date): Customer {
-  const low = given && !["paid", "delivered"].includes(o.status) && !covers(given, o.priceCents), pay = low ? undefined : given;
+  const low = given && !["paid", "delivered"].includes(o.status) && !covers(given, o.priceCents, PLOT_CURRENCIES), pay = low ? undefined : given;
   const free = o.package === "preview", mail = (kind: string, label: string): Step => {
     const e = o.mails?.filter((m) => m.kind === kind).at(-1);
     if (!e && o.mailHeld) return step(label, "wacht", "niet automatisch gemaild: te veel aanvragen in 24 uur");

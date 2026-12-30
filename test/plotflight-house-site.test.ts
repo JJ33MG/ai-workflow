@@ -58,7 +58,7 @@ describe("the build with the switch on", () => {
 
   it("price, rooms and hours are the server's, everywhere", () => {
     expect(priceCentsOf({ package: HOUSE_PACKAGE } as never)).toBe(HOUSE.price * 100);
-    for (const p of ["real-estate-flyover-video", "order", "pricing", "nl/woningvideo", "nl/bestellen", "nl"]) expect(textOf(read(p)), p).toContain(`$${HOUSE.price}`);
+    for (const p of ["real-estate-flyover-video", "order", "pricing", "nl/woningvideo", "nl/bestellen", "nl"]) expect(textOf(read(p)), p).toContain(`${p.startsWith("nl") ? "€" : "$"}${HOUSE.price}`);
     expect(read("order")).toContain(`value="home_inside" data-price="${HOUSE.price}"`);
     for (const p of ["real-estate-flyover-video", "terms"]) expect(textOf(read(p)), p).toContain(`within ${HOUSE.hours} hours of payment, once all photos are in`);
     for (const p of ["privacy", "send-photos", "real-estate-flyover-video"]) { expect(textOf(read(p)), p).toContain(`${KEEP_DAYS} days after delivery`); expect(textOf(read(p)), p).toContain(`${UNFINISHED_HOURS} hours`); }

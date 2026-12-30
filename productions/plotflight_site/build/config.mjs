@@ -302,5 +302,9 @@ export const COVERAGE = {
 COVERAGE.full = COVERAGE.texas + ' ' + COVERAGE.rest;
 
 export const money = (n) => PRICING.symbol + (Number.isInteger(n) ? String(n) : n.toFixed(2));
+// The Dutch pages show euro (Jarne, 30 Dec): the same number, and the same Stripe links, which carry a euro amount next to
+// the dollar amount (roadgem backend/src/utils/plotflightEuro.ts). Stripe shows it to a buyer in the euro area.
+export const EURO = { currency: 'EUR', symbol: '€' };
+export const euro = (n) => EURO.symbol + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 export const perVideo = (b) => money(Math.round((b.price / b.count) * 100) / 100);
 export const byId = (id) => [...PRICING.private, PRICING.plan, ...PRICING.bundles, PRICING.custom, PRICING.preview].find((p) => p.id === id);

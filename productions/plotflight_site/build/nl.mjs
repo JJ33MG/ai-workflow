@@ -1,16 +1,16 @@
 // The Dutch pages of plotflight.com, under /nl (29 Dec 2026): for estate agents, notaries and owners in Flanders and the
-// Netherlands. Same design, the same parcels in their Dutch films and sheets (EXAMPLES_NL in config.mjs), same prices and Stripe links as the English site (PRICING in config.mjs is the only
-// place with numbers; here only their Dutch names). build.mjs calls buildNl() with its own helpers.
+// Netherlands. Same design, the same parcels in their Dutch films and sheets (EXAMPLES_NL in config.mjs), same Stripe links as the English site and the same
+// numbers, in euro since 30 Dec (PRICING in config.mjs is the only place with numbers; here only their Dutch names). build.mjs calls buildNl() with its own helpers.
 // What may be said here comes from what be_flanders.py and nl_pdok.py really put on a sheet
 // (docs/plotflight-regios-dec-2026.md, parts 2C, 2D and 5): never a P- or G-score, never "the information duty is done".
-import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId, EURO, euro } from './config.mjs';
 import { GUIDES_NL } from './guides-nl.mjs';
 import { articleLd, breadcrumbLd } from './guides.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
 
 const DATE = '2026-12-29';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const money = (n) => P.symbol + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
+const money = euro;
 const LAND = byId('land').price, HOME = byId('home').price, KIT = P.kit.price, PLAN = P.plan;
 const NAME = {
   land: ['Video van een perceel grond', 'Bouwgrond, landbouwgrond, weide of bos: de officiële perceelgrens op het gemeten terrein, met de feitenfiche'],
@@ -21,7 +21,7 @@ const IF = (html) => (houseLive ? html : ''); // the house film: on the site onl
 const KIT_NAME = 'Beeldpakket', KIT_TEXT = '5 beelden zonder tekst, een teaser van 15 seconden en een vierkante versie, uit dezelfde vlucht';
 const CITY = 'Praag, Tsjechië';
 
-const DOLLAR = 'Alle prijzen zijn in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.';
+const IN_EURO = 'Alle prijzen zijn in euro. Betaalt u van buiten de eurozone, dan kan Stripe een andere munt tonen.';
 const LANGUAGE = 'De tekst in de film en op de fiche is in het Nederlands.';
 const COVER = 'Vandaag maken we video\'s van percelen in Vlaanderen en in heel Nederland. In Wallonië en Brussel maakten we er nog geen: daar kijken we het perceel eerst na, en u betaalt niets als het niet lukt.';
 const DUTY = 'De fiche vervult de informatieplicht niet. De P-score en de G-score staan er niet op: die haalt u uit het gratis overstromingsrapport op waterinfo.vlaanderen.be. Ook het bodemattest (OVAM), het stedenbouwkundig uittreksel (gemeente) en het EPC vraagt u zelf aan.';
@@ -60,7 +60,7 @@ const FAQ = [
   ['Hoe juist is de perceelgrens?', `${LIMIT} De oppervlakte in de akte kan anders zijn.`],
   ['Hoe oud is de luchtfoto?', 'We nemen de nieuwste openbare luchtfoto. Voor onze voorbeelden in Zwalm en de Beemster is die van 2026. Het jaar staat op de fiche. Wat daarna gebouwd of gekapt is, ziet u niet.'],
   ['Wat staat er niet in open data?', 'De eigenaar, hypotheken en erfdienstbaarheden (notaris of Kadaster), het kadastraal inkomen, vergunningen en de waarde. Dat zeggen we op de fiche. We vullen nooit zelf iets in.'],
-  ['Wanneer betaal ik, en waarom in dollar?', `Pas nadat we bevestigd hebben dat we uw video kunnen maken. U krijgt dan een beveiligde betaallink van Stripe per mail. ${DOLLAR}`],
+  ['Wanneer betaal ik, en in welke munt?', `Pas nadat we bevestigd hebben dat we uw video kunnen maken. U krijgt dan een beveiligde betaallink van Stripe per mail. ${IN_EURO}`],
   ['Wat als de video niet goed is?', 'Zeg ons binnen 14 dagen na de levering wat er fout is. We maken de video opnieuw, of u krijgt uw geld terug.'],
 ];
 
@@ -104,7 +104,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
 </div>`;
   const finalCta = (art) => `<div class="final">
   ${exImg(art, { sizes: '(max-width:760px) 230vw, 100vw' })}
-  <div class="wrap"><h2>Uw grond of woning,<br><i>van boven gezien</i>.</h2><p>Stuur ons het adres of het perceelnummer. We kijken het binnen enkele uren na en u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><div class="btns">${landBtn}${previewBtn}</div><p style="font-size:15px;margin-top:16px">Prijs in Amerikaanse dollar; uw bank rekent om naar euro.</p></div>
+  <div class="wrap"><h2>Uw grond of woning,<br><i>van boven gezien</i>.</h2><p>Stuur ons het adres of het perceelnummer. We kijken het binnen enkele uren na en u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><div class="btns">${landBtn}${previewBtn}</div><p style="font-size:15px;margin-top:16px">Alle prijzen in euro.</p></div>
 </div>`;
   const exSection = (s, i, id = s) => `<section class="ex${i % 2 ? '' : ' alt'}" id="${id}">
   <div class="wrap">
@@ -122,7 +122,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
   const pageLd = (path, name, description) => ({ '@context': 'https://schema.org', '@type': 'WebPage', name, description, url: SITE.base + path, inLanguage: 'nl', isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE.base + '/' }, publisher: ORG });
   const service = (path, name, description) => ({ '@context': 'https://schema.org', '@type': 'Service', name, description, url: SITE.base + path, serviceType: '3D-video van percelen grond en woningen', provider: ORG,
     areaServed: [{ '@type': 'AdministrativeArea', name: 'Vlaanderen' }, { '@type': 'Country', name: 'Nederland' }],
-    offers: { '@type': 'AggregateOffer', priceCurrency: P.currency, lowPrice: Math.min(...P.private.map((p) => p.price)), highPrice: Math.max(...P.bundles.map((b) => b.price)) } });
+    offers: { '@type': 'AggregateOffer', priceCurrency: EURO.currency, lowPrice: Math.min(...P.private.map((p) => p.price)), highPrice: Math.max(...P.bundles.map((b) => b.price)) } });
 
   // ---------- start ----------
   const row = (id, name, small, price, label = 'Bestel') => `<div class="pr"><span>${name}<small>${small}</small></span><span class="p"><b>${price}</b><a class="go" href="${order(id)}">${label}</a></span></div>`;
@@ -144,7 +144,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
     <h1>Uw grond of woning<br>van boven.<br><i>Binnen&nbsp;24&nbsp;uur per&nbsp;mail.</i></h1>
     <div class="side"><span class="fast">Geen drone · geen plaatsbezoek</span>Een foto vanaf de straat toont gras. Onze 3D-video toont waar de grens loopt, hoe het terrein ligt en welke weg erlangs gaat. Met een feitenfiche waarop bij elk feit de bron staat.
       <div class="btns">${landBtn}${previewBtn}</div>
-      <p class="sub">Vlaanderen en Nederland · u betaalt pas na onze controle · prijs in Amerikaanse dollar${IF(`<br>Verkoopt u een huis? <a href="${HOUSE_PAGES.nl}">Wij tonen het ook van binnen</a>, met uw foto's`)}</p></div>
+      <p class="sub">Vlaanderen en Nederland · u betaalt pas na onze controle · prijzen in euro${IF(`<br>Verkoopt u een huis? <a href="${HOUSE_PAGES.nl}">Wij tonen het ook van binnen</a>, met uw foto's`)}</p></div>
   </div></div>
 </div>
 
@@ -185,7 +185,7 @@ ${['zwalm', 'tieltwinge', 'beemster'].map((s, i) => exSection(s, i)).join('\n')}
 <section class="alt" id="prijzen">
   <div class="wrap">
     <div class="eyebrow">Prijzen</div><h2 class="mt">Eén perceel, of <i>uw hele aanbod</i>.</h2>
-    <p style="margin-top:22px;max-width:760px;color:var(--sand);font-size:18px">${DOLLAR}</p>
+    <p style="margin-top:22px;max-width:760px;color:var(--sand);font-size:18px">${IN_EURO}</p>
     <div class="cols">
       <div class="pc dense">${exImg('tieltwinge', { sizes: '(max-width:860px) 100vw, 50vw' })}
         <h3>Eén pand of perceel</h3><div class="who">Voor eigenaars, en voor kantoren die eerst willen proberen</div>
@@ -229,7 +229,7 @@ ${finalCta('zwalm')}`);
   const asideNl = `<aside class="aside">
       <h3>Kort</h3>
       <ul>
-        <li><b>Prijs</b> · ${money(LAND)} per perceel, 10 voor ${money(P.bundles[0].price)}. ${DOLLAR}</li>
+        <li><b>Prijs</b> · ${money(LAND)} per perceel, 10 voor ${money(P.bundles[0].price)}. ${IN_EURO}</li>
         <li><b>${KIT_NAME}</b> · +${money(KIT)}: ${KIT_TEXT}</li>
         <li><b>Snel</b> · binnen 24 uur na uw betaling per mail</li>
         <li><b>Zonder risico</b> · u betaalt pas na onze controle; niet goed is opnieuw of geld terug</li>
@@ -353,13 +353,13 @@ ${finalCta(g.end)}`);
         <div><label for="f-county">Gemeente</label><input id="f-county" name="county" maxlength="120" placeholder="bv. Zwalm"></div>
         <div><label for="f-listing">Link naar de advertentie <small>(mag leeg${IF(', of een map met foto\'s')})</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="full"><label for="f-package">Pakket</label><select id="f-package" name="package" required>${options.map(([v, t, pr, u]) => `<option value="${v}" data-price="${pr}" data-unit="${u}">${t}</option>`).join('')}</select>
-          <div class="hint">${DOLLAR}</div>
+          <div class="hint">${IN_EURO}</div>
           <div class="hint" id="f-preview-note" hidden>Eén beeld van uw grond of woning van boven, met watermerk, binnen 24 uur per mail. Gratis, zonder betaling. Hooguit ${P.preview.perDay} per dag.</div></div>
 ${IF(`        ${houseLive && houseFields(true)}\n`)}        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="${KIT}" data-for="${P.kit.for.join(' ')}"><span><strong style="color:var(--sand)">Voeg het beeldpakket toe, +${money(KIT)}</strong>: ${KIT_TEXT}.</span></label></div>
         <div class="full"><label for="f-notes">Opmerkingen <small>(mag leeg)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Wat moeten we weten? Bijvoorbeeld de sterke punten, de toegangsweg of meer perceelnummers."></textarea></div>
         <div class="hp" aria-hidden="true"><label for="f-web">Laat dit leeg</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="full"><label class="check" for="f-consent"><input id="f-consent" name="consent" type="checkbox" required><span>U mag mij mailen over deze aanvraag. (We gebruiken uw gegevens alleen daarvoor; lees onze <a href="/nl/privacy" style="color:var(--gold)">privacyverklaring</a>.)</span></label></div>
-        <div class="full submitrow"><button class="btn" type="submit" id="f-submit">Verstuur mijn bestelling</button><span class="total" id="f-total" aria-live="polite" data-symbol="${P.symbol}"></span></div>
+        <div class="full submitrow"><button class="btn" type="submit" id="f-submit">Verstuur mijn bestelling</button><span class="total" id="f-total" aria-live="polite" data-symbol="${EURO.symbol}"></span></div>
         <div class="full"><p class="hint" id="f-paynote">Er wordt nu niets aangerekend: u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><p class="hint">Lukt het formulier niet? Mail ons op <span style="user-select:all;color:var(--sand)">${SITE.email}</span>.</p></div>
       </form>
     </div>
@@ -464,12 +464,12 @@ ${body}
 </div></section>`);
   const mail = `<span style="user-select:all">${SITE.email}</span>`;
   legal('/nl/voorwaarden', 'Voorwaarden', 'Onze <i>voorwaarden</i>.', 'Duidelijke afspraken voor een eenvoudige dienst. Laatst bijgewerkt op ' + legalDate('29 december 2026', 'nl-BE') + '.', 'beemster',
-    `Voorwaarden: bestellen, levering en geld terug — ${SITE.name}`, 'Bestellen, prijzen in dollar, levering binnen 24 uur na betaling, opnieuw of geld terug, en wat u met uw video van PlotFlight mag doen.', `  <h2>1. Wie we zijn</h2>
+    `Voorwaarden: bestellen, levering en geld terug — ${SITE.name}`, 'Bestellen, prijzen in euro, levering binnen 24 uur na betaling, opnieuw of geld terug, en wat u met uw video van PlotFlight mag doen.', `  <h2>1. Wie we zijn</h2>
   <p>${SITE.name} wordt uitgebaat door ${SITE.operator}, ${CITY} ("wij"). Contact: ${mail}.</p>
   <h2>2. De dienst</h2>
   <p>We maken een 3D-video van een perceel grond of een woning en een feitenfiche van één pagina, met openbare kaartgegevens en openbare registers. De video is met de computer gemaakt en is geen dronebeeld. De getoonde grens komt van het officiële kadasterplan en is geen opmeting. De fiche verzamelt openbare informatie met de bron erbij. Ze is geen juridisch, landmeetkundig, fiscaal of milieuadvies en geen schatting, en ze vervangt geen enkele informatie die een verkoper volgens de wet moet geven.</p>
 ${IF(`  <h2>2a. Woningfilm</h2>\n  <p>De woningfilm voegt een 3D-model van het huis toe en tot ${HOUSE.maxRooms} kamers. We bouwen het na met de foto's en de plattegrond die u stuurt. Met een plattegrond toont de film de indeling, en de maten die op uw plan staan; zonder toont hij het huis van buiten en de kamers met uw foto's, zonder indeling en zonder maten. Meubels zijn vereenvoudigd en kleuren benaderen de werkelijkheid. Het is geen opmeting, geen schatting en geen virtuele rondleiding. U krijgt ook een versie zonder onze naam erin.</p>\n`)}  <h2>3. Bestellen en prijzen</h2>
-  <p>U bestelt via het formulier. We kijken na of de openbare gegevens van het perceel er zijn en antwoorden per mail. Er is pas een overeenkomst als wij de bestelling bevestigen en u betaalt. De prijzen zijn die op de site op het moment van uw bestelling, in Amerikaanse dollar. Uw bank of kaartmaatschappij bepaalt de wisselkoers en eventuele kosten. De startprijzen gelden voor onze eerste 20 klanten. De video's van een bundel gebruikt u voor percelen naar keuze, één video per perceel. Het beeldpakket is er alleen bij een losse bestelling.</p>
+  <p>U bestelt via het formulier. We kijken na of de openbare gegevens van het perceel er zijn en antwoorden per mail. Er is pas een overeenkomst als wij de bestelling bevestigen en u betaalt. De prijzen zijn die op de site op het moment van uw bestelling, in euro. Betaalt u van buiten de eurozone, dan kan Stripe een andere munt tonen; u ziet het bedrag altijd voor u betaalt. De startprijzen gelden voor onze eerste 20 klanten. De video's van een bundel gebruikt u voor percelen naar keuze, één video per perceel. Het beeldpakket is er alleen bij een losse bestelling.</p>
   <h2>3a. Kantoorplan</h2>
   <p>Het kantoorplan kost ${money(PLAN.price)} per maand, vooraf betaald, en geeft ${PLAN.count} video's per betaalde maand, elk met feitenfiche en uw logo, elk binnen 24 uur nadat u het adres stuurde (na onze controle van het perceel). U kunt op elk moment opzeggen; het plan stopt dan op het einde van de betaalde maand, die van u blijft. Een begonnen maand betalen we niet terug, behalve volgens punt 5.</p>
   <h2>3b. Gratis beeld</h2>

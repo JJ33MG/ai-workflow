@@ -47,11 +47,11 @@ describe("a Dutch order: the language on the order, Dutch messages", () => {
       expect(nl.ok || nl.error).toMatch(/^(Vul|Kies|Vink) /); expect(en.ok || en.error).toMatch(/^Please /);
     }
   });
-  it("costs the same dollars as the English order, said in Dutch", () => {
+  it("costs the same number as the English order, in euro", () => {
     const P = cfg.PRICING, name = (id: string) => ({ agency10: "bundle10", agency25: "bundle25" } as Record<string, string>)[id] ?? id;
     for (const p of [...P.private, P.plan, ...P.bundles]) expect(pf.BASE_PRICE[name(p.id)], p.id).toBe(p.price);
-    expect(pf.priceOf(order())).toBe("$99"); expect(pf.priceOf(order({ kit: true }))).toBe("$128");
-    expect(pf.priceOf(order({ package: "plan5" }))).toBe("$149 per maand"); expect(pf.priceOf(order({ package: "preview" }))).toBe("gratis");
+    expect(pf.priceOf(order())).toBe("€99"); expect(pf.priceOf(order({ kit: true }))).toBe("€128"); expect(pf.priceOf({ ...order(), lang: undefined })).toBe("€99 (or $99 when you pay from outside the euro area)"); expect(pf.priceOf({ ...order(), lang: undefined, country: "United States" })).toBe("$99");
+    expect(pf.priceOf(order({ package: "plan5" }))).toBe("€149 per maand"); expect(pf.priceOf(order({ package: "preview" }))).toBe("gratis");
     expect(pf.priceOf(order({ package: "custom" }))).toBe("op maat");
   });
   it("gets exactly the payment link of the English order for the same package and kit, or none when there is none", () => {
@@ -69,17 +69,17 @@ describe("a Dutch order: the language on the order, Dutch messages", () => {
 
 describe("the Dutch mails", () => {
   const mails = (o: ReturnType<typeof order>) => [pf.orderReceivedEmail(o), pf.confirmEmail(o, "https://buy.stripe.com/usd_lk", pf.priceOf(o)), pf.deliveryEmail(o, [{ label: "Video 16:9", url: "https://x.be/a.mp4" }])];
-  it("are Dutch from subject to signature, without a euro amount, for every package", () => {
+  it("are Dutch from subject to signature, without a dollar amount, for every package", () => {
     for (const p of ["land", "home", "agency10", "agency25", "plan5", "preview", "custom"]) for (const kit of [false, true]) for (const m of mails(order({ package: p, kit }))) {
       const own = `${m.subject}\n${m.text}`;
-      expect(own, p).not.toMatch(ENGLISH); expect(own, p).not.toContain("€"); expect(m.html).toContain("hello@plotflight.com");
+      expect(own, p).not.toMatch(ENGLISH); expect(own, p).not.toMatch(/\$\d|dollar/); expect(m.html).toContain("hello@plotflight.com");
       expect(own).toMatch(/Beste Jan Peeters/);
     }
   });
   it("carry the promises: pay after the check, 24 hours from payment, English texts said before paying only where the film is English, a redo or money back", () => {
     const [got, pay, done] = mails(order({ kit: true }));
     expect(got.text).toMatch(/u betaalt pas/i); expect(got.text).toMatch(/binnen 24 uur na uw betaling/i); expect(got.text).toContain("België"); expect(got.text).toContain("pf_nl1");
-    expect(pay.text).toContain("$128"); expect(pay.text).toMatch(/Amerikaanse dollar; uw bank rekent het bedrag om naar euro/); expect(pay.text).toContain("https://buy.stripe.com/usd_lk"); for (const c of ["Belgium", "Netherlands"]) for (const m of mails(order({ country: c }))) expect(m.text).not.toMatch(/Engels/);
+    expect(pay.text).toContain("€128"); expect(pay.text).not.toMatch(/dollar|\$/); expect(pay.text).toContain("https://buy.stripe.com/usd_lk"); for (const c of ["Belgium", "Netherlands"]) for (const m of mails(order({ country: c }))) expect(m.text).not.toMatch(/Engels/);
     for (const m of mails(order({ country: "Other (tell us in the notes)" })).slice(0, 2)) expect(m.text).toMatch(/ander land is de tekst in de film en op de fiche in het Engels/);
     expect(done.text).toContain("https://x.be/a.mp4"); expect(done.text).toMatch(/geen opmeting/); expect(done.text).toMatch(/geld terug/); expect(done.text).toMatch(/informatieplicht/);
     const nlDone = pf.deliveryEmail(order({ country: "Netherlands" }), [{ label: "V", url: "https://x.be/a.mp4" }]);
@@ -157,35 +157,34 @@ describe("the Dutch pages", () => {
     for (const [p, h] of Object.entries(pages)) {
       // The house film's credits are the English ones on the film itself, marked as such.
       const main = textOf(h.slice(h.indexOf("<main"), h.indexOf("</main>")).replace(/<span lang="en">[\s\S]*?<\/span>/g, " "));
-      expect(main, p).not.toMatch(/\b(the|your|within|hours|with|acres?|feet|ft)\b/i); expect(h, p).not.toMatch(/€\s?\d/);
+      expect(main, p).not.toMatch(/\b(the|your|within|hours|with|acres?|feet|ft)\b/i); expect(h, p).not.toMatch(/\$\s?\d|dollar/);
       expect(h, p).not.toMatch(/\$\{|undefined|NaN|\[object /); expect(main, p).not.toMatch(/—|gegarandeerd|garantie|\breviews?\b|klanten zeggen/i);
       for (const v of h.matchAll(/\b(?:aria-label|alt|placeholder)="([^"]+)"/g)) if (v[1] !== "English") expect(v[1], p).not.toMatch(ENGLISH);
     }
   });
-  it("every amount on a page is one of the server's dollar prices, and says once per price list that it is in dollars", () => {
+  it("every amount on a page is one of the server's prices in euro, and the price lists say so", () => {
     const E = pf.BASE_PRICE, per = (n: number, c: number) => (Number.isInteger(n / c) ? String(n / c) : (n / c).toFixed(2).replace(".", ","));
     const known = new Set([...Object.values(E).map(String), String(pf.KIT_PRICE), per(E.bundle10!, 10), per(E.bundle25!, 25)]);
     let n = 0;
     expect(textOf(pages["/nl"])).toContain("Uw grond of woning van boven. Binnen 24 uur per mail.");
     for (const [p, h] of Object.entries(pages)) {
       expect(textOf(h), p).not.toMatch(/nbsp|undefined|NaN|\$\{/);
-      const amounts = [...h.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/\$\s?(\d+(?:[.,]\d+)?)/g)];
-      for (const m of amounts) { n++; expect(known.has(m[1]), `${p}: $${m[1]}`).toBe(true); }
-      if (amounts.length) expect(textOf(h), p).toMatch(/in Amerikaanse dollar/);
-      for (const m of h.matchAll(/"priceCurrency":"([^"]+)"/g)) expect(m[1], p).toBe("USD");
+      const amounts = [...h.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/€\s?(\d+(?:[.,]\d+)?)/g)];
+      for (const m of amounts) { n++; expect(known.has(m[1]), `${p}: €${m[1]}`).toBe(true); }
+      for (const m of h.matchAll(/"priceCurrency":"([^"]+)"/g)) expect(m[1], p).toBe("EUR");
     }
     expect(n).toBeGreaterThan(15);
-    for (const p of [E.land, E.home, E.plan5, E.bundle10, E.bundle25]) expect(pages["/nl"]).toContain(`<b>$${p}`);
-    for (const p of ["/nl", "/nl/bestellen"]) expect(textOf(pages[p]), p).toMatch(/uw bank rekent het bedrag om naar euro/);
+    for (const p of [E.land, E.home, E.plan5, E.bundle10, E.bundle25]) expect(pages["/nl"]).toContain(`<b>€${p}`);
+    for (const p of ["/nl", "/nl/bestellen"]) expect(textOf(pages[p]), p).toMatch(/prijzen (zijn )?in euro/);
   });
   it("the form and the server agree: every option, the kit, the limits; prices from the same list", () => {
     const f = pages["/nl/bestellen"];
     const opts = (id: string) => [...(new RegExp(`<select[^>]*id="${id}"[\\s\\S]*?</select>`).exec(f)?.[0] ?? "").matchAll(/<option value="([^"]+)"(?: data-price="([^"]*)")?/g)].map((m) => [m[1], m[2]]);
-    expect(f).toMatch(/<form id="order-form"[^>]*data-lang="nl"/); expect(f).toContain('data-symbol="$"');
+    expect(f).toMatch(/<form id="order-form"[^>]*data-lang="nl"/); expect(f).toContain('data-symbol="€"');
     expect(opts("f-package").length).toBe(8); expect(opts("f-role").length).toBeGreaterThanOrEqual(5); expect(opts("f-country").map((o) => o[0]).slice(0, 2)).toEqual(["Belgium", "Netherlands"]);
     for (const [p, price] of opts("f-package")) {
       const o = order({ package: p, ...(p === "home_inside" ? { address: "Dorpsstraat 1, Zwalm", photoRights: true } : {}) });
-      if (price) expect(pf.priceOf(o), p).toBe(Number(price) ? `$${price}${p === "plan5" ? " per maand" : ""}` : "gratis");
+      if (price) expect(pf.priceOf(o), p).toBe(Number(price) ? `€${price}${p === "plan5" ? " per maand" : ""}` : "gratis");
     }
     for (const [r] of opts("f-role")) expect(order({ role: r }).role === "other", r).toBe(r === "other");
     for (const [c] of opts("f-country")) expect(order({ country: c }).country).toBe(c);

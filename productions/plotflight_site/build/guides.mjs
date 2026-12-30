@@ -291,7 +291,7 @@ ${table(['', 'Flanders', 'Netherlands', 'Elsewhere'], [
 <ol>
 <li>Send the address or the cadastral number, the municipality and the country.</li>
 <li>We check the data, usually within a few hours, and tell you yes or no.</li>
-<li>After a yes you pay ${money(LAND.price)} through a Stripe link. Prices are in US dollars; your bank converts them.</li>
+<li>After a yes you pay ${money(LAND.price)} through a Stripe link. Prices are in US dollars; in the euro area you pay the same number in euros.</li>
 <li>Within 24 hours of payment you get the film in two formats and the fact sheet.</li>
 </ol>
 <p>Want to look before you decide? Ask for a <a href="/free-preview">free still of your own parcel</a>.</p>`,
@@ -339,7 +339,7 @@ ${table(['Fact', 'Dutch source'], [
 <li><strong>Homes:</strong> possible for ${money(HOME.price)}, from above only, in the street and its surroundings</li>
 </ul>
 <h2>What to <i>send us</i></h2>
-<p>The address or the cadastral number is enough to start. If you sell two fields as one, list both numbers. We check the data within a few hours. After a yes you pay by a Stripe link, in US dollars, and the film and the sheet follow within 24 hours of payment.</p>
+<p>The address or the cadastral number is enough to start. If you sell two fields as one, list both numbers. We check the data within a few hours. After a yes you pay by a Stripe link, in euros in the euro area and in US dollars elsewhere, and the film and the sheet follow within 24 hours of payment.</p>
 <p>Selling in Dutch? See the pages in Dutch about <a href="/nl/landbouwgrond-video" hreflang="nl">farmland</a> and <a href="/nl/bouwgrond-video" hreflang="nl">building plots</a>.</p>`,
     faq: [
       ['Which number do I send you?', 'The address, or the cadastral number: the cadastral municipality, the section letter and the parcel number. The Kadaster shows it for any address.'],
@@ -494,6 +494,6 @@ ${sources(...e.src)}</div>
 </section>
 ${e.blocks[0] === e.art ? kinds({ after: e.art, skip: e.art, eyebrow: 'Other kinds of property', text: 'Land and homes elsewhere, filmed the same way from public data.' }) : ''}
 ${e.blocks.map((s, i) => exampleBlock(EX[s], i ? `example-${s}` : 'example')).join('\n')}
-${finalCta(e.final, top ? 'Your land in Europe,<br><i>from above</i>.' : `Your land in ${e.name},<br><i>from above</i>.`, 'Send the address or the cadastral number. We check it within a few hours, and you only pay once we confirm we can make it. Prices in US dollars.')}`);
+${finalCta(e.final, top ? 'Your land in Europe,<br><i>from above</i>.' : `Your land in ${e.name},<br><i>from above</i>.`, 'Send the address or the cadastral number. We check it within a few hours, and you only pay once we confirm we can make it. In the euro area you pay the same number in euros.')}`);
   }
 }
