@@ -163,10 +163,10 @@ describe("integrations of a stopped business", () => {
       expect(c.detail).toMatch(/^Niet nodig/);
     }
     expect(out.find((x) => x.id === "claude")).toMatchObject({ status: "ok" });
-    // 22 Dec (audit): RoamGem and clipzss post through Meta, so Instagram + Facebook is needed while either runs.
+    // 22 Dec (audit): RoamGem and clipzss post through Meta, so Instagram + Facebook is needed while either runs. 30 Dec: PlotFlight too.
     expect(out.find((x) => x.id === "meta")).toMatchObject({ status: "ok" });
     expect(retiredService("svc:meta", BUSINESSES)).toBeNull();
-    const onlyEtsy = BUSINESSES.map((b) => (["roadgem", "clipping"].includes(b.id) ? { ...b, status: "stopped" as const, statusSince: "2026-12-22", statusReason: "test" } : b));
+    const onlyEtsy = BUSINESSES.map((b) => (["roadgem", "clipping", "plotflight"].includes(b.id) ? { ...b, status: "stopped" as const, statusSince: "2026-12-22", statusReason: "test" } : b));
     expect(retireChecks([checks[2]], onlyEtsy)[0]).toMatchObject({ status: "off" });
     expect(retiredService("svc:kdp", BUSINESSES)).toMatch(/Kleurboeken/);
     expect(retiredService("svc:claude", BUSINESSES)).toBeNull();
