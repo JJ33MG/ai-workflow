@@ -74,6 +74,37 @@ def place(at, rot, y=0):
         P = np.asarray(P, float); return np.c_[at[0] + c * P[:, 0] + s * P[:, 2], y + P[:, 1], at[1] - s * P[:, 0] + c * P[:, 2]]
     return T
 
+# outer boxes of the furniture in its own frame [x0 y0 z0 x1 y1 z1]: photo_room.py uses them for the depth of what a photo shows
+def boxes(f):
+    t = f['t']; w, d = f.get('size', [0, 0]); h = f.get('h'); x, z = w / 2, d / 2
+    return dict(chair=[[-.74, 0, -.68, .74, 1.54, .76], [-.74, 1.5, -.72, .74, 3.05, -.58]], desk=[[-1.6, 0, -.86, 1.6, 2.67, .86]], table=[[-x, 2.3, -z, x, 2.53, z], [-x + .3, 0, -z + .4, x - .3, 2.3, z - .4]], roundtable=[[-1.75, 2.3, -1.2, 1.75, 2.52, 1.2], [-1.2, 2.3, -1.75, 1.2, 2.52, 1.75], [-.6, 0, -.6, .6, 2.3, .6]],
+        counter=[[-x, 0, -z, x, 2.88, z], [-x, 4.4, -z, x, 7.2, -z + 1.1]], stove=[[-1.5, 0, -1.12, 1.5, 2.62, 1.15], [-1.4, 2.6, -1.12, 1.4, 4.3, -.5]], settee=[[-2.1, 0, -.95, 2.1, 1.6, 1], [-2.1, 1.3, -1.1, 2.1, 3.1, -.6]], armchair=[[-1.02, 0, -.95, 1.02, 1.6, 1], [-1.02, 1.3, -1.1, 1.02, 3.1, -.6]],
+        bed=[[-1.75, 0, -3.3, 1.75, 1.6, 3.3], [-1.8, 0, -3.3, 1.8, 3.1, -3.1]], fireplace=[[-2.07, 0, 0, 2.07, 4.1, .7]], sidetable=[[-x, 0, -z, x, h or 2.4, z]], stand=[[-x, 0, -z, x, h or 2.4, z]], nightstand=[[-.8, 0, -.8, .8, h or 2.4, .8]], woodbox=[[-x or -1.8, 0, -z or -.8, x or 1.8, h or 1.6, z or .8]], dresser=[[-x or -1.8, 0, -z or -.8, x or 1.8, h or 3, z or .8]], toilet=[[-.8, 0, -.75, .8, 2.5, 1.4]], basin=[[-x, 0, -z, x, 2.8, z]]).get({'sofa': 'settee'}.get(t, t), [])
+
+# a room nobody photographed still gets something to read it by; the film says "Furniture simplified"
+def default_furniture(H):
+    out = []; has = lambda k, P: any(f.get('floor', 0) == k and P.buffer(.2).contains(shapely.Point(f['at'])) for f in H.get('furniture', []))
+    for k, fl in enumerate(H['floors']):
+        for r in fl['rooms']:
+            n = r.get('name', '').lower(); P = Polygon(r['poly'])
+            if not n or r.get('porch') or has(k, P) or P.area < 25: continue
+            x0, z0, x1, z1 = P.bounds; w, d = x1 - x0, z1 - z0; cx, cz = r.get('label') or (P.representative_point().x, P.representative_point().y); add = lambda t, at, rot=0, **q: out.append(dict(t=t, at=[round(at[0], 2), round(at[1], 2)], rot=rot, floor=k, simplified=True, **q)); L = w >= d
+            free = lambda s, a, b: not any(o['kind'] != 'window' and o['axis'] == ('v' if s in 'ew' else 'h') and abs(o['at'] - dict(e=x0, w=x1, s=z0, n=z1)[s]) < 1 and o['a'] < b and o['b'] > a for o in fl['openings'])
+            side = lambda need, depth: next((s for s in ('ewsn' if L else 'snew') if (d if s in 'ew' else w) >= need and free(s, (cz if s in 'ew' else cx) - need / 2, (cz if s in 'ew' else cx) + need / 2)), 'e' if L else 's')
+            put = lambda s, off: (dict(e=(x0 + off, cz), w=(x1 - off, cz), s=(cx, z0 + off), n=(cx, z1 - off))[s], dict(e=90, w=270, s=0, n=180)[s])
+            if 'bed' in n and 'bath' not in n: s = side(3.8, 6.8); add('bed', *put(s, 3.55))
+            elif 'living' in n or 'family' in n or 'den' in n: s = side(4.6, 3); add('sofa', *put(s, 1.4)); add('coffeetable', put(s, 4.4)[0], put(s, 0)[1], size=[3.2, 1.7], h=1.4)
+            elif 'dining' in n:
+                a, b = (6, 3.2) if L else (3.2, 6); add('table', (cx, cz), 0, size=[a, b])
+                for u in (-1.6, 1.6): add('chair', *(((cx + u, cz - 2.5), 0) if L else ((cx - 2.5, cz + u), 90))); add('chair', *(((cx + u, cz + 2.5), 180) if L else ((cx + 2.5, cz + u), 270)))
+            elif 'kitchen' in n: s = side(6, 2); m = min((d if s in 'ew' else w) - 1.5, 9); add('counter', *put(s, 1.05), size=[round(m, 1), 2.0])
+            elif 'bath' in n or 'powder' in n:
+                add('toilet', (x0 + 1.3, z0 + 1.0), 0)
+                if min(w, d) > 4.8 and 'half' not in n: add('tub', (x1 - 1.3, z1 - 2.6), 0, size=[2.5, 5])
+                add('basin', put('n', .8)[0], 180, size=[2.4, 1.5])
+            elif 'office' in n or 'study' in n: s = side(3.4, 3); add('desk', *put(s, 1.1)); q = put(s, 2.9); add('chair', q[0], (q[1] + 180) % 360)
+    return out
+
 def furniture(M, f, y0, grp):
     T = place(f['at'], f.get('rot', 0), y0 + f.get('y', 0)); t = f['t']; w, d = f.get('size', [0, 0]); k = dict(dens=f.get('dens', 1.0))
     B = lambda *a, **q: M.box(*a[:6], a[6], grp, T, **{**k, **q}); R = lambda *a, **q: M.rbox(*a[:7], a[7], grp, T, **{**k, **q})
@@ -101,7 +132,14 @@ def furniture(M, f, y0, grp):
         M.lathe(0, 0, [(.75, .12), (.7, .25), (.28, .4), (.24, 2.2), (.9, 2.3), (1.85, 2.38), (1.9, 2.44), (1.9, 2.5), (1.86, 2.52)], 'oak', grp, T, m=28, **k)
         for x, z in ((.95, 0), (-.95, 0), (0, .95), (0, -.95)): M.lathe(x, z, [(.4, 2.525), (.43, 2.56)], 'enamel', grp, T, m=14, **k)
     elif t == 'counter':
-        x = w / 2; B(-x, 0, -d / 2, x, 2.75, d / 2 - .06, 'cabinet'); B(-x - .05, 2.75, -d / 2, x + .05, 2.88, d / 2 + .06, 'darkwood'); B(-x + 2.6, 2.88, -.45, -x + 4.9, 3.02, .55, 'enamel'); B(-x + .1, 4.4, -d / 2 - .1, x - .1, 7.2, -d / 2 + 1.0, 'cabinet')
+        x = w / 2; B(-x, 0, -d / 2, x, 2.75, d / 2 - .06, 'cabinet'); B(-x - .05, 2.75, -d / 2, x + .05, 2.88, d / 2 + .06, 'darkwood'); B(-x + 2.6, 2.88, -.45, -x + 4.9, 3.02, .55, 'enamel'); B(-x + .1, 4.4, -d / 2 - .1, x - .1, f.get('top', 7.2), -d / 2 + 1.0, 'cabinet')
+    elif t in ('sidetable', 'stand', 'nightstand', 'coffeetable'):
+        x, z, h = w / 2 or .8, d / 2 or .8, f.get('h', 2.4); legs(-x + .12, -z + .12, x - .12, z - .12, h - .3, .07, 'darkwood'); B(-x + .08, h - .4, -z + .08, x - .08, h - .08, z - .08, 'darkwood'); B(-x, h - .08, -z, x, h, z, 'wood')
+    elif t in ('woodbox', 'dresser', 'wardrobe', 'bookcase'):
+        x, z, h = w / 2 or 1.8, d / 2 or .8, f.get('h', dict(woodbox=1.6, dresser=3.0).get(t, 6.4)); B(-x, 0, -z, x, h, z, 'wood')
+    elif t == 'sofa': furniture(M, {**f, 't': 'settee'}, y0, grp)
+    elif t == 'tub':
+        x, z = w / 2 or 1.25, d / 2 or 2.5; B(-x, 0, -z, x, 1.7, z, 'enamel'); B(-x + .2, 1.68, -z + .2, x - .2, 1.72, z - .2, 'mirror')
     elif t == 'stove':
         for x in (-1.1, 1.1):
             for z in (-.8, .8): M.lathe(x, z, [(.06, 0), (.1, .55)], 'enamel', grp, T, m=8, **k)
@@ -223,7 +261,20 @@ def joinery(M, o, y0, s, t, wall, foot, grp):
             y = .55 + i * (t - .9) / 5
             for z in (-.075, .075): M.box(.36, y, min(z, 0), W - .36, y + (t - .9) / 5 - .28, max(z, 0), 'casing', grp, D, 'b', dens=.7)
 
+def build_hip(M, r):
+    """a hipped roof over a rectangle: four sloping faces, the ridge along the longer side ("over" = eaves)"""
+    (x0, x1), (z0, z1), g, ov, th = r['x'], r['z'], r['group'], r['over'], .14; pl, rd = r['plate'], r['ridge']; half = min(x1 - x0, z1 - z0) / 2; e = pl - ov * (rd - pl) / half; X0, X1, Z0, Z1 = x0 - ov, x1 + ov, z0 - ov, z1 + ov; h = half + ov
+    if z1 - z0 >= x1 - x0: a, b = ((X0 + X1) / 2, Z0 + h), ((X0 + X1) / 2, Z1 - h); F = [[(X0, Z0), a, b, (X0, Z1)], [(X1, Z0), (X1, Z1), b, a], [(X0, Z0), (X1, Z0), a], [(X0, Z1), b, (X1, Z1)]]
+    else: a, b = (X0 + h, (Z0 + Z1) / 2), (X1 - h, (Z0 + Z1) / 2); F = [[(X0, Z0), (X1, Z0), b, a], [(X0, Z1), a, b, (X1, Z1)], [(X0, Z0), a, (X0, Z1)], [(X1, Z0), (X1, Z1), b]]
+    for f in F:
+        for up in (True, False):
+            P = [(x, (rd if (x, z) in (a, b) else e) + (th if up else 0), z) for x, z in f]; n = np.cross(np.subtract(P[1], P[0]), np.subtract(P[2], P[0])); n = n / np.linalg.norm(n)
+            if (n[1] > 0) != up: P = P[::-1]; n = -n
+            M.face(P, tuple(n), 'roof' if up else 'trim', g, dens=1. if up else .6, tris=[[0, i, i + 1] for i in range(1, len(P) - 1)])
+    M.box(X0, e + th - .34, Z0 - .06, X1, e + th, Z0, 'trim', g); M.box(X0, e + th - .34, Z1, X1, e + th, Z1 + .06, 'trim', g); M.box(X0 - .06, e + th - .34, Z0, X0, e + th, Z1, 'trim', g); M.box(X1, e + th - .34, Z0, X1 + .06, e + th, Z1, 'trim', g)
+
 def build_roof(M, r, wall):
+    if r.get('type') == 'hip': return build_hip(M, r)
     (x0, x1), (z0, z1), g = r['x'], r['z'], r['group']; pl, rd, ov = r['plate'], r['ridge'], r['over']; xm = (x0 + x1) / 2; sl = (rd - pl) / (xm - x0)
     a = z0 - (ov if r['gables'][0] else 0); b = z1 + (ov if r['gables'][1] else 0); th = .14; e = pl - ov * sl
     for sg, xe in ((-1, x0 - ov), (1, x1 + ov)):
@@ -297,7 +348,7 @@ def build(H):
     X = [p[0] for p in H['floors'][0]['footprint'][0]]; Z = [p[1] for p in H['floors'][0]['footprint'][0]]; zz = max([max(Z)] + [p['rect'][3] for p in H['floors'][0].get('porches', [])])
     for x in np.linspace(min(X) + .4, max(X) - .4, 4):
         for z in np.linspace(min(Z) + .4, zz - .4, 6): M.box(x - .36, gr, z - .36, x + .36, -1.1, z + .36, 'concrete', 'f1', skip='tb')
-    for f in H.get('furniture', []):
+    for f in H.get('furniture', []) + (default_furniture(H) if H.get('default_furniture', True) else []):
         k = f.get('floor', 0); furniture(M, f, H['floors'][k]['level'], 'f%d' % (k + 1))
     cx, cz = (min(X) + max(X)) / 2, (min(Z) + zz) / 2; R = 72; M.quad((cx - R, gr, cz - R), (cx - R, gr, cz + R), (cx + R, gr, cz + R), (cx + R, gr, cz - R), 'ground', 'site', dens=.33)
     return M, (cx, cz, R)

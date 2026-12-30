@@ -336,22 +336,39 @@ point cloud where USGS has one (that is a measurement again, and the better road
 neighbours of similar footprint size. Always a plain flat or low gable roof, never details, only at 57 degrees or
 steeper, and the credits then say "building heights approximated". Without at least a few measured neighbours: flat.
 
-## The house in 3D, inside too (`house3d/`, `scene_house.html`, 29 Dec; a proof, not on sale)
+## The house in 3D, inside too (`house3d/`, `scene_house.html`, 29 Dec; an example, not on sale yet)
 
-One move of the camera: from the aerial photo down to the house, the roof and the upper floor lift off, the rooms carry
-their name and area, the camera drops into a room built from its own photo. One json per house (`house3d/houses/`).
+One film: the plot from above with its outline and facts, then the zoom into the house in 3D, roof off, the floors with
+names and areas, room after room (the model turns into the room's own photo), roof on, back up over the plot.
 
 ```
-python3 house3d/make_house.py house3d/houses/roberts_ranch.json <aerial build> <photo dir> <build>   # ~20 min on a shared 4-core machine, --draft ~3
-python3 house3d/films/roberts_ranch.py <build>            # or: ... <build> noplan
-node render.cjs video 1280 720 out.mp4 <build> "&scene=house&T=19"
+python3 make_order.py ...                                     # first: the flyover of that address (keeps the aerial build)
+python3 house3d/trace_plan.py trace.json house3d/houses/x.json    # plan picture -> rooms, doors, windows; LOOK at the _trace_ picture
+python3 house3d/room_colours.py house3d/houses/x.json <photos> --write   # colours from the customer's colour photos
+python3 house3d/match_photo.py house3d/houses/x.json living <photos>     # tries to find the camera by itself (see below)
+python3 house3d/make_house.py house3d/houses/x.json <aerial build> <photos> <build> <out>      # everything: both formats, with and without our name
+python3 house3d/make_house.py ... --steps film,check          # seconds: after a change of text or timing
+python3 house3d/make_house.py ... --shot open --labels --sizes 1080x1920,1920x1080     # one shot for an ad: open | inside | roof_closing | rise | 46:42 (backwards); --clean = no words, --labels = room names only, --dur = seconds long
 python3 -m pytest test_house3d.py
 ```
 
-- `house3d.py`: walls, doors, windows, roof, simple furniture, and their light (path traced once for: closed, roof off, upper
-  floor off). `site_ground.py`: clean lawn round the house, since the national aerial photo (60 cm) is too coarse up close.
-- `photo_room.py`: finds where the photographer stood, puts every pixel at its depth, cuts the furniture out and fills in
-  what was behind it. Holds for small moves (about 1 to 2 ft); never fly round the furniture.
+- `house3d.py`: walls, doors, windows, gable and hip roofs, plain furniture per kind of room when none is given, and the light
+  (path traced once for: closed, roof off, upper floor off). `site_ground.py`: the land from the flyover, sharper aerial near the
+  house; a tile with broken colours from the image service is found and mended.
+- `photo_room.py`: puts every pixel of a photo at its depth from 8 to 13 points clicked on corners of the room (`matches` in the
+  json: point in the plan, pixel). `match_photo.py` tries to do that alone, but on all three photos of the example it landed
+  1 to 2 ft off or on the wrong window: it says so (exit 1) and then the points are clicked by hand, a few minutes per photo.
+- `film.py`: camera, texts and cuts on the beat; the camera goes from room to room through the doors of the plan.
+- `make_house.py` writes `checks.json` (every half second: text off the picture, texts on each other, outline cut off; loudness)
+  and `times.json`. `*_unbranded.mp4` carries no name or mark of ours, since many MLS databases refuse branded media; the
+  sources and "example, not a listing" stay in it.
+- Music: Mixkit track 184 (<https://assets.mixkit.co/music/184/184.mp3>), Mixkit Free License, 118.0 beats a minute, first beat at
+  0.488 s. The whooshes are made from noise in `make_house.py`.
+
+Time, measured on the example (4 cores shared with other renders): light 6.5 to 10 min (draft 1 min), ground 15 s, photos 20 to 30 s
+each, film plan and checks 15 s, one frame of film about 1 s, so roughly an hour and a half of rendering for both formats, all in the
+background. Work by hand for a next house is an ESTIMATE, not measured on a second house yet: plan points 5 to 10 min, points in the
+photos 3 to 5 min each, furniture that shows in a photo 5 min a room, texts 5 min, looking at stills and film 15 min.
 
 What we ask the customer for:
 
@@ -369,7 +386,7 @@ the picture, lights on, no wide-angle distortion, nobody in it. Outside: all fou
 
 Example: Roberts Ranch, Main House, Immokalee, Florida (1926), a county museum: HABS FL-612-A, Library of Congress
 (<https://www.loc.gov/item/fl0938/>, "no known restrictions on images made by the U.S. Government"); measured drawings Bender &
-Associates 2020, photos Robert Lawson 2020; aerial NAIP 2023. Areas computed from the written sizes; 1,850 sq ft is our own sum of
+Associates 2020, photos Robert Lawson 2020 (black and white, tinted; only three rooms were photographed); aerial NAIP 2023. Areas computed from the written sizes; 1,850 sq ft is our own sum of
 the drawn outline, both floors, porches not counted. Colours are ours (the photos are black and white), the furniture and the
 garden are simplified. Say "example film of a museum house, not a listing" wherever it is shown.
 

@@ -9,6 +9,7 @@ json photos.<room>: file, frame [x0 y0 x1 y1], room [x0 z0 x1 z1], height, match
 Only small camera moves around the photo's own place look right; the film keeps to that."""
 import json, os, sys
 import numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation as Rot
 
@@ -56,6 +57,10 @@ def main(hj, room, pdir, out):
     H = json.load(open(hj)); Q = H['photos'][room]; im = cv2.imread(os.path.join(pdir, Q['file'])); x0, y0, x1, y1 = Q['frame']
     p, e, size = solve(Q['matches'], (im.shape[1], im.shape[0])); print('camera at', p[6:9].round(2), 'focal', round(p[0]), 'px; miss per point, % of the picture width:', (e / im.shape[1] * 100).round(2))
     if size: print('sizes read from the photo (ft):', {k: round(v, 2) for k, v in size.items() if k[0] != '?'})
+    if 'room' not in Q:                                            # the plan knows it
+        fl = next(f for f in H['floors'] if any(r['id'] == room for r in f['rooms'])); q = np.array(next(r for r in fl['rooms'] if r['id'] == room)['poly']); Q['room'] = [*q.min(0), *q.max(0)]; Q.setdefault('height', fl['height'])
+    if Q.get('solids') == 'auto':                                  # the furniture of the model stands where the photo shows it: its boxes give the depth, no cut-outs by hand
+        import house3d; rx0, rz0, rx1, rz1 = Q['room']; Q['solids'] = [dict(box=b, at=f['at'], rot=f.get('rot', 0), y=f.get('y', 0), mat=Q.get('mats', {}).get(f['t'], 'wall')) for f in H.get('furniture', []) if not f.get('floor') and rx0 < f['at'][0] < rx1 and rz0 < f['at'][1] < rz1 for b in house3d.boxes(f)]
     val = lambda v: v if not isinstance(v, str) else -size[v[1:]] if v[0] == '-' else size[v]
     if e.max() > im.shape[1] * .012: print('WARNING: a point is more than 1.2% off, check it')
     P = dict(f=p[0], cx=p[1], cy=p[2], R=Rot.from_rotvec(p[3:6]).as_matrix(), C=p[6:9], x0=x0, y0=y0); C = P['C']; im = im[y0:y1, x0:x1]; h, w = im.shape[:2]
@@ -65,7 +70,10 @@ def main(hj, room, pdir, out):
     with np.errstate(divide='ignore'): cand = np.stack([(0 - C[1]) / D[:, 1], (top - C[1]) / D[:, 1], (rx0 - C[0]) / D[:, 0], (rx1 - C[0]) / D[:, 0], (rz0 - C[2]) / D[:, 2], (rz1 - C[2]) / D[:, 2]], 1)
     cand[cand < .05] = np.inf; skip = [dict(e=2, w=3, s=4, n=5)[k] for k in Q.get('open', [])]; cand[:, skip] = np.inf; kind = cand.argmin(1); t = cand.min(1); reg = np.array(['floor', 'ceiling', 'wall', 'wall', 'wall', 'wall'])[kind]
     for b in Q.get('solids', []):
-        q = hit_box(C, D, b['box']); m = q < t; t = np.where(m, q, t); reg = np.where(m, b['mat'], reg)
+        T = None
+        if 'at' in b: r = np.radians(b['rot']); T = (np.array([[np.cos(r), 0, np.sin(r)], [0, 1, 0], [-np.sin(r), 0, np.cos(r)]]), np.array([b['at'][0], b.get('y', 0), b['at'][1]]))
+        q = hit_box(C, D, b['box'], T); m = q < t; t = np.where(m, q, t); reg = np.where(m, b['mat'], reg)
+    if Q.get('smooth', True): t = 1 / cv2.GaussianBlur((1 / t).reshape(dh, dw).astype(np.float32), (0, 0), 1.6).ravel()      # no knife edges in the depth: a small move bends the picture a little, it never tears
     room_t = t.reshape(dh, dw); reg = reg.reshape(dh, dw); masks, depth = {}, {}
     px = lambda poly: np.round((np.array(poly, float) * Q.get('polyscale', 1) - [x0, y0]) * g).astype(np.int32)
     for o in Q.get('objects', []):                                 # furniture: outline by hand, sharpened by the photo itself
@@ -100,7 +108,7 @@ def main(hj, room, pdir, out):
         if Q.get('tint', True) is False: return np.clip(L(a) * Q.get('gain', 1.0), 0, 1)
         TT = tint_table(); c = np.zeros((*l.shape, 3), np.float32)
         for k in np.unique(regions): c[regions == k] = TT[k]
-        for k, thr, wd in (('wall', .34, .14), ('brick', .16, .08)):  # dark parts of the marked places on a white wall are wooden casings and frames
+        for k, thr, wd in (('wall', *Q.get('wood_below', [.34, .14])), ('brick', .16, .08)):  # dark parts of the marked places on a white wall are wooden casings and frames
             z = ((regions == k) & (dark > 0))[..., None]; d = np.clip((thr + wd - l) / wd, 0, 1)[..., None]; c = np.where(z, c * (1 - d) + np.array(TT['wood']) * d, c)
         z = (regions == 'velvet')[..., None]; d = np.clip((.045 - l) / .03, 0, 1)[..., None]; c = np.where(z, c * (1 - d) + np.array(TT['wood']) * d, c)
         z = np.isin(regions, ('velvet', 'wood'))[..., None]; d = np.clip((l - .32) / .12, 0, 1)[..., None]; c = np.where(z, c * (1 - d) + np.array(TT['wall']) * d, c)   # bits of wall at the edge of a cut-out

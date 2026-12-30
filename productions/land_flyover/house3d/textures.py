@@ -68,7 +68,7 @@ def library(m):
     g = lambda k, d: m.get(k, d)
     return dict(
         wall=(boards(g('wall', [236, 232, 222]), 16, gap=.07, dark=.86, bevel=.06, tone=.006, grain=.004), 4, 16 * .135),
-        ceil=(boards(g('ceiling', [206, 205, 198]), 16, gap=.08, dark=.8, bevel=.06, tone=.008, grain=.004), 4, 16 * .135),
+        ceil=(boards(g('ceiling', [224, 223, 219]), 16, gap=.08, dark=.8, bevel=.06, tone=.008, grain=.004), 4, 16 * .135),
         floor=(boards(g('floor', [112, 86, 66]), 12, gap=.035, dark=.6, tone=.045, grain=.05, ends=2, seed=21), 9, 12 * .27),
         siding=(boards(g('siding', [240, 239, 234]), 8, gap=.05, dark=.6, bevel=.09, tone=.008, grain=.008, seed=31), 9, 8 * .46),
         trim=(plain(g('trim', [238, 236, 230]), a=.008), 4, 4), cap=(plain(g('cap', [244, 241, 234]), a=.006), 4, 4),
