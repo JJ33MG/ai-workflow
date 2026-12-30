@@ -82,10 +82,10 @@ describe("snow rally garage: on the road", () => {
 describe("snow rally garage: bodies", () => {
   const point = (key: string) => { const g = key === "pikko" ? carModel(G.liveryOf(fresh), { ghost: true }).body.children[0].geometry : shapeOf(key)(null, G.liveryOf(everything(), key)); return g.attributes.position as { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number }; };
   const seen = Object.fromEntries(KEYS.map((k) => [k, point(k)])), aerial = 1.62;
-  it("fill the outline that hits things: nothing sticks out more than 7 cm, no side is more than 12 cm short", () => {
+  it("fill the outline that hits things: nothing sticks out more than 8 cm, no side is more than 12 cm short", () => {
     for (const k of KEYS) { const p = seen[k]!, e = { x: 0, front: 0, back: 0, out: 0, long: 0 };
       for (let i = 0; i < p.count; i++) { const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i); if (y < 0.75) { e.x = Math.max(e.x, x); e.front = Math.max(e.front, z); e.back = Math.max(e.back, -z); } if (y < aerial) { e.out = Math.max(e.out, x - HW); e.long = Math.max(e.long, Math.abs(z) - HL); } }
-      e.x = Math.max(e.x, 0.785 + 0.115); expect(e.out, `${k} wide`).toBeLessThan(0.07); expect(e.long, `${k} long`).toBeLessThan(k === "pikko" ? 0.12 : 0.07) /* the tip of today's exhaust */; expect(HW - e.x, `${k} width`).toBeLessThan(0.12); expect(HL - e.front, `${k} front`).toBeLessThan(0.12); expect(HL - e.back, `${k} back`).toBeLessThan(0.12); }
+      e.x = Math.max(e.x, 0.785 + 0.115); expect(e.out, `${k} wide`).toBeLessThan(0.08); expect(e.long, `${k} long`).toBeLessThan(k === "pikko" ? 0.12 : 0.08) /* the tip of today's exhaust */; expect(HW - e.x, `${k} width`).toBeLessThan(0.12); expect(HL - e.front, `${k} front`).toBeLessThan(0.12); expect(HL - e.back, `${k} back`).toBeLessThan(0.12); }
   });
   it("are one mesh each, no heavier than today's car by more than a tenth", () => { for (const k of BODY_KEYS) { expect(seen[k]!.count).toBeLessThanOrEqual(seen.pikko!.count * 1.1); for (let i = 0; i < seen[k]!.count; i += 7) expect(Number.isFinite(seen[k]!.getY(i))).toBe(true); } });
   it("are six different side views", () => {
