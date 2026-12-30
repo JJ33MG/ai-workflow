@@ -167,7 +167,7 @@ function sendingPanel(v) {
     h("h2", { class: "flush" }, "Verzenden en opwarmen"),
     h("div", { class: "kpis" },
       kpi("Vandaag", `${sd.sentToday}/${sd.plannedToday}`, "verstuurd / gepland"),
-      kpi("Wachtrij", String(sd.queueTotal), "goedgekeurde mails"),
+      kpi("Wachtrij", String(sd.queueTotal), `goedgekeurde mails, ${sd.queueFree ?? "?"} mogen vertrekken`),
       kpi("Mailboxen", String(sd.mailboxes.length), `${sd.mailboxes.filter((m) => m.paused).length} gepauzeerd`),
       kpi("Poort", sd.gate.ok ? "open" : "dicht", sd.gate.ok ? "" : `${sd.gate.reasons.length} reden(en)`)),
     sd.gate.ok ? h("p", {}, "✅ De poort is open: de planner verstuurt elke 5 minuten volgens de curve.")

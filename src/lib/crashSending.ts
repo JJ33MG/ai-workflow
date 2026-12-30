@@ -697,8 +697,10 @@ export async function sendingView(now = new Date()) {
   const queue = approved.map((e) => {
     const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
     const g = leadGate(e.lead);
-    return { id: e.id, kind: e.kind, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: !g.ok ? g.reason : e.kind !== "followup" && holdForHost(e.lead.mailHost, buckets) ? HOLD_NL : null, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
+    return { id: e.id, kind: e.kind, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: !g.ok ? g.reason : e.kind !== "followup" && holdForHost(e.lead.mailHost, buckets, e.lead.addressSource) ? HOLD_NL : null, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
   });
+  const queueFree = queue.filter((q) => !q.blocked).length;
+  queue.sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked)); // what may leave first (30 Dec: 40 waiting ones hid the rest)
   const sentTodayTotal = chart.find((x) => x.today)?.sent ?? 0;
   const plannedToday = chart.find((x) => x.today)?.planned ?? 0;
   // 17 Dec: why sending stopped, on the dashboard: the latest bounces (domain + the provider's reason) and resumes.
@@ -706,5 +708,5 @@ export async function sendingView(now = new Date()) {
   const recent = await db.crashSendEvent.findMany({ where: { kind: { in: ["hard_bounce", "soft_bounce", "complaint", "resume", "pause"] } }, orderBy: { at: "desc" }, take: 15 });
   const events = recent.map((e) => ({ at: e.at, kind: e.kind, mailbox: e.mailbox, domain: e.recipient ? e.recipient.split("@")[1] ?? "" : "", detail: e.detail, ...(e.kind === "hard_bounce" ? { bounceClass: classifyBounce(e.detail), classNl: CLASS_NL[classifyBounce(e.detail)] } : {}), ...(e.kind === "resume" ? { auto: e.detail.includes(AUTO_BY) } : {}) }));
   const invalid = await db.crashLead.count({ where: { status: "invalid_address" } });
-  return { config: c, gate: { ok: gate.ok, reasons: gate.reasons }, mailboxes, domains, chart, queue: queue.slice(0, 40), queueTotal: approved.length, sentToday: sentTodayTotal, plannedToday, events, invalidAddresses: invalid, targets: await nightlyTargets(now), bounceSources: await bounceHistory(now) };
+  return { config: c, gate: { ok: gate.ok, reasons: gate.reasons }, mailboxes, domains, chart, queue: queue.slice(0, 40), queueTotal: approved.length, queueFree, sentToday: sentTodayTotal, plannedToday, events, invalidAddresses: invalid, targets: await nightlyTargets(now), bounceSources: await bounceHistory(now) };
 }

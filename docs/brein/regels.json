@@ -129,7 +129,8 @@
   "e3489d270b6bbecc": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
   "7f5ce7ca5ae60815": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
   "b7c703458fc1d84d": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
-  "293ebe34da175aac": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het"
+  "293ebe34da175aac": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
+  "e107622dc44b96d1": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het"
  },
  "vervallen": [
   {
@@ -197,6 +198,12 @@
    "regel": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
    "datum": "2026-12-30",
    "reden": "Rally: grappige namen, geen echte rijders"
+  },
+  {
+   "hash": "293ebe34da175aac",
+   "regel": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
+   "datum": "2026-12-30",
+   "reden": "Rally: naam = rijstijl, puntenschema en klassement"
   }
  ]
 }

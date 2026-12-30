@@ -596,6 +596,11 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     const before = (await cs.nightlyTargets(WED)).draft;
     await approvedLead("info@go-law.test", { mailHost: "google", addressSource: "mailto-link op /contact" });
     expect((await cs.nightlyTargets(WED)).draft).toBeLessThanOrEqual(before);
+    // 30 Dec: one Google address nobody links came back; a linked one may still go, and the list shows it first.
+    await db.crashLead.create({ data: { firmName: "LD", email: "info@ld-law.test", website: "https://ld-law.test", sourceUrl: "https://ld-law.test/", source: "test", status: "bounced", mailHost: "google", addressSource: "JSON-LD (schema.org) op /" } });
+    for (const kind of ["sent", "hard_bounce"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "info@ld-law.test", kind, detail: kind === "sent" ? "" : "5.1.1 does not exist", at: old } });
+    const v = await cs.sendingView(WED);
+    expect([v.queueTotal, v.queueFree, v.queue[0].to, v.queue[0].blocked]).toEqual([2, 1, "info@go-law.test", null]);
     const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
     expect(r.sent).toBe(1);
     expect(sent.at(-1)!.to).toBe("info@go-law.test");
