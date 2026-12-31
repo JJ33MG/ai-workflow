@@ -321,7 +321,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     ],
     channels: ["Spotify"],
     targetCents: [0, 5000],
-    plan: "31 dec: aflevering 2 (The Night Mail) krijgt haar laatste controle, daarna aflevering 3. Betaalde abonnementen kunnen vanaf 3 afleveringen, 100 luisteraars en 100 luisteruren in 30 dagen. Oordeel op 28 feb 2027: minder dan 100 luisteraars en 100 uur per maand, dan stoppen we.",
+    plan: "31 dec: aflevering 2 (The Night Mail) is klaar en wacht op uploaden, daarna aflevering 3. Betaalde abonnementen kunnen vanaf 3 afleveringen, 100 luisteraars en 100 luisteruren in 30 dagen. Oordeel op 28 feb 2027: minder dan 100 luisteraars en 100 uur per maand, dan stoppen we.",
   },
   {
     // Jarne, 15 Dec (pitch "Datawinkel voor AI-bouwers"): "begin met de datawinkel … dat ik geen koper zelf moet benaderen".
