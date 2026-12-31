@@ -39,7 +39,7 @@ const MAX_LISTING_PAGES = 7;
 const PAUSE_MS = 1500;
 /** Days before a site is looked at again; one without a usable listing sooner, since listings change. */
 const AGAIN_DAYS = 120;
-const AGAIN: Partial<Record<string, number>> = { [DROP.down]: 14, "site niet bereikbaar": 0, "verkoopt niet vooral grond": 0, ...Object.fromEntries([DROP.noListing, DROP.overview, DROP.acres, DROP.sold, DROP.lease, DROP.sale, DROP.home, DROP.video, DROP.parcel, DROP.proof].map((r) => [r, 30])) };
+const AGAIN: Partial<Record<string, number>> = { [DROP.down]: 14, "site niet bereikbaar": 0, "site antwoordt niet": 0, "verkoopt niet vooral grond": 0, ...Object.fromEntries([DROP.noListing, DROP.overview, DROP.acres, DROP.sold, DROP.lease, DROP.sale, DROP.home, DROP.video, DROP.parcel, DROP.proof].map((r) => [r, 30])) };
 /** A state whose offices were all looked at is asked again after this long. */
 const STATE_AGAIN_DAYS = 30;
 
@@ -161,21 +161,34 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
       const r2 = await first(other);
       if (r2.status || movedTo) { robots = r2; origin = other; }
     }
-    if (movedTo) {
-      const h = hostOf(movedTo);
+    const follow = (to: string): Promise<"added" | DropReason | null> | DropReason => {
+      const h = hostOf(to);
       if (moved || !h || sharedHost(h)) return DROP.shared;
       if (known.has(h)) return DROP.suppressed;
       known.add(h);
-      return firm(name, movedTo, city, region, true);
-    }
+      return firm(name, to, city, region, true);
+    };
+    if (movedTo) return follow(movedTo);
     if (!robots.ok && (robots.status < 400 || robots.status >= 500)) { downWhy(robots.status ? { code: `http ${robots.status}` } : failed); return DROP.down; }
     const allowed = (path: string) => robotsAllows(robots.text, path), delay = Number(/^\s*crawl-delay\s*:\s*([\d.]+)/im.exec(robots.text)?.[1] ?? 0) * 1000;
     if (!allowed("/") || delay > 30_000) return DROP.robots;
     const wait = (ms = PAUSE_MS) => deps.sleep(Math.max(ms, delay));
     await wait();
     const pages = await fetchFirmPages(origin, { fetchText: page, sleep: wait }, allowed);
-    const home = pages.find((p) => new URL(p.url).pathname === "/");
-    if (!home) { await wait(); const h = await page(`${origin}/`); return [401, 403, 405, 406, 429].includes(h.status) ? DROP.blocked : (downWhy({ code: `voorpagina ${h.status}` }), DROP.down); }
+    let home = pages.find((p) => new URL(p.url).pathname === "/");
+    if (!home) {
+      await wait();
+      let why: unknown = null;
+      const h = await deps.fetchText(`${origin}/`).catch((e) => { why = e; return { ok: false, status: 0, text: "" }; });
+      if (why instanceof MovedError) return follow(why.to);
+      if (!h.ok) {
+        if ([401, 403, 405, 406, 429].includes(h.status)) return DROP.blocked;
+        const x = why as { code?: string; name?: string; cause?: { code?: string } } | null;
+        downWhy({ code: `voorpagina ${h.status || x?.cause?.code || x?.code || x?.name || "leeg"}` });
+        return DROP.down;
+      }
+      pages.push(home = { url: `${origin}/`, text: h.text });
+    }
     const refuses = (html: string) => { const t = pageText(html); return hasNoSolicitNotice(t) || /\b(no solicitors|no soliciting|please (do not|don't) solicit)\b/i.test(t); };
     if (pages.some((p) => refuses(p.text))) return DROP.refuses;
 

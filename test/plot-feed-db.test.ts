@@ -45,6 +45,18 @@ describe.skipIf(!url)("PlotFlight finder (DB)", async () => {
     expect(await ps.approveMail(m.id, true, { mx, page, now: NOW })).toMatchObject({ ok: true, status: "approved", issues: [] });
   });
 
+  // 31 Dec: 58 of 500 sites gave their robots.txt but no home page; the page itself sent us on, or answered the second time.
+  it("follows a home page that moved to another domain, and uses one that answers only the second time", async () => {
+    const web = fakeWeb({ "oldname.test": GOOD, "newname.test": GOOD }, { TX: [{ name: "Old Name Land", website: "https://oldname.test" }] });
+    const moved: typeof web.fetchText = async (u, i) => { if (u === "https://oldname.test/") throw new pf.MovedError("https://www.newname.test/"); return web.fetchText(u, i); };
+    expect(await run({ ...web, fetchText: moved }, { max: 5 })).toMatchObject({ added: 1, drops: {} });
+    expect(await db.plotProspect.findMany()).toMatchObject([{ website: "https://www.newname.test" }]);
+    await wipe(); await ps.saveOutreach({ enabled: true, postalAddress: ADDR });
+    let first = true;
+    const again = one(GOOD), flaky: typeof again.fetchText = async (u, i) => { if (first && new URL(u).pathname === "/") { first = false; throw new Error("reset"); } return again.fetchText(u, i); };
+    expect(await run({ ...again, fetchText: flaky }, { max: 5 })).toMatchObject({ added: 1, drops: {} });
+  });
+
   // 29 Dec: OpenStreetMap knows few land offices, so the open list of land brokers is read as well.
   it("reads the open list too, only the asked state, and still when OpenStreetMap is silent", async () => {
     const web = fakeWeb({ "pinebrookland.test": GOOD, "other.test": GOOD }, {});
