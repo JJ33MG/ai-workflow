@@ -2,7 +2,7 @@
 // "notify me" box; the package choice and its cases (add/remove up to the package size, Jarne 15 Dec). The server
 // checks the country, the package and every case again and never trusts this script.
 (function () {
-  var form = document.querySelector("form.order");
+  var form = document.querySelector("form.order:not([data-preview-form])");
   if (!form) return;
   var select = form.querySelector('select[name="country"]');
   var box = document.getElementById("not-served");
@@ -58,7 +58,7 @@
 // Packages: a pricing card's "Order now" (without a payment link) picks its package here without reloading the page;
 // a pack shows "Add another case" up to its size. Cases above a smaller package are kept but switched off (not sent).
 (function () {
-  var form = document.querySelector("form.order");
+  var form = document.querySelector("form.order:not([data-preview-form])");
   var list = form && form.querySelector("[data-case-list]");
   if (!list) return;
   var first = list.querySelector("[data-case]");

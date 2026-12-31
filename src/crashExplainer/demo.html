@@ -46,38 +46,20 @@
     <p class="lead">We make an animation like this from your police report, diagram and photos.</p>
     <ul class="facts">
       <li>{{PRICE}} per animation</li>
-      <li>First draft within {{DELIVERY_HOURS}} hours of payment</li>
+      <li>First draft within {{DELIVERY_HOURS}} hours of payment (our target)</li>
       <li>An illustration, not an expert reconstruction</li>
     </ul>
     <a class="btn" href="#still">Get a free still of your crash</a>
-    <p class="hint">For your firm's first case. You pay nothing to see it.</p>
+    <p class="hint">Free, for your firm's first case. No files needed.</p>
   </div>
 </div></section>
 
 <section class="sec sec-sheet" id="still"><div class="wrap narrow">
   <div class="sec-head">
     <h2>Get a free still of your crash</h2>
-    <p class="sub">Send one case. Within 24 hours we e-mail you a still made from it, with a payment link. You pay only if you want the full animation.</p>
+    <p class="sub">Your work e-mail and a few lines are enough. Within 24 hours we e-mail you one still made from them. If a fact is missing, we ask you first.</p>
   </div>
-  <form class="order" method="post" action="/crash-explainer/order">
-    <input type="hidden" name="package" value="single"><input type="hidden" name="wantPreview" value="on">
-    <label>Firm name <input type="text" name="firmName" required maxlength="200" autocomplete="organization"></label>
-    <label>Your e-mail <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
-    <label>Country of your firm <select name="country" required>{{COUNTRIES}}</select></label>
-    <label>What happened? <span class="hint">Two or three sentences: vehicles, directions, signals, speeds. No names and nothing about injuries.</span>
-      <textarea name="caseSummary" required minlength="30" maxlength="5000" style="min-height:110px"></textarea></label>
-    <label>Link to the police report and diagram <span class="hint">Dropbox, Google Drive, OneDrive or ShareFile, view access only. Please redact client names and ID numbers; no medical records.</span>
-      <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
-    <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-    <fieldset>
-      <legend>Please confirm</legend>
-      <label class="check"><input type="checkbox" name="confirmAuthorised" required> <span>My firm is authorized to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</span></label>
-      <label class="check"><input type="checkbox" name="confirmMinimised" required> <span>We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</span></label>
-      <label class="check"><input type="checkbox" name="confirmTerms" required> <span>I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</span></label>
-    </fieldset>
-    <button class="btn" type="submit">Send my free still request</button>
-    <p class="hint">How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
-  </form>
+  {{PREVIEW_FORM}}
 </div></section>
 </main>
 <footer class="foot"><div class="wrap">

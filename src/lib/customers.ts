@@ -4,7 +4,7 @@
 import { HOUSE, HOUSE_PACKAGE, type HousePhotos, photosIn } from "./plotHouse.js";
 
 export interface Payment { id: string; at: string; amountCents: number; currency: string; refundedCents: number | null; kind: string | null; ref: string | null; internal: boolean; recorded: boolean; granted: boolean | null; mailedAt: string | null }
-export interface CrashRow { id: string; firmName: string; createdAt: Date | string; paidAt: Date | string | null; package: string; status: string; previewRequested: boolean; priceCents?: number | null; mail?: { sent: boolean; reason?: string }; cases: { status: string; deliveredAt: Date | string | null }[] }
+export interface CrashRow { id: string; firmName: string; createdAt: Date | string; paidAt: Date | string | null; package: string; status: string; previewRequested: boolean; confirmTerms?: boolean; priceCents?: number | null; mail?: { sent: boolean; reason?: string }; cases: { status: string; deliveredAt: Date | string | null }[] }
 export interface PlotRow { id: string; at: string; email: string; package: string; kit?: boolean; country: string; status: string; deliveredAt?: string; priceCents?: number | null; mailHeld?: boolean; listing?: string; house?: HousePhotos; mails?: { kind: string; event: string | null }[] }
 export type StepState = "goed" | "fout" | "wacht";
 export interface Step { label: string; state: StepState; note?: string }
@@ -41,13 +41,16 @@ function crash(o: CrashRow, given: Payment | undefined, now: Date): Customer {
   const low = given && !o.paidAt && !covers(given, o.priceCents), pay = low ? undefined : given; // marked paid by hand = agreed
   const paidAt = pay?.at ?? (o.paidAt ? iso(o.paidAt) : null), open = o.cases.filter((c) => c.status !== "delivered" && c.status !== "cancelled").length;
   const over = paidAt && now.getTime() - Date.parse(paidAt) > 72 * H;
+  // 31 Dec: the short preview form is no order: nothing to pay, one still within 24 hours.
+  const still = o.previewRequested && o.confirmTerms === false, lateStill = open && now.getTime() - new Date(o.createdAt).getTime() > 24 * H;
   return done({
     key: `crash:${o.id}`, businessId: "crash-explainer", business: "Crash Explainer", what: `${o.firmName}, ${o.previewRequested ? "gratis voorbeeld" : o.package}`, at: iso(o.createdAt), amountCents: given?.amountCents ?? null, currency: given?.currency ?? "USD", paid: Boolean(paidAt),
     steps: [
-      step("Bestelling binnen", "goed"),
+      step(still ? "Aanvraag binnen" : "Bestelling binnen", "goed"),
       o.mail ? step("Bevestigingsmail verstuurd", o.mail.sent ? "goed" : "fout", o.mail.sent ? undefined : o.mail.reason) : step("Bevestigingsmail verstuurd", "wacht", "niet bijgehouden voor deze bestelling"),
+      ...(still && !paidAt ? [step("Gratis beeld verstuurd (binnen 24 uur)", !open && o.cases.length ? "goed" : lateStill ? "fout" : "wacht", lateStill ? "te laat" : undefined)] : [
       low ? step(TOO_LOW, "fout") : step("Betaald", paidAt ? "goed" : "wacht"),
-      step("Animatie geleverd (binnen 72 uur na betaling)", !open && o.cases.length ? "goed" : over ? "fout" : "wacht", open && over ? "te laat" : undefined),
+      step("Animatie geleverd (binnen 72 uur na betaling)", !open && o.cases.length ? "goed" : over ? "fout" : "wacht", open && over ? "te laat" : undefined)]),
     ],
   });
 }

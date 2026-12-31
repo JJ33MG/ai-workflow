@@ -4,7 +4,7 @@
 // /crash-explainer/terms, /confidentiality and /privacy. Admin: the rest, including the case files (lib/crashFiles.ts:
 // encrypted at rest, every access logged, "delete now").
 import { perVisitor } from "./lib/rateLimit.js";
-import { crashDeliveredMail, crashOrderReceivedMail, sendCrashCustomerMail } from "./lib/crashCustomerMail.js";
+import { crashDeliveredMail, crashOrderReceivedMail, crashPreviewReadyMail, crashPreviewReceivedMail, type Mail, sendCrashCustomerMail } from "./lib/crashCustomerMail.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ import { db, updateSetting } from "./db.js";
 import { postView } from "./lib/crashPost.js";
 import { CRASH_MAILS_KEY } from "./customers.js";
 import { loadPfSettings } from "./lib/productFailure.js";
-import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, renderTruckPage, TRUCK_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, createPreviewRequest, isPreviewOnly, REFUND_RULE, TIME_IS_TARGET, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, renderTruckPage, TRUCK_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -138,7 +138,24 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     res.type("application/javascript").set("cache-control", "public, max-age=300").send(await readFile(path.join(DIR, "order.js"), "utf8"));
   });
 
-  app.post("/crash-explainer/order", perVisitor("crash-order", limits.ordersPerHour ?? 6, 3_600_000), express.urlencoded({ extended: false, limit: "120kb" }), async (req, res) => {
+  // One limit per visitor for the order form and the short preview form together.
+  const formLimit = perVisitor("crash-order", limits.ordersPerHour ?? 6, 3_600_000);
+  /** One customer mail, never in the way of the page; the result stands with the customer on the dashboard. */
+  const mailAndNote = (id: string, to: string, m: Mail, what: string) => void sendCrashCustomerMail(to, m).then(async (r) => {
+    await updateSetting<Record<string, { sent: boolean; reason?: string }>>(CRASH_MAILS_KEY, (cur) => ({ ...(cur ?? {}), [id]: r }));
+    if (!r.sent) void agentLogger("crash-explainer").warn(`Bevestiging ${what} ${id} niet gemaild: ${r.reason}`);
+  });
+  // 31 Dec: the free still with only a work e-mail and a few lines (lib/crashExplainer.ts createPreviewRequest).
+  app.post("/crash-explainer/preview", formLimit, express.urlencoded({ extended: false, limit: "20kb" }), async (req, res) => {
+    const r = await createPreviewRequest((req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
+    if (!r.ok) { res.status(400).type("html").send(notice("Please check your request", r.error, `<p>Use your browser's Back button: what you typed is still there.</p>`)); return; }
+    mailAndNote(r.id, r.email, crashPreviewReceivedMail(r.id), "gratis beeld");
+    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    res.type("html").send(notice("Thank you, we'll send you a free still",
+      "Within 24 hours we e-mail you one still made from your lines. If a fact is missing, we ask you first. It costs nothing and commits you to nothing; please don't send case files or names yet."));
+  });
+
+  app.post("/crash-explainer/order", formLimit, express.urlencoded({ extended: false, limit: "120kb" }), async (req, res) => {
     const r = await createOrder((req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
     if (!r.ok && r.notServed) {
       const more = r.waitlisted
@@ -152,7 +169,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     // 24 Dec (Jarne: the customer gets an e-mail): one confirmation, never blocking the way to payment.
     { const body = (req.body ?? {}) as Record<string, unknown>;
       const info = { id: r.id, firmName: String(body.firmName ?? "").trim().slice(0, 200), email: String(body.email ?? "").trim().toLowerCase(), credits: r.credits, preview: Boolean(r.preview), addUrl: r.addUrl ?? null };
-      void sendCrashCustomerMail(info.email, crashOrderReceivedMail(info)).then(async (m) => { await updateSetting<Record<string, { sent: boolean; reason?: string }>>(CRASH_MAILS_KEY, (cur) => ({ ...(cur ?? {}), [r.id]: m })); if (!m.sent) void agentLogger("crash-explainer").warn(`Bevestiging bestelling ${r.id} niet gemaild: ${m.reason}`); }); }
+      mailAndNote(info.id, info.email, crashOrderReceivedMail(info), "bestelling"); }
     res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
     // Pay first (Jarne, 16 Dec): straight on to the package's Stripe payment link, tied to this order.
     if (r.payUrl) { res.redirect(303, r.payUrl); return; }
@@ -167,14 +184,14 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
       return;
     }
     res.type("html").send(notice("Thank you, we have your order",
-      `We will e-mail you a secure payment link within one business day. We start as soon as you have paid, and you get the first draft within ${DELIVERY_HOURS} hours of payment, with one round of fact corrections included.`, later));
+      `We will e-mail you a secure payment link within one business day. We start as soon as you have paid, and you get the first draft within ${DELIVERY_HOURS} hours of payment, with one round of fact corrections included. ${TIME_IS_TARGET} ${REFUND_RULE}`, later));
   });
 
   // Where a Stripe payment link sends the firm after paying (set under "After payment" on each link).
   app.get("/crash-explainer/thanks", (_req, res) => {
     res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex", "content-security-policy": CSP });
     res.type("html").send(notice("Thank you for your payment",
-      `We start on your case now. You get the first draft by e-mail within ${DELIVERY_HOURS} hours; if a fact is unclear, we ask you first. One round of fact corrections is included. With a pack, the private link to add your other cases is in our e-mail.`));
+      `We start on your case now. You get the first draft by e-mail within ${DELIVERY_HOURS} hours; if a fact is unclear, we ask you first. ${TIME_IS_TARGET} One round of fact corrections is included. With a pack, the private link to add your other cases is in our e-mail.`));
   });
 
   // A pack's "add a case" link (Jarne, 15 Dec): one case per visit, the same rules and confirmations as the order.
@@ -359,7 +376,9 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     const c = await db.crashCase.findUnique({ where: { id: String(req.params.id) }, include: { order: true } });
     if (!c) { res.status(404).json({ error: "Zaak niet gevonden" }); return; }
     const info = { id: c.order.id, firmName: c.order.firmName, email: c.order.email, credits: c.order.credits, preview: false, addUrl: null, caseN: c.n };
-    const m = await sendCrashCustomerMail(c.order.email, crashDeliveredMail(info, files, String(b.note ?? "").slice(0, 1000)));
+    // A short preview request gets its still, not "your animation is ready"; then its lines are wiped 30 days later too.
+    const note = String(b.note ?? "").slice(0, 1000);
+    const m = await sendCrashCustomerMail(c.order.email, isPreviewOnly(c.order) ? crashPreviewReadyMail(info.id, files, note) : crashDeliveredMail(info, files, note));
     if (m.sent) await setCaseStatus(c.id, "delivered");
     res.status(m.sent ? 200 : 503).json(m);
   });

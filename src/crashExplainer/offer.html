@@ -69,9 +69,10 @@
       <li>Top view, timeline and speeds in mph or km/h</li>
       <li>Labeled "Illustrative animation"</li>
     </ul>
-    <p class="served">We currently work with law firms in {{SERVED}}. Firms in other countries can't order yet.</p>
+    <p class="served">We currently work with law firms in {{SERVED}}. Firms in other countries can't order yet. The {{DELIVERY_HOURS}} hours are our target, not a fixed deadline.</p>
     <div class="cta">
-      <a class="btn" href="#order">Order an animation</a>
+      <a class="btn" href="#preview">Get a free still of your crash</a>
+      <a class="btn btn-line" href="#order">Order an animation</a>
       <a class="btn btn-line" href="#demos">Watch the demos</a>
     </div>
     <p class="scroll-cue" aria-hidden="true">Scroll to play the demo crash</p>
@@ -159,8 +160,8 @@
     <div class="sec-head reveal"><h2>How it works</h2></div>
     <ol class="steps reveal">
       <li><span class="step-n">1</span><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></li>
-      <li><span class="step-n">2</span><h3>Pay, and we start</h3><p>The form takes you to a secure Stripe page to pay by card. We start right after payment; if a fact is unclear, we e-mail you before we show it. New firms can ask for a free preview still from their own case first.</p></li>
-      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within {{DELIVERY_HOURS}} hours of payment you get a draft to check. One round of fact corrections is included; then the final MP4.</p></li>
+      <li><span class="step-n">2</span><h3>Pay, and we start</h3><p>The form takes you to a secure Stripe page to pay by card. We start right after payment; if a fact is unclear, we e-mail you before we show it. New firm? <a href="#preview">Get a free still of your crash</a> first.</p></li>
+      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within {{DELIVERY_HOURS}} hours of payment you get a draft to check. {{TIME_IS_TARGET}} One round of fact corrections is included; then the final MP4.</p></li>
     </ol>
     <p class="more-link reveal"><a href="{{PROCESS_URL}}">How an animation is made, step by step</a></p>
   </div>
@@ -171,6 +172,7 @@
     <div class="sec-head reveal">
       <h2>Price</h2>
       <p class="sub">Each animation covers one crash with up to three vehicles. Several cases? A pack costs less per case. Send all of its cases at once, or one now and the rest within {{CREDIT_MONTHS}} months of your order. You pay by card when you order, through a secure Stripe page.</p>
+      <p class="sub">{{TIME_REFUND}}</p>
     </div>
     <div class="packs reveal">
       {{PACKAGES}}
@@ -222,17 +224,27 @@
       <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
       <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
       <details><summary>Can I send the cases later?</summary><p>Yes, with a 3- or 5-case pack. Send one case with your order (or all of them), and add the others whenever a new file comes in, through the private link on your confirmation page and in our reply. The pack is paid when you order and its cases can be sent within {{CREDIT_MONTHS}} months; cases not sent by then expire. We start on each later case as soon as it reaches us, with the first draft within {{DELIVERY_HOURS}} hours.</p></details>
-      <details><summary>Can I see a preview from my own case first?</summary><p>Yes, for your firm's first order. Tick "Send me a free preview first" in the form: within 24 hours we e-mail you a still from your own case with the payment link, and you pay only if you want us to go ahead.</p></details>
-      <details><summary>Do you offer a refund?</summary><p>You pay when you order. If we cannot deliver the agreed animation, or you cancel before we send the first draft, you get your money back in full.</p></details>
+      <details><summary>Can I see a preview from my own case first?</summary><p>Yes, for your firm's first case. <a href="#preview">Send your work e-mail and a few lines about the crash</a>: within 24 hours we e-mail you a still made from them. No case files needed, and nothing to pay.</p></details>
+      <details><summary>Do you offer a refund?</summary><p>You pay when you order. If we cannot deliver the agreed animation, or you cancel before we send the first draft, you get your money back in full. After the first draft we may keep half for the work done. With a pack this counts per case.</p></details>
     </div>
   </div>
 </section>
 
-<section class="sec" id="order">
+<section class="sec" id="preview">
+  <div class="wrap narrow">
+    <div class="sec-head reveal">
+      <h2>Get a free still of your crash</h2>
+      <p class="sub">Your work e-mail and a few lines are enough. Within 24 hours we e-mail you one still made from them. If a fact is missing, we ask you first.</p>
+    </div>
+    {{PREVIEW_FORM}}
+  </div>
+</section>
+
+<section class="sec sec-sheet" id="order">
   <div class="wrap narrow">
     <div class="sec-head reveal">
       <h2>Order an animation</h2>
-      <p class="sub">After this form you pay by card on a secure Stripe page, and we start. New firm? Ask for a free preview still from your own case first.</p>
+      <p class="sub">After this form you pay by card on a secure Stripe page, and we start. New firm? <a href="#preview">Get a free still of your crash</a> first: no files, nothing to pay.</p>
     </div>
     <p class="served-form"><strong>Who can order:</strong> law firms in {{SERVED}}. We can't take orders from firms in other countries yet.</p>
     <form class="order" method="post" action="/crash-explainer/order">
@@ -276,7 +288,7 @@
         <label class="check"><input type="checkbox" name="wantPreview" data-preview> <span>Send me a free preview first (first order only): a still from my own case within 24 hours, with the payment link. I pay only if I want you to go ahead.</span></label>
       </fieldset>
       </div>
-      <p class="hint" data-pay-note>Next: a secure Stripe page to pay by card. We start right after payment; the first draft follows within {{DELIVERY_HOURS}} hours. How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
+      <p class="hint" data-pay-note>Next: a secure Stripe page to pay by card. We start right after payment; the first draft follows within {{DELIVERY_HOURS}} hours. {{TIME_REFUND}} How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
       <button class="btn" type="submit">Continue to payment</button>
     </form>
     <script src="/crash-explainer/order.js" defer></script>
