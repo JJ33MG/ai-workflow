@@ -37,6 +37,19 @@ describe("a Flemish listing", () => {
     expect(why(PAGE_BE().replace("9630 Zwalm", "9000 Gent"))).toBe(DROP.parcel);        // the office's town, not the land's
     expect(why(PAGE_BE().replace("9630 Zwalm", "5000 Zwalm"))).toBe(DROP.parcel);       // not a Flemish postcode
   });
+  // 31 Dec, the first real round: 2 of 10 pages had an address like /huis-te-koop-in-3680-..., with only the plot's size.
+  it("a house whose page also gives the size of its plot is no land; land meant for a house is", () => {
+    const at = (path: string) => `https://immovoorbeeld.test/nl/aanbod/${path}`;
+    expect(why(PAGE_BE({ h1: "Grond 816 m² in Zwalm", head: "Zwalm" }), at("4481642/huis-te-koop-in-9630-zwalm"))).toBe(DROP.home);
+    expect(why(PAGE_BE({ h1: "Woning op ruim perceel in Zwalm", head: "Zwalm" }), at("1"))).toBe(DROP.home);
+    expect(why(PAGE_BE({ body: "<p>Oppervlakte van het perceel 784 m²</p><p>Bewoonbare oppervlakte: ja</p><p>Badkamer</p>" }))).toBe(DROP.home);
+    expect(why(PAGE_BE({ h1: "Bouwgrond voor een vrijstaande woning in Zwalm" }), at("2"))).toBe("ok");
+  });
+  it("writes the size with a space, also when the page does not", () => {
+    const h = PAGE_BE({ body: "<p>Prachtig gelegen stuk bouwgrond van 730m² in het groen</p>" }), j = judgeListingBe(h, URL1);
+    expect(j).toMatchObject({ ok: true, listing: { size: "730 m²" } });
+    if (j.ok) expect(mailIssues(mailBe(j.listing), { name: "Immo Voorbeeld", country: "BE", language: "nl" }, S)).toEqual([]);
+  });
   it("finds the links to land and the pages that list it, never the sold ones or an article", () => {
     const html = `<a href="/te-koop">Te koop</a><a href="/te-koop/gronden">Gronden</a><a href="/te-koop/bouwgrond-zwalm-812">Zwalm</a><a href="/pand/4411">Bouwgrond Zwalm 812 m²</a>
       <a href="/pand/4412">Bouwgrond Brakel <b>Verkocht</b></a><a href="/pand/4413">Villa Gent</a><a href="/nieuws/bouwgrond-kopen-2026">Bouwgrond kopen</a><a href="https://www.immoweb.be/grond/1">x</a>`;

@@ -12,6 +12,9 @@ export const sharedHostBe = (host: string) => { const h = host.toLowerCase().rep
 
 // ------------------------------------------------------------------ which listing
 const LAND = /\b(bouwgrond(en)?|landbouwgrond(en)?|industriegrond(en)?|projectgrond(en)?|gronden|grond|bouwkavels?|kavels?|perceel|percelen|bouwpercelen|bouwperceel|weiland(en)?|weides?|akkerland|bosgrond(en)?)\b/i;
+const HOUSE = "huis|huizen|woning(?:en)?|villa|hoeve|fermette|bungalow|chalet|appartement(?:en)?|handelspand|loods|garage|opbrengsteigendom";
+/** A house for sale by the page's own names; "bouwgrond voor een woning" is land. */
+const isHouse = (names: string) => new RegExp(`\\b(${HOUSE}) te koop\\b|\\bte koop:? (${HOUSE})\\b`, "i").test(names) || (new RegExp(`\\b(${HOUSE})\\b`, "i").test(names) && !/\b(bouwgrond|bouwperce|bouwkavel|landbouwgrond)/i.test(names));
 const GONE = /\b(verkocht|verhuurd|onder optie|in optie|optie genomen|onder bod|compromis)\b/i;
 const slug = (s: string) => s.replace(/[-_/+]|%20/g, " ");
 const NOT_LISTING = /\/(nieuws|blog|advies|tips|artikels?|news|over-ons|team|diensten|faq|privacy|contact|referenties|realisaties|te-huur|huur|verkocht|schatting)(\/|$)/i;
@@ -63,10 +66,10 @@ export function judgeListingBe(html: string, url: string): { ok: true; listing: 
   const main = ends.length ? rest.slice(0, Math.min(...ends) + 1) : rest, text = pageText(main);
   const title = (head ? pageText(head[1]) : "").replace(/\s+/g, " ").trim().slice(0, 200), pageTitle = pageText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(clean)?.[1] ?? "").replace(/\s+/g, " "), names = `${title} ${pageTitle} ${slug(decodeSafe(new URL(url).pathname))}`;
   const near = pageText(clean.slice(Math.max(0, from - 1500), from));
-  if (!LAND.test(names)) return no(DROP.home);
+  if (!LAND.test(names) || isHouse(names)) return no(DROP.home);
   if (GONE.test(`${pageTitle}\n${text}`) || /^\s*(verkocht|in optie|onder optie|optie)\s*$/im.test(near)) return no(DROP.sold);
   if (/\bte huur\b/i.test(names) && !/\bte koop\b/i.test(names)) return no(DROP.lease);
-  if (/\b[1-9]\d?\s+slaapkamers?\b|\bslaapkamers?\W{0,4}[1-9]/i.test(text)) return no(DROP.home);
+  if (/\b[1-9]\d?\s+slaapkamers?\b|\bslaapkamers?\W{0,4}[1-9]|\b(bewoonbare oppervlakte|badkamers?|woonkamer|bouwjaar\W{0,4}[12]\d{3})\b/i.test(text)) return no(DROP.home);
   if (!/\bte koop\b|€|\b(vraag)?prijs\b/i.test(`${names}\n${near}\n${text}`)) return no(DROP.sale);
   if (VIDEO_CODE.test(html) || VIDEO_WORDS.test(text) || /\b(virtuele (tour|rondleiding)|dronebeelden|dronevideo|bekijk (de |onze )?(video|film))\b/i.test(text)) return no(DROP.video);
 
@@ -88,7 +91,7 @@ export function judgeListingBe(html: string, url: string): { ok: true; listing: 
       const place = name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[ '-])(\p{L})/gu, (_x, a: string, b: string) => a + b.toUpperCase()).replace(/-(Aan|De|Den|Der|Op|Bij|Ten|Ter)(?=-)/g, (x) => x.toLowerCase()) : name;
       const line = lines.find((l) => l.includes(m[0]))!, i = line.indexOf(m[0]), placeQuote = line.slice(Math.max(0, i - 60), i + m[0].length).trim();
       if (quote.length < 12 || placeQuote.length < 8) continue;
-      return { ok: true, listing: { url, title: title || pageTitle, kind: KIND.find(([re]) => re.test(names))![1], size: own.shown.replace(/\s+/g, " ").replace(/m2$/i, "m²"), m2: own.m2, sizeQuote: quote, place, placeQuote } };
+      return { ok: true, listing: { url, title: title || pageTitle, kind: KIND.find(([re]) => re.test(names))![1], size: own.shown.replace(/\s+/g, " ").replace(/ ?m[2²]$/i, " m²"), m2: own.m2, sizeQuote: quote, place, placeQuote } };
     }
   }
   return no(DROP.parcel);
