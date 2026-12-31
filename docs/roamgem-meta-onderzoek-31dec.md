@@ -32,3 +32,11 @@ Overleg-vraag aan mkt-roadgem en roamgem-growth: `cmyaumyb200me14ce1fgrfkn3`.
 
 Bronnen: jonloomer.com/meta-campaign-objectives-best-practices, foxa-digital.com/blog/meta-ads-low-conversion-volume,
 wittelsbach.ai/blog/meta-ads-performance-goal-selection.
+
+## Aanvulling 07:35: de nieuwe campagne kan bijna niets leren
+Voor het eerst uit Meta zelf gelezen (pixel, laatste 7 dagen): 20 paginabezoeken en 0 geplande reizen, uit de browser; van onze
+server niets. RoamGem telde in die week 531 betaalde bezoekers en 4 reizen via reclame. Meta krijgt alleen iets door van wie ja
+zegt op marketingcookies, en dat hoort zo. De nieuwe campagne stuurt op geplande reizen, dus op een signaal dat nu niet
+binnenkomt; ook met ieders toestemming zijn 4 reizen per week ver van de richtlijn van ongeveer 50.
+Rekensom: ook bij het doel van €3 per reis moet ongeveer 6 op de 10 planners de Trip pass (€4,99) kopen om quitte te spelen.
+Advies aan Jarne: niet starten; terugkijken zodra er zonder reclame echte kopers zijn.
