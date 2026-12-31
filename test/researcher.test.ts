@@ -105,13 +105,10 @@ describe.skipIf(!url)("a question from start to answer (database)", async () => 
     await improveRound({}, { ...d, json: (async (o: { purpose: string; prompt: string }) => { if (o.purpose === "research_topic") topicPrompts.push(o.prompt); return (d.json as unknown as (o: object) => Promise<object>)(o); }) as never });
     expect(topicPrompts[0]).toContain("Staat op de prijspagina");
   });
-  it("stops at its own cap, and when too much is still waiting to be carried out", async () => {
+  it("never waits for findings that are not carried out yet; the list shows the 8 strongest", async () => {
     const d = deps();
-    for (let i = 0; i < 8; i++) await improveRound({}, d);
-    expect(await improveRound({}, d)).toMatchObject({ skipped: expect.stringMatching(/uitgevoerd/) });
-    await db.setting.deleteMany({ where: { key: RESEARCH_KEY } });
-    await db.cost.create({ data: { agentId: RESEARCHER, category: "claude_api", amountCents: OWN_CAP_CENTS, currency: "EUR" } });
-    expect(await improveRound({}, d)).toMatchObject({ skipped: expect.stringMatching(/daglimiet/) });
+    for (let i = 0; i < 9; i++) expect(await improveRound({}, d)).toMatchObject({ confirmed: 1 });
+    expect(researchFindings((await researchView()).items)).toHaveLength(8);
     expect(OWN_CAP_CENTS).toBeLessThan(CAP_CENTS); // his own questions always keep room
   });
   it("a question cut off by a restart does not hang forever", async () => {

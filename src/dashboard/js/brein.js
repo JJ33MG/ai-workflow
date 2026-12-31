@@ -119,6 +119,21 @@ function research(r) {
   return card;
 }
 
+const eur = (c) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
+const clock = (s) => new Date(s).toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Prague" });
+/** Are the Onderzoeker and the Drempelzoeker at work, and what stops a payment now (31 Dec). */
+async function refreshSteady() {
+  try {
+    const { agents, barriers: b } = await api("/api/brein/steady");
+    fill("brein-steady", h("ul", { class: "brein-list" }, agents.map((a) => h("li", {}, h("strong", {}, a.name),
+      h("p", { class: "flush" }, a.quiet ? `✕ Viel stil: ${a.quiet}. De bewaker start hem opnieuw.` : a.busy ? "Nu bezig met een ronde." : !a.started ? "Start binnen 20 minuten." : `${a.okAt ? `Laatste ronde klaar: ${clock(a.okAt)}. ` : ""}${a.nextAt ? `Volgende ronde vanaf ${clock(a.nextAt)} (${a.reason}).` : "Volgende ronde binnen 20 minuten."}`),
+      h("p", { class: "flush muted" }, `Vandaag ${eur(a.spentCents)} gebruikt; eigen rondes tot ${eur(a.capCents)} per dag.`)))),
+      h("h3", {}, "Wat een betaling nu tegenhoudt (vermoeden)"),
+      b.open.length ? h("ul", { class: "brein-list" }, b.open.map((x) => h("li", {}, h("strong", {}, `${x.name}: ${x.title}`), h("p", { class: "flush" }, x.why), h("p", { class: "flush" }, `Aanpak: ${x.how}`), h("p", { class: "flush muted" }, `Op de pagina staat: "${x.quote}".${x.seen > 1 ? ` ${x.seen} keer gezien.` : ""}`)))) : h("p", { class: "muted flush" }, "Nog geen ronde klaar."),
+      h("p", { class: "flush muted" }, `${b.looks} keer gekeken als koper, ${b.solved} drempels weggenomen.${b.pages.some((p) => p.fails > 1) ? ` Let op: ${b.pages.filter((p) => p.fails > 1).map((p) => p.url).join(", ")} laadt niet.` : ""}`));
+  } catch (err) { if (err.message !== "unauthorized") fill("brein-steady", empty(`Laden mislukt: ${err.message}`)); }
+}
+
 async function refreshResearch() {
   clearTimeout(local.researchTimer);
   try {
@@ -213,9 +228,10 @@ function build() {
       h("section", { class: "panel" }, ...box({ id: "brein-ask", label: "Vraag het", hint: "Bijvoorbeeld: hoeveel mails per dag?", rows: "2", button: "Zoek", send: askNow }),
         h("p", { class: "muted flush" }, "Zoekt in je eigen regels, beslissingen en wat de agents leerden. Gratis."),
         h("div", { id: "brein-answers", "aria-live": "polite" }))),
+    h("section", { class: "panel" }, h("h2", {}, "Altijd aan het werk"), h("div", { id: "brein-steady", "aria-live": "polite" }, h("p", { class: "muted flush" }, "Laden…"))),
     h("section", { class: "panel" }, ...box({ id: "brein-web", label: "Onderzoeker: stel zelf een vraag", hint: "Bijvoorbeeld: hoe krijgen kleine reis-apps hun eerste betalende klanten?", rows: "2", button: "Zoek het uit",
       send: async (value, text) => { const r = await api("/api/brein/research", { method: "POST", body: JSON.stringify({ q: value }) }); text.value = ""; local.openResearch.add(r.id); await refreshResearch(); } }),
-      h("p", { class: "muted flush" }, "Zijn enige doel: onze bedrijven en het Brain beter maken. Hij kiest zelf 3 keer per dag waar het vastloopt, zoekt uit wat elders werkt, kijkt elk feit na op een tweede site en zet de verbetering op de Verbeterlijst. Hoogstens €2 per dag, jouw vragen inbegrepen."),
+      h("p", { class: "muted flush" }, "Zijn enige doel: onze bedrijven en het Brain beter maken. Hij kiest dag en nacht zelf waar het vastloopt, zoekt uit wat elders werkt, kijkt elk feit na op een tweede site en zet de verbetering op de Verbeterlijst. Hoogstens €2 per dag, jouw vragen inbegrepen."),
       h("p", { class: "flush", id: "brein-research-sum" }),
       h("div", { id: "brein-research", "aria-live": "polite" })),
     h("section", { class: "panel" }, h("h2", {}, "Wat hoort hierbij"), h("p", { class: "muted flush" }, "Tik op een bedrijf of onderwerp en zie alles samen."), h("div", { id: "brein-places" }, h("p", { class: "muted flush" }, "Laden…")), h("div", { id: "brein-about" })));
@@ -227,6 +243,7 @@ export async function renderBrein() {
   if (!local.built) build();
   const target = targetFromHash(globalThis.location?.hash);
   refreshResearch();
+  refreshSteady();
   await refresh();
   if (target && target !== local.open) show(target);
 }

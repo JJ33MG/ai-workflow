@@ -144,7 +144,9 @@
   "10ea46141a0810f2": "Old businesses in the archive, everything current (Jarne, 31 Dec: \"het hele agency brain nog eens aanpakt en e",
   "26cba5cd1c1644f9": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
   "aee117153817925a": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
-  "cd516aa75ae2f79a": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da"
+  "cd516aa75ae2f79a": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
+  "fc26582b4a9cedbe": "Two agents never stand still (Jarne, 31 Dec: \"het is heel belangrijk dat de onderzoeker nooit uitvalt of nooit",
+  "29301e6821889a92": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da"
  },
  "vervallen": [
   {
@@ -266,6 +268,12 @@
    "regel": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
    "datum": "2026-12-31",
    "reden": "tijdstip van de Onderzoeker"
+  },
+  {
+   "hash": "cd516aa75ae2f79a",
+   "regel": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
+   "datum": "2026-12-31",
+   "reden": "31 dec: Onderzoeker en Drempelzoeker staan nooit stil"
   }
  ]
 }

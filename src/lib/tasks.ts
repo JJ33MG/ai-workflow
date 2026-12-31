@@ -45,6 +45,9 @@ export const SCHEDULED_TICKS = new Set([
   "routify:ads_read",
   // Reads followers and views only; the next round (2 hours, or a look at the page) does the same (30 Dec).
   "marketing:social_stats",
+  // The next tick, 20 minutes later, goes on (31 Dec, lib/steady.ts).
+  "researcher:improve_round",
+  "barrier:barrier_round",
 ]);
 const tickPairs = () => [...SCHEDULED_TICKS].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
 
@@ -82,10 +85,14 @@ export const TASK_TIMEOUT_MIN: Record<string, number> = {
   "marketing:video_publish": 30,
   "plotflight:find_prospects": 60,
   "scout:idea_until": 120,
+  "researcher:improve_round": 25,
+  "researcher:research": 25,
 };
 /** 23 Dec: long crawls and renders (an hour or more) run in a lane of their own, so a 2.5-hour lead crawl never holds up
  * the robo run, the number refreshes or anything else in the normal lane. */
 export const LONG_LANE = new Set(Object.entries(TASK_TIMEOUT_MIN).filter(([, min]) => min >= 60).map(([k]) => k));
+/** Always at work, in a lane of their own (31 Dec). */
+export const STEADY_LANE = new Set(["researcher:improve_round", "researcher:research", "barrier:barrier_round"]);
 /** Short ticks: never behind a long job. */
 export const FAST_LANE = new Set([
   "ceo:telegram_tick",
@@ -101,14 +108,15 @@ export function taskTimeoutMs(agentId: string, type: string): number {
   const key = `${agentId}:${type}`;
   return (TASK_TIMEOUT_MIN[key] ?? (FAST_LANE.has(key) ? FAST_TIMEOUT_MIN : DEFAULT_TIMEOUT_MIN)) * 60_000;
 }
-export type Lane = "all" | "fast" | "slow" | "long";
+export type Lane = "all" | "fast" | "slow" | "long" | "steady";
 const pairs = (set: Set<string>) => [...set].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
 const fastPairs = () => pairs(FAST_LANE);
 const longPairs = () => pairs(LONG_LANE);
+const steadyPairs = () => pairs(STEADY_LANE);
 /** The lane a task runs in. */
-export function laneOf(agentId: string, type: string): "fast" | "slow" | "long" {
+export function laneOf(agentId: string, type: string): "fast" | "slow" | "long" | "steady" {
   const key = `${agentId}:${type}`;
-  return FAST_LANE.has(key) ? "fast" : LONG_LANE.has(key) ? "long" : "slow";
+  return FAST_LANE.has(key) ? "fast" : LONG_LANE.has(key) ? "long" : STEADY_LANE.has(key) ? "steady" : "slow";
 }
 
 /** 23 Dec: long tasks run side by side (up to `max`), each started by one tick; a tick while all slots are busy does
@@ -129,7 +137,7 @@ export function longLaneTicker(runOne: () => Promise<unknown>, max = LONG_LANE_C
 export const currentTask: { since: Date | null; label: string | null } = { since: null, label: null };
 
 export async function runPendingTasks(agents: Map<string, AgentDefinition>, limit = 10, lane: Lane = "all", o: { timeoutMs?: number } = {}): Promise<number> {
-  const laneWhere = lane === "fast" ? { OR: fastPairs() } : lane === "long" ? { OR: longPairs() } : lane === "slow" ? { NOT: { OR: [...fastPairs(), ...longPairs()] } } : {};
+  const laneWhere = lane === "fast" ? { OR: fastPairs() } : lane === "long" ? { OR: longPairs() } : lane === "steady" ? { OR: steadyPairs() } : lane === "slow" ? { NOT: { OR: [...fastPairs(), ...longPairs(), ...steadyPairs()] } } : {};
   const due = await db.task.findMany({
     where: { status: "pending", runAfter: { lte: new Date() }, ...laneWhere },
     orderBy: { runAfter: "asc" },

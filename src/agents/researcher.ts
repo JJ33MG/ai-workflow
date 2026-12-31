@@ -1,15 +1,16 @@
-// De Onderzoeker (Jarne, 31 Dec): three times a day it picks its own question about how one of our businesses or the Brain
+// De Onderzoeker (Jarne, 31 Dec): day and night it picks its own question about how one of our businesses or the Brain
 // can do better (or he asks one on "Tweede brein"), searches the web, checks every point a second
 // time without showing the checker the first conclusion or source, and only then writes the answer. Rules: lib/researcher.ts.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { BUSINESSES, isActiveBusiness } from "../businesses.js";
 import { config } from "../config.js";
-import { db, getSetting, updateSetting } from "../db.js";
+import { getSetting, updateSetting } from "../db.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { startOfDay } from "../lib/money.js";
 import { breinText } from "../lib/breinData.js";
 import { ANGLES, type Angle, type Improvement, type Point, improvementProblem, looseNumbers, markPoints, nextTopic } from "../lib/researcher.js";
+import { STEADY, spentSince, steadyRound } from "../lib/steady.js";
 import { enqueue } from "../lib/tasks.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -17,10 +18,8 @@ export const RESEARCHER = "researcher";
 export const RESEARCH_KEY = "research.items";
 /** Its own ceiling a day, inside the shared daily Claude budget. */
 export const CAP_CENTS = 200;
-/** What its own rounds may use of that; the rest stays free for his questions. */
-export const OWN_CAP_CENTS = 100;
-/** Finding more helps nobody while this many findings still wait to be carried out. */
-const MAX_WAITING = 8;
+/** What its own rounds may use of that (spread over the day, lib/steady.ts); the rest stays free for his questions. */
+export const OWN_CAP_CENTS = STEADY.find((s) => s.agentId === "researcher")!.capCents;
 const KEEP = 150;
 const STUCK_MS = 30 * 60_000;
 
@@ -38,10 +37,7 @@ const real: ResearchDeps = { web: askResearch, json: askJson };
 const load = async () => (await getSetting<ResearchItem[]>(RESEARCH_KEY)) ?? [];
 const patch = (id: string, p: Partial<ResearchItem>) => updateSetting<ResearchItem[]>(RESEARCH_KEY, (l) => (l ?? []).map((i) => (i.id === id ? { ...i, ...p } : i)));
 
-async function spent(since: Date): Promise<number> {
-  const rows = await db.cost.findMany({ where: { agentId: RESEARCHER, occurredAt: { gte: since } }, select: { amountCents: true, currency: true } });
-  return rows.reduce((n, r) => n + r.amountCents * (r.currency.toUpperCase() === "USD" ? config.budget.usdToEur : 1), 0);
-}
+const spent = (since: Date) => spentSince(RESEARCHER, since);
 
 export async function askResearcher(question: string) {
   const q = question.trim().slice(0, 1500);
@@ -125,9 +121,6 @@ const Topic = z.object({ question: z.string(), why: z.string() });
 export async function improveRound(ctx: Partial<TaskContext> = {}, deps: ResearchDeps = real) {
   const now = new Date();
   const items = await load();
-  const waiting = items.filter((i) => i.improvement && !i.outcome).length;
-  if (waiting >= MAX_WAITING) return { skipped: `${waiting} bevindingen moeten eerst uitgevoerd worden` };
-  if ((await spent(startOfDay(now, config.timezone))) >= OWN_CAP_CENTS) return { skipped: "daglimiet bereikt" };
   const own = items.filter((i) => i.auto).map((i) => ({ businessId: i.businessId ?? null, angle: i.angle, at: i.at }));
   // Investing on paper earns nothing on purpose; it has its own learning.
   const { businessId, angle } = nextTopic(own, BUSINESSES.filter((b) => isActiveBusiness(b.id) && b.id !== "beleggen").map((b) => b.id));
@@ -137,9 +130,11 @@ export async function improveRound(ctx: Partial<TaskContext> = {}, deps: Researc
   const numbers = (chain ? [chain] : chains).map((c) => `${c.name}: ${c.steps.map((s) => `${s.label} ${s.value ?? "niet gemeten"}`).join(" → ")}. ${c.breakLine}`).join("\n");
   const rules = (await breinText({ agentId: RESEARCHER, businessId, question: `${b?.name ?? "agents"} ${ANGLES[angle]}`, now, maxChars: 5000 })).text;
   const before = [...items.filter((i) => (i.businessId ?? null) === businessId).slice(0, 12), ...items.filter((i) => (i.businessId ?? null) !== businessId && i.outcome).slice(0, 6)].map((i) => `- ${i.businessId ?? "Brain"}: ${i.q}${i.outcome ? ` → ${i.outcome.status === "done" ? "uitgevoerd" : "niet gedaan"}: ${i.outcome.note}` : ""}`).join("\n") || "none";
+  // What the Drempelzoeker saw as a buyer: the two work on the same problem.
+  const barriers = (await (await import("./barrier.js")).barrierView()).open.filter((x) => !businessId || x.businessId === businessId).map((x) => `- ${x.name}: ${x.title}. ${x.why}`).join("\n") || "none";
   const t = await deps.json({ agentId: RESEARCHER, model: config.models.mid, purpose: "research_topic", effort: "low", maxTokens: 1500, schema: Topic,
     system: `${GOAL} You choose the one question whose answer helps most now. ${DATA}`,
-    prompt: `SUBJECT: ${b ? `${b.name}: ${b.description}` : "the Brain itself: how our AI agents choose, check, learn and work together"}\nANGLE: ${ANGLES[angle]}\n\nNUMBERS NOW:\n${numbers || "none"}\n\nHIS RULES AND DECISIONS:\n${rules}\n\nALREADY RESEARCHED, WITH WHAT CAME OF IT (do not repeat, learn from it):\n${before}\n\nquestion: one concrete Dutch question the web can answer with facts (what works for comparable small businesses, with numbers or examples), about the weakest step within this angle. why: one plain Dutch sentence, which number is weak now.` });
+    prompt: `SUBJECT: ${b ? `${b.name}: ${b.description}` : "the Brain itself: how our AI agents choose, check, learn and work together"}\nANGLE: ${ANGLES[angle]}\n\nNUMBERS NOW:\n${numbers || "none"}\n\nWHAT A STRANGER WHO MIGHT BUY STUMBLES OVER (suspicion):\n${barriers}\n\nHIS RULES AND DECISIONS:\n${rules}\n\nALREADY RESEARCHED, WITH WHAT CAME OF IT (do not repeat, learn from it):\n${before}\n\nquestion: one concrete Dutch question the web can answer with facts (what works for comparable small businesses, with numbers or examples), about the weakest step within this angle. why: one plain Dutch sentence, which number is weak now.` });
   const id = randomUUID();
   await updateSetting<ResearchItem[]>(RESEARCH_KEY, (l) => [{ id, q: t.question.trim().slice(0, 600), at: now.toISOString(), status: "bezig" as const, auto: true, businessId, angle, why: t.why.slice(0, 300) }, ...(l ?? [])].slice(0, KEEP));
   return { businessId, ...(await runResearch({ id }, ctx, deps)) };
@@ -147,11 +142,11 @@ export async function improveRound(ctx: Partial<TaskContext> = {}, deps: Researc
 
 export const researcherAgent: AgentDefinition = {
   id: RESEARCHER, name: "Onderzoeker", phase: 1, businessId: null, learningOnly: true,
-  description: `Heeft één doel: het Brain en onze bedrijven beter maken. Kiest 3 keer per dag zelf waar het vastloopt, zoekt uit wat elders werkt, controleert elk feit op een tweede site en zet de verbetering op de Verbeterlijst (Tweede brein → Onderzoeker; hoogstens €${OWN_CAP_CENTS / 100} per dag uit zichzelf).`,
+  description: `Heeft één doel: het Brain en onze bedrijven beter maken. Kiest dag en nacht zelf waar het vastloopt, zoekt uit wat elders werkt, controleert elk feit op een tweede site en zet de verbetering op de Verbeterlijst (Tweede brein → Onderzoeker; hoogstens €${OWN_CAP_CENTS / 100} per dag uit zichzelf).`,
   dependsOn: ["database", "claude"],
-  handlers: { research: (p, ctx) => runResearch(p, ctx), improve_round: (_p, ctx) => improveRound(ctx) },
+  handlers: { research: (p, ctx) => runResearch(p, ctx), improve_round: (_p, ctx) => steadyRound(RESEARCHER, () => improveRound(ctx), (m) => ctx.log.warn(m, undefined, ctx.taskId)) },
   taskInfo: {
-    improve_round: "3 keer per dag: zelf een vraag kiezen over een bedrijf of het Brain, uitzoeken en er een verbeterpunt van maken",
+    improve_round: "Dag en nacht, zodra zijn budget het toelaat: zelf een vraag kiezen over een bedrijf of het Brain, uitzoeken en er een verbeterpunt van maken",
     research: "Als jij iets vraagt: zoeken, elk feit apart nakijken, dan pas antwoorden met bronnen" },
   chatTasks: [], maxAttempts: { research: 1, improve_round: 1 },
 };

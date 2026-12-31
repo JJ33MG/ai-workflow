@@ -3,6 +3,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { apiSpendTodayCents } from "../lib/budget.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
 import { toDigest } from "../lib/notify.js";
+import { watchSteady } from "../lib/steady.js";
 import { pruneOld, taskTimeoutMs } from "../lib/tasks.js";
 import { diagnose } from "../lib/troubleshoot.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -89,6 +90,10 @@ async function check(_payload: Record<string, unknown>, { log, taskId }: TaskCon
     await setSetting(BUDGET_WARNED_KEY, today);
     await log.warn(`Claude-budget vandaag: ${(spent / 100).toFixed(2)} van €${(config.budget.dailyApiCapCents / 100).toFixed(2)} gebruikt`, undefined, taskId);
   }
+
+  // 5. The two that must never fall silent (Jarne, 31 Dec): restart them, and say so.
+  const quiet = await watchSteady((line, key) => toDigest("systeem", `🔴 ${line}`, { kind: "steady", key }), new Date(now));
+  if (quiet.length) await log.warn(`Opnieuw gestart: ${quiet.map((q) => `${q.agentId} (${q.why})`).join(", ")}`, undefined, taskId);
 
   const summary = { stuck: stuck.count, retried, escalated: escalated.length, newErrors: errors.count, budgetWarning };
   if (stuck.count || retried || escalated.length) await log.info("Health check", summary, taskId);

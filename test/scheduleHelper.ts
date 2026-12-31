@@ -1,6 +1,7 @@
 // Shared by the learning agents' tests: a night job runs between 02:00 and 05:30 Prague and never at the same minute as
 // another job (cron fields expanded: *, */n, a-b, a-b/n and lists).
 import type { ScheduleEntry } from "../src/scheduler.js";
+import { STEADY_LANE } from "../src/lib/tasks.js";
 
 export function expand(field: string, lo: number, hi: number): Set<number> {
   const out = new Set<number>();
@@ -27,7 +28,8 @@ export function clashes(e: ScheduleEntry, all: ScheduleEntry[]): string[] {
   const days = expand(dw, 0, 6);
   const mins = [...expand(m, 0, 59)];
   const hours = [...expand(h, 0, 23)];
-  return all.filter((o) => o !== e).filter((o) => {
+  // The two that are always at work (31 Dec) run in a lane of their own and hold up nobody.
+  return all.filter((o) => o !== e && !STEADY_LANE.has(`${o.agentId}:${o.type}`)).filter((o) => {
     const [om, oh, , , odw] = o.cron.split(" ");
     const oms = expand(om, 0, 59);
     const ohs = expand(oh, 0, 23);

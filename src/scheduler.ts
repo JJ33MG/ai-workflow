@@ -5,7 +5,7 @@ import { db } from "./db.js";
 import { blockedReason } from "./lib/businessGate.js";
 import { businessById } from "./businesses.js";
 import { marketingSchedule } from "./lib/siteMarketing.js";
-import { enqueueOnce, type Lane, longLaneTicker, runPendingTasks } from "./lib/tasks.js";
+import { enqueueOnce, type Lane, longLaneTicker, runPendingTasks, STEADY_LANE } from "./lib/tasks.js";
 
 export interface ScheduleEntry {
   cron: string;
@@ -53,8 +53,10 @@ const BEFORE_MARKETING: ScheduleEntry[] = [
   { cron: "16,46 * * * *", agentId: "app-scout", type: "read_charts", label: "Elk half uur om :16 en :46: App Store-lijsten en klachten lezen (gratis)", staleAfterMin: 130 },
   { cron: "36 5 * * *", agentId: "app-scout", type: "think", label: "Dagelijks om 05:36: hoogstens 3 app-ideeën tegen de vijf stappen (max €0,15)", staleAfterMin: 26 * 60 },
   { cron: "22 6 * * 0", agentId: "app-scout", type: "learn", label: "Elke zondag om 06:22: leren van jouw stemmen, de criticus en wat de apps echt deden", staleAfterMin: 8 * 24 * 60 },
-  // De Onderzoeker (Jarne, 31 Dec: "constant ons agency-brein en de bedrijven erin optimaliseren"): three rounds of its own a day.
-  { cron: "36 3,10,16 * * *", agentId: "researcher", type: "improve_round", label: "3 keer per dag (03:36, 10:36, 16:36): zelf uitzoeken hoe een bedrijf of het Brain beter kan (max €1 per dag)", staleAfterMin: 26 * 60 },
+  // Always at work (Jarne, 31 Dec: "die twee moeten constant bezig zijn met geld verdienen"): a tick every 20 minutes starts the
+  // next round once their own budget of the day has room (lib/steady.ts).
+  { cron: "9,29,49 * * * *", agentId: "researcher", type: "improve_round", label: "Dag en nacht, elke 20 minuten kijken of de volgende ronde kan: uitzoeken hoe een bedrijf of het Brain beter kan (max €1 per dag)", staleAfterMin: 90 },
+  { cron: "3,24,44 * * * *", agentId: "barrier", type: "barrier_round", label: "Dag en nacht, elke 20 minuten: werken de verkooppagina's, en wat houdt een betaling tegen (max €0,50 per dag)", staleAfterMin: 90 },
   // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },
@@ -225,7 +227,7 @@ const AFTER_MARKETING: ScheduleEntry[] = [
 // its own site and proposes, never edits. Its minutes are chosen against every other job here, so none starts together.
 export const SCHEDULE: ScheduleEntry[] = [
   ...BEFORE_MARKETING,
-  ...marketingSchedule(undefined, [...BEFORE_MARKETING, ...AFTER_MARKETING]),
+  ...marketingSchedule(undefined, [...BEFORE_MARKETING, ...AFTER_MARKETING].filter((s) => !STEADY_LANE.has(`${s.agentId}:${s.type}`))),
   ...AFTER_MARKETING,
 ];
 
@@ -288,7 +290,9 @@ export function startScheduler(): () => void {
   };
   // Long lane (23 Dec): up to 3 long tasks side by side, one new one per tick, so an idea run never waits behind a crawl.
   const longTick = longLaneTicker(() => runPendingTasks(agents, 1, "long"));
-  const workers = [lane("slow"), lane("fast"), setInterval(longTick, 15_000)];
+  // Steady lane (31 Dec): the Onderzoeker and the Drempelzoeker never wait behind other work, nor other work behind them.
+  const steadyTick = longLaneTicker(() => runPendingTasks(agents, 1, "steady"));
+  const workers = [lane("slow"), lane("fast"), setInterval(longTick, 15_000), setInterval(steadyTick, 15_000)];
   // Praat met de CEO (22 Dec): handed-out plan items report back in their thread when they finish or fail (no model call).
   workers.push(setInterval(() => { import("./ceoTalk.js").then((m) => m.followUp()).catch((err) => console.error("[ceo-talk] follow-up:", err)); }, 5 * 60_000));
 

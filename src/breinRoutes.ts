@@ -1,6 +1,8 @@
 // The API of "Tweede brein" (src/breinPage.ts); every route is for the owner only.
 import type { Express, NextFunction, Request, Response } from "express";
 import { BreinError, about, askBrein, fullRule, moveThought, places, removeThought, saveThought, summarise, thoughts, toRule, toTask } from "./breinPage.js";
+import { barrierView } from "./agents/barrier.js";
+import { steadyView } from "./lib/steady.js";
 import { ResearchError, askResearcher, removeResearch, researchView } from "./agents/researcher.js";
 import { CeoTalkError } from "./ceoTalk.js";
 
@@ -22,6 +24,8 @@ export function breinRoutes(app: Express, requireAdmin: Mw) {
   app.get("/api/brein/ask", requireAdmin, run(async (req) => ({ answers: await askBrein(q(req, "q")) })));
   app.post("/api/brein/summary", requireAdmin, run(async (req) => summarise(String(body(req).q ?? ""))));
   app.get("/api/brein/research", requireAdmin, run(async () => researchView()));
+  // The two that are always at work (31 Dec): are they, and what stands in the way of a payment now.
+  app.get("/api/brein/steady", requireAdmin, run(async () => ({ agents: await steadyView(), barriers: await barrierView() })));
   app.post("/api/brein/research", requireAdmin, run(async (req) => askResearcher(String(body(req).q ?? ""))));
   app.delete("/api/brein/research/:id", requireAdmin, run(async (req) => { await removeResearch(id(req)); return { message: "Onderzoek verwijderd" }; }));
   app.get("/api/brein/about", requireAdmin, run(async (req) => about(q(req, "id"))));

@@ -66,8 +66,13 @@ export function improvementProblem(i: Improvement | null | undefined, points: Pi
 
 export interface ResearchedItem { id: string; q: string; at: string; businessId?: string | null; improvement?: Improvement; points?: Point[]; outcome?: { status: "done" | "dropped"; note: string; at: string } }
 
+const WEIGHT = { high: 3, medium: 2, low: 1 };
+/** On the list at once: the strongest, oldest first. The rest waits its turn; the research itself never waits for it. */
+export const MAX_ON_LIST = 8;
+
 export function researchFindings(items: ResearchedItem[]): Finding[] {
-  return items.flatMap((r) => (r.improvement && !r.outcome ? [{
+  const open = items.filter((r) => r.improvement && !r.outcome).sort((a, b) => WEIGHT[b.improvement!.impact] - WEIGHT[a.improvement!.impact] || a.at.localeCompare(b.at)).slice(0, MAX_ON_LIST);
+  return open.flatMap((r) => (r.improvement ? [{
     key: `research:${r.id}`, source: "research" as const, businessId: r.businessId ?? null,
     title: `Uit onderzoek: ${r.improvement.title}`,
     problem: `Vraag: ${r.q} Bevestigd: ${(r.points ?? []).filter((p) => p.state === "bevestigd").map((p) => p.claim).join(" ")}`,
