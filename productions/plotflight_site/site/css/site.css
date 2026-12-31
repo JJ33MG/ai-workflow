@@ -377,3 +377,8 @@ footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
   .tbl.stack td:first-child{font-weight:600;font-size:17px}
   .tbl.stack td[data-col]:before{content:attr(data-col);display:block;font:600 10px/1.8 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 }
+/* the short form for a free still, on /free-preview (31 Dec) */
+.ask{border:1px solid var(--line);padding:clamp(20px,3vw,34px);margin-bottom:44px;scroll-margin-top:90px}
+.ask h2{font:400 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin-bottom:20px}
+.ask .status{margin-bottom:20px}
+.form .hint a{color:var(--gold)}

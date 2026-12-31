@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, HOUSE, HOUSE_FILM as F, HOUSE_PAGES as PATHS, money, byId } from './config.mjs';
+import { SITE, HOUSE, HOUSE_FILM as F, HOUSE_PAGES as PATHS, money, byId, filmSources } from './config.mjs';
 
 const SITE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -35,7 +35,7 @@ export const housePath = (nl) => PATHS[nl ? 'nl' : 'en'];
 const orderHref = (nl) => `${nl ? '/nl/bestellen' : '/order'}?package=home_inside`;
 export const houseBtn = (nl, ghost = false) => `<a class="btn${ghost ? ' ghost' : ''}" href="${orderHref(nl)}">${nl ? 'Bestel een woningfilm' : 'Order a house film'} · ${PRICE()}</a>`;
 
-const film = (nl) => { const p = picture(F.poster); return `<video controls preload="none" playsinline poster="${p.src}" width="${p.w}" height="${p.h}" aria-label="${nl ? 'Voorbeeld van een woningfilm: een museumhuis van buiten en binnen, liggend 16:9' : 'Example house film: a museum house, outside and inside, widescreen 16:9'}"><source src="${F.wide}" type="video/mp4"></video>`; };
+const film = (nl) => { const p = picture(F.poster); return `<video controls preload="none" playsinline poster="${p.src}" width="${p.w}" height="${p.h}" aria-label="${nl ? 'Voorbeeld van een woningfilm: een museumhuis van buiten en binnen, liggend 16:9' : 'Example house film: a museum house, outside and inside, widescreen 16:9'}">${filmSources(F.wide)}</video>`; };
 const label = (nl) => (nl ? 'Voorbeeld · museumhuis' : 'Example · museum house');
 export const houseVideoLd = (nl) => ({ '@context': 'https://schema.org', '@type': 'VideoObject', name: nl ? 'Voorbeeld van een woningfilm: buiten en binnen' : 'Example house film: outside and inside', description: F.about[nl ? 'nl' : 'en'], thumbnailUrl: SITE.base + F.poster, contentUrl: F.wide, uploadDate: F.made, duration: `PT${F.seconds}S` });
 

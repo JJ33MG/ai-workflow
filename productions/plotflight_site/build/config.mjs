@@ -304,3 +304,12 @@ COVERAGE.full = COVERAGE.texas + ' ' + COVERAGE.rest;
 export const money = (n) => PRICING.symbol + (Number.isInteger(n) ? String(n) : n.toFixed(2));
 export const perVideo = (b) => money(Math.round((b.price / b.count) * 100) / 100);
 export const byId = (id) => [...PRICING.private, PRICING.plan, ...PRICING.bundles, PRICING.custom, PRICING.preview].find((p) => p.id === id);
+
+// Phone versions (31 Dec: the films are 24-28 MB and stall on a slow phone): 720 wide, at most 6 MB, faststart, only for
+// narrow screens. In the site itself (site/film), for the films a visitor meets first; the others keep one version.
+// Made with: ffmpeg -i <full film> -vf scale=720:-2:flags=lanczos -c:v libx264 -preset slow -pix_fmt yuv420p (two passes,
+// -b:v 900k for 46 s, 460k for 89 s) -c:a aac -movflags +faststart. A new full film needs a new phone version.
+const first = EXAMPLES.find((e) => e.slug === HERO);
+const PHONE = { [HOUSE_FILM.wide]: '/film/house-wide.mp4', [first.wide]: '/film/blanco-wide.mp4', [first.tall]: '/film/blanco-tall.mp4' };
+/** The sources of a <video>: the phone version first (a browser takes the first that fits), then the full film. */
+export const filmSources = (url) => `${PHONE[url] ? `<source src="${PHONE[url]}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${url}" type="video/mp4">`;
