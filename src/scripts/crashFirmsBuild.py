@@ -39,7 +39,7 @@ NOT = re.compile(r'\b(survey\w*|title|builders?|homes|apartments?|village|estate
 
 # 31 Dec: brokers in country towns sell land too, without the word in their name. Only the states whose parcels we draw
 # (DRAWABLE_STATES in lib/plotListing.ts) and towns with at most TOWN_MAX estate firms, so no city or suburb offices.
-DRAWABLE, TOWN_MAX = ('TX', 'FL', 'MT', 'CO'), 12
+DRAWABLE, TOWN_MAX = ('TX', 'FL', 'MT', 'CO'), 40
 town = lambda x: ((x['l'] or '').strip().lower(), (x['r'] or '')[-2:])
 
 
