@@ -194,7 +194,7 @@ describe("the stats task", () => {
     };
     await statsTask({}, { log }, api, new Date("2026-12-06T12:00:00Z"));
     const s = settings.get("youtube.stats") as { at: string; channels: { id: string; business: string | null; subscribers: number; list: { id: string; views: number; day: number | null }[] }[] };
-    expect(s.channels[0]).toMatchObject({ id: "UCbb", title: "The Black Box Files", business: "black-box-files", subscribers: 40 });
+    expect(s.channels[0]).toMatchObject({ id: "UCbb", title: "The Black Box Files", business: "black-box-files", subscribers: 40, longUploads: "eligible" });
     expect(s.channels[0].list.find((v) => v.id === "v1")).toMatchObject({ views: 250, day: 150, url: "https://www.youtube.com/watch?v=v1" });
     expect((settings.get("youtube.stats.history") as Record<string, Record<string, number>>)["2026-12-06"]).toEqual({ v1: 250, v2: 5 });
   });
