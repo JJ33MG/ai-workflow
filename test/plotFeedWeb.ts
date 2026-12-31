@@ -54,3 +54,9 @@ export const GOOD_ANSWER = {
   subject: "34.62 acres on Wakelon Road, Bertie County", noun: "tract" as const,
   quotes: ["34.62 acres on Wakelon Road in Whites Crossroads, Bertie County", "835 feet of frontage on a paved, state-maintained road, along with an interior road", "33.6 acres of loblolly pine planted in 2019"],
 };
+
+/** A Flemish listing of an invented office. */
+export const PAGE_BE = (o: { h1?: string; body?: string; head?: string; extra?: string } = {}) => `<!doctype html><html><head><title>${o.head ?? "Bouwgrond te koop in Zwalm | Immo Voorbeeld"}</title></head><body><nav><a href="/">Home</a><a href="/te-koop">Te koop</a><a href="/verkocht">Verkocht</a></nav>
+<h1>${o.h1 ?? "Bouwgrond te koop in Zwalm"}</h1><p>Kerkstraat 12, 9630 Zwalm</p><p>Vraagprijs: € 189.000</p>
+${o.body ?? "<ul><li>Grondoppervlakte: 812 m²</li><li>Straatbreedte: 18 m</li></ul><p>Rustig gelegen perceel voor een open bebouwing.</p>"}${o.extra ?? ""}
+<h3>Gelijkaardige panden</h3><a href="/te-koop/bouwgrond-brakel-500">Bouwgrond 500 m² Verkocht</a><footer>Immo Voorbeeld BV, BE 0123.456.789, Stationsstraat 1, 9000 Gent</footer></body></html>`;

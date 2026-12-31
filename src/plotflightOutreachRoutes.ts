@@ -37,8 +37,9 @@ export function plotflightOutreachRoutes(app: Express, requireAdmin: RequestHand
   // One run of the finder now, up to `max` new drafts (default 10); the result stands in GET …/outreach under `feed`.
   app.post(`${at}/find`, requireAdmin, json, async (req, res) => {
     const max = Math.min(100, Math.max(1, Math.floor(Number(body(req).max)) || 10));
-    await enqueueOnce("plotflight", "find_prospects", { max }, { maxAttempts: 1 });
-    res.json({ ok: true, max });
+    const country = body(req).country === "BE" ? { country: "BE" } : {};   // Flanders
+    await enqueueOnce("plotflight", "find_prospects", { max, ...country }, { maxAttempts: 1 });
+    res.json({ ok: true, max, ...country });
   });
   app.post(`${at}/mails`, requireAdmin, json, async (req, res) => { reply(res, await addMail(body(req))); });
   app.post(`${at}/mails/:id`, requireAdmin, json, async (req, res) => { reply(res, await editMail(String(req.params.id), body(req))); });

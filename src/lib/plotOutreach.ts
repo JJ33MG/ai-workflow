@@ -121,7 +121,7 @@ const CLAIMS: [RegExp, string][] = [
   [/\d\s?(%|percent\b|x (more|faster|as)\b)/i, "percentage of factor"],
   [/survey[- ](accurate|grade|precise|exact|quality)|\b(exact|precise|legal) (boundar|property line)/i, "nauwkeurigheid van een landmeter"],
 ];
-const NO_DRONE = /\b(without (a |any )?|no |not (from |made with )?(a )?|drone[- ]free|instead of (a )?)(drone)?( (footage|video|flight|pilot))?/gi;
+const NO_DRONE = /\b(without (a |any )?|zonder (een )?|no |not (from |made with )?(a )?|drone[- ]free|instead of (a )?)(drone)?( (footage|video|flight|pilot))?/gi;
 const LINKS = /\b(?:https?:\/\/|www\.)[^\s)>"\]]+|\b[a-z0-9-]+\.(?:com|net|org|land|io|co|be|eu)\b[^\s)>"\]]*/gi;
 export const NUMBER = /\$?\d[\d,]*(?:\.\d+)?/g;
 export const plainNumber = (n: string) => n.replace(/[$,]/g, "").replace(/\.0+$/, "");
@@ -188,7 +188,7 @@ export const quoteOnPage = (quote: string, html: string): boolean => quote.trim(
 /** `about`: the page that says who we are and how a stranger can check that (only where it exists in that language). */
 const FOOTER: Record<string, { ad: string; out: string; about?: string }> = {
   en: { about: `Who we are and how to check us: ${SITE_URL}/about`, ad: "This is a commercial message (advertisement).", out: `Unsubscribe with one click: ${UNSUB} or reply "unsubscribe"; we will not e-mail you again.` },
-  nl: { ad: "Dit is een commercieel bericht (reclame).", out: `Afmelden met één klik: ${UNSUB} of antwoord "unsubscribe"; we mailen je dan niet meer.` },
+  nl: { ad: "Dit is een commercieel bericht (reclame).", out: `Afmelden met één klik: ${UNSUB} of antwoord "unsubscribe"; we mailen u dan niet meer.` },
 };
 export const unsubscribeUrl = (token: string) => `${SITE_URL}/u/${encodeURIComponent(token)}`;
 

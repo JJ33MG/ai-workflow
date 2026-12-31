@@ -2,7 +2,7 @@
 // from Crash Explainer's). At night it finds prospects and prepares drafts (lib/plotFeed.ts, 29 Dec); Claude reads every
 // draft before it may leave, this only finds, paces and reads the inbox.
 import { urgent, toDigest } from "../lib/notify.js";
-import { findProspects, usLandFirms } from "../lib/plotFeed.js";
+import { beEstateFirms, findProspects, usLandFirms } from "../lib/plotFeed.js";
 import { mailboxRound, sendPlotTick } from "../lib/plotSending.js";
 import { mailEvents } from "../plotflightHost.js";
 import { housePhotosTick } from "../plotflightPhotoRoutes.js";
@@ -24,10 +24,11 @@ export const plotflightAgent: AgentDefinition = {
     house_photos: async () => housePhotosTick(),
     find_prospects: async (p, { log, signal }) => {
       const max = Number((p as { max?: unknown } | null)?.max);
-      const r = await findProspects({ firms: usLandFirms(), max: Number.isFinite(max) && max > 0 ? max : undefined, signal });
+      const be = (p as { country?: unknown } | null)?.country === "BE";   // Flanders, on request until its first mails were read
+      const r = await findProspects({ firms: be ? beEstateFirms() : usLandFirms(), country: be ? "BE" : "US", max: Number.isFinite(max) && max > 0 ? max : undefined, signal });
       const drops = Object.entries(r.drops).sort((a, b) => b[1] - a[1]).map(([why, n]) => `${why} ${n}`).join(", ");
       const down = Object.entries(r.down).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([why, n]) => `${why} ${n}`).join(", ");
-      await log.info(`PlotFlight-zoeker: ${r.added} van ${r.target} concepten klaargezet, ${r.checked} sites bekeken, €${(r.costCents / 100).toFixed(3)}${r.stopped ? `; gestopt: ${r.stopped}` : ""}${drops ? `; afgevallen: ${drops}` : ""}${down ? `; geen antwoord door: ${down}` : ""}`);
+      await log.info(`PlotFlight-zoeker${be ? " (Vlaanderen)" : ""}: ${r.added} van ${r.target} concepten klaargezet, ${r.checked} sites bekeken, €${(r.costCents / 100).toFixed(3)}${r.stopped ? `; gestopt: ${r.stopped}` : ""}${drops ? `; afgevallen: ${drops}` : ""}${down ? `; geen antwoord door: ${down}` : ""}`);
       return r;
     },
     read_inbox: async (_p, { log }) => {

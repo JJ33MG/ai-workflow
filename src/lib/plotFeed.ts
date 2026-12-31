@@ -20,6 +20,7 @@ import { startOfDay, toEurCents } from "./money.js";
 import {
   DRAWABLE_STATES, DROP, type DropReason, type Intro, type Listing, contactFor, firmAddress, judgeListing, landName, listingLinks, mainlyLand, osmLandQuery, pageText, proveIntro, sharedHost,
 } from "./plotListing.js";
+import { judgeListingBe, legalFormBe, type ListingBe, listingLinksBe, mailBe, refusesBe, roleAddressBe, sharedHostBe } from "./plotListingBe.js";
 import { mailIssues, postalAddressIssue } from "./plotOutreach.js";
 import { FEED_KEY, UA, addMail, addProspect, isSuppressed, loadOutreach, plotBouncedDomains, publishedIssue, sendingStock } from "./plotSending.js";
 import { NOUNS } from "./plotStills.js";
@@ -48,6 +49,9 @@ const STATE_AGAIN_DAYS = 30;
  * src/scripts/crashFirmsBuild.py: only a list of sites to look at, each still passes every check below.
  */
 export const usLandFirms = (): Firm[] => JSON.parse(gunzipSync(readFileSync(new URL("../data/usLandFirms.json.gz", import.meta.url))).toString("utf8")) as Firm[];
+
+/** Flemish estate agents, developers and offices with a website, same source and use (made by src/scripts/plotFirmsBe.py). */
+export const beEstateFirms = (): Firm[] => JSON.parse(gunzipSync(readFileSync(new URL("../data/beEstateFirms.json.gz", import.meta.url))).toString("utf8")) as Firm[];
 
 export type AskIntro = (q: { prompt: string; system: string }) => Promise<Intro>;
 export interface FeedDeps { fetchText: LeadDeps["fetchText"]; sleep: LeadDeps["sleep"]; mx?: LeadDeps["mx"]; ask?: AskIntro }
@@ -103,10 +107,11 @@ export const spentToday = async (now: Date) =>
 // ------------------------------------------------------------------ the run
 /**
  * Finds and prepares up to `max` prospects; without `max` what the next sending day still needs (then nothing while the
- * outreach is off). Safe to run again: a site, an address and a prospect are used once.
+ * outreach is off). Safe to run again: a site, an address and a prospect are used once. `country: "BE"` looks at Flemish
+ * offices with the rules of lib/plotListingBe.ts: no model call, one fixed Dutch text with facts from the page.
  */
-export async function findProspects(o: { max?: number; states?: string[]; now?: Date; signal?: AbortSignal; deps?: FeedDeps; firms?: Firm[] } = {}): Promise<FeedReport> {
-  const deps = o.deps ?? realFeedDeps, now = o.now ?? new Date(), began = Date.now(), settings = await loadOutreach(), stock = await sendingStock(now);
+export async function findProspects(o: { max?: number; states?: string[]; now?: Date; signal?: AbortSignal; deps?: FeedDeps; firms?: Firm[]; country?: "US" | "BE" } = {}): Promise<FeedReport> {
+  const be = o.country === "BE", deps = o.deps ?? realFeedDeps, now = o.now ?? new Date(), began = Date.now(), settings = await loadOutreach(), stock = await sendingStock(now);
   const target = o.max ? Math.min(100, Math.max(1, Math.floor(o.max))) : feedTarget(stock.cap, stock.approved + stock.drafts);
   const r: FeedReport = { at: now.toISOString(), target, added: 0, checked: 0, calls: 0, costCents: 0, drops: {}, down: {}, stopped: null };
   const finish = async () => { await updateSetting<FeedState>(FEED_KEY, (cur) => ({ ...(cur ?? {}), last: r })); return r; };
@@ -114,7 +119,7 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
   if (!o.max && !settings.enabled) r.stopped = "de mails staan uit";
   else if (address) r.stopped = address;
   else if (!target) r.stopped = `er wachten er al genoeg (${stock.approved + stock.drafts})`;
-  else if (!deps.ask && !isClaudeConfigured()) r.stopped = "geen Claude-sleutel";
+  else if (!be && !deps.ask && !isClaudeConfigured()) r.stopped = "geen Claude-sleutel";
   if (r.stopped) return finish();
 
   const spentBefore = await spentToday(now), bounced = await plotBouncedDomains(), state = (await getSetting<FeedState>(FEED_KEY)) ?? {};
@@ -163,7 +168,7 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
     }
     const follow = (to: string): Promise<"added" | DropReason | null> | DropReason => {
       const h = hostOf(to);
-      if (moved || !h || sharedHost(h)) return DROP.shared;
+      if (moved || !h || sharedHost(h) || (be && sharedHostBe(h))) return DROP.shared;
       if (known.has(h)) return DROP.suppressed;
       known.add(h);
       return firm(name, to, city, region, true);
@@ -189,11 +194,11 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
       }
       pages.push(home = { url: `${origin}/`, text: h.text });
     }
-    const refuses = (html: string) => { const t = pageText(html); return hasNoSolicitNotice(t) || /\b(no solicitors|no soliciting|please (do not|don't) solicit)\b/i.test(t); };
+    const refuses = (html: string) => { if (be && refusesBe(html)) return true; const t = pageText(html); return hasNoSolicitNotice(t) || /\b(no solicitors|no soliciting|please (do not|don't) solicit)\b/i.test(t); };
     if (pages.some((p) => refuses(p.text))) return DROP.refuses;
 
     // Their listings: the home page, at most two pages with listings, then the best single ones.
-    const found = listingLinks(home.text, home.url), details = [...found.details], overview = [home.text];
+    const links = be ? listingLinksBe : listingLinks, found = links(home.text, home.url), details = [...found.details], overview = [home.text];
     let left = MAX_LISTING_PAGES;
     const read = async (u: string) => {
       const x = new URL(u);
@@ -205,15 +210,41 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
     };
     for (const u of found.indexes.slice(0, 2)) {
       const html = await read(u);
-      if (html) { overview.push(html); details.push(...listingLinks(html, u).details.filter((d) => !details.includes(d))); }
+      if (html) { overview.push(html); details.push(...links(html, u).details.filter((d) => !details.includes(d))); }
     }
-    let listing: Listing | null = null, html = "", why: DropReason = DROP.noListing;
+    let listing: Listing | null = null, flemish: ListingBe | null = null, html = "", why: DropReason = DROP.noListing;
     for (const u of details) {
       const text = await read(u);
       if (!text) continue;
+      if (be) {
+        const b = refuses(text) ? { ok: false as const, why: DROP.refuses } : judgeListingBe(text, u);
+        if (b.ok) { flemish = b.listing; html = text; break; }
+        if (why === DROP.noListing) why = b.why;
+        continue;
+      }
       const j = refuses(text) ? { ok: false as const, why: DROP.refuses } : judgeListing(text, u, region);
       if (j.ok) { listing = j.listing; html = text; break; }
       if (why === DROP.noListing) why = j.why;
+    }
+    if (be) {
+      if (!flemish) return why;
+      const l = flemish, all = [...pages, { url: l.url, text: html }], to = roleAddressBe(all), at = to && all.find((p) => p.url === to.page)!;
+      if (!to || !at || publishedIssue(at.text, at.url, to.email)) return DROP.address;
+      const form = legalFormBe(all.map((p) => p.text));
+      if (!form) return DROP.form;
+      if (await isSuppressed(to.email)) return DROP.suppressed;
+      const v = await verifyAddress({ email: to.email, sourceUrl: at.url }, { mx: deps.mx, bouncedDomains: bounced });
+      if (!v.ok) return v.permanent ? DROP.mail : null;
+      const m = mailBe(l);
+      return inTurn(async () => {
+        if (stop()) return null;
+        if (mailIssues(m, { name, country: "BE", language: "nl" }, settings).length) return DROP.proof;
+        const p = await addProspect({ name, kind: "estate_agent", email: to.email, website: origin, sourceUrl: at.url, reason: `Grond te koop zonder video: ${l.size} in ${l.place} (${l.title}). Percelen van Vlaanderen zijn openbaar`, reasonUrl: l.url, country: "BE", region: "VLG", city, language: "nl", legalForm: form });
+        const id = p.ok ? p.id : (await db.plotProspect.findFirst({ where: { email: to.email, status: "new", mails: { none: {} } }, select: { id: true } }))?.id;
+        if (!id || !(await addMail({ prospectId: id, ...m })).ok) return DROP.suppressed;
+        r.added++;
+        return "added" as const;
+      });
     }
     // 29 Dec: an office that sells homes too is as good a prospect, once it has land for sale of its own.
     if (!listing) return mainlyLand(overview) ? why : DROP.houses;
@@ -256,15 +287,15 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
     });
   };
 
-  const list = o.firms?.length ?? state.list, listAt = state.list === list ? state.listAt : now.toISOString();
-  if (listAt !== state.listAt) await updateSetting<FeedState>(FEED_KEY, (cur) => ({ ...(cur ?? {}), list, listAt }));
-  const order = o.states ?? [...DRAWABLE_STATES, ...Object.keys(US_STATES).filter((s) => !DRAWABLE_STATES.includes(s))];
+  const list = be ? state.list : o.firms?.length ?? state.list, listAt = be || state.list === list ? state.listAt : now.toISOString();
+  if (!be && listAt !== state.listAt) await updateSetting<FeedState>(FEED_KEY, (cur) => ({ ...(cur ?? {}), list, listAt }));
+  const order = be ? ["BE"] : o.states ?? [...DRAWABLE_STATES, ...Object.keys(US_STATES).filter((s) => !DRAWABLE_STATES.includes(s))];
   let down = 0;
   for (const st of order) {
     if (stop()) break;
     if (state.states?.[st] && fresh(state.states[st], STATE_AGAIN_DAYS) && !(listAt && state.states[st] < listAt)) continue;
     const listed = (o.firms ?? []).filter((f) => f[3] === st).map(([name, website, city]) => ({ tags: { name, website, "addr:city": city, listed: "1" } as Record<string, string> }));
-    const res = await overpassFetch(osmLandQuery(st), deps.fetchText, deps.sleep);
+    const res = be ? { ok: true as const, elements: [] } : await overpassFetch(osmLandQuery(st), deps.fetchText, deps.sleep);
     if (!res.ok && !listed.length) { if (++down >= 3) r.stopped = `OpenStreetMap antwoordt niet (${res.reason})`; continue; }
     if (res.ok) down = 0;
     let whole = res.ok;
@@ -273,7 +304,7 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
       if (!host || known.has(host)) return;
       known.add(host);
       let out: string | null;
-      if (sharedHost(host)) out = DROP.shared;
+      if (sharedHost(host) || (be && sharedHostBe(host))) out = DROP.shared;
       else if (!t.listed && !landName(t.name)) out = DROP.name; // our own list was chosen when it was built
       else { r.checked++; out = await firm(t.name, site, t["addr:city"] ?? null, st).catch(() => DROP.down); }
       if (!out) { whole = false; return; }
@@ -284,6 +315,6 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
   }
   if (o.signal?.aborted) r.stopped ??= "afgebroken";
   r.costCents = Math.round((await spentToday(now) - spentBefore) * 100) / 100;
-  if (!r.stopped && r.added < target && !o.states) r.stopped = "alle staten zijn bekeken: er is een tweede bron nodig";
+  if (!r.stopped && r.added < target && !o.states && !be) r.stopped = "alle staten zijn bekeken: er is een tweede bron nodig";
   return finish();
 }

@@ -82,7 +82,7 @@ export const DROP = {
   name: "naam wijst niet op grond", shared: "geen eigen site (portaal of netwerk)", robots: "robots.txt laat ons niet toe", down: "site gaf geen antwoord", blocked: "site weigert onze lezer",
   houses: "vooral huizen, geen kavel gevonden", refuses: "wil geen ongevraagde mails", address: "geen zichtbaar adres op eigen domein", suppressed: "afgemeld of al bekend adres", mail: "adres ontvangt geen mail",
   noListing: "geen kavelpagina gevonden", overview: "alleen een overzichtspagina, geen pagina per kavel", acres: "kavel zonder acres (minstens 2)", sold: "kavel verkocht of in optie", lease: "te huur, niet te koop",
-  sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", unsurveyed: "kavel moet nog opgemeten worden", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", closed: "ligt in een staat die we overslaan", proof: "eerste alinea niet te bewijzen",
+  form: "geen bewijs dat het een vennootschap is", sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", unsurveyed: "kavel moet nog opgemeten worden", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", closed: "ligt in een staat die we overslaan", proof: "eerste alinea niet te bewijzen",
 } as const;
 export type DropReason = (typeof DROP)[keyof typeof DROP];
 
@@ -114,8 +114,8 @@ const isSold = (title: string, text: string, main: string, before: string, html:
   || /\bhighest bidder\b|\b(land |online |public |farm |farmland )?auction (date|terms|will be|is scheduled|ends|closes|starts|begins)\b/i.test(text) // over before our film arrives
   || BADGE.test(before) || BADGE.test(main) || /\b(class|alt)\s*=\s*["'][^"']*\b(sold|under-contract|sale-pending)\b/i.test(main) || /schema\.org\/(SoldOut|OutOfStock|Discontinued)/i.test(html);
 /** Anything on the page that is or plays a video; a link to the firm's YouTube channel is none. */
-const VIDEO_CODE = /youtube(-nocookie)?\.com\/(embed|watch|shorts|live|v\/|iframe_api)|youtu\.be\/|player\.vimeo|vimeo\.com\/(video\/)?\d|<video\b|\.(mp4|webm|mov|m3u8)\b|matterport|wistia|\bdata-(video|youtube|vimeo)[\w-]*\s*=\s*["'][^"']+["']|["']video[_-]?(url|id|src|link)["']\s*:\s*["'][^"']+["']/i;
-const VIDEO_WORDS = /\bvideo tour|\b(drone|aerial|property|listing) video|\b(watch|play|view|see) (the |our |this )?([a-z]+ )?video|\bvirtual tour|\b3d tour|\bflyover/i;
+export const VIDEO_CODE = /youtube(-nocookie)?\.com\/(embed|watch|shorts|live|v\/|iframe_api)|youtu\.be\/|player\.vimeo|vimeo\.com\/(video\/)?\d|<video\b|\.(mp4|webm|mov|m3u8)\b|matterport|wistia|\bdata-(video|youtube|vimeo)[\w-]*\s*=\s*["'][^"']+["']|["']video[_-]?(url|id|src|link)["']\s*:\s*["'][^"']+["']/i;
+export const VIDEO_WORDS = /\bvideo tour|\b(drone|aerial|property|listing) video|\b(watch|play|view|see) (the |our |this )?([a-z]+ )?video|\bvirtual tour|\b3d tour|\bflyover/i;
 
 export interface Listing { url: string; title: string; acres: number[]; main: string; text: string; state: string | null; parcel: string }
 /** One listing page: may we write about it, and with which facts? `region` = the firm's own state, used when the page names none. */
@@ -143,7 +143,7 @@ export function judgeListing(html: string, url: string, region: string | null): 
 }
 
 // ------------------------------------------------------------------ which address and greeting
-const NEVER_LOCAL = /^(careers?|jobs?|hr|recruit\w*|privacy|legal|support|webmaster|accounting|billing|press|media|abuse|dmca|no-?reply)$/;
+export const NEVER_LOCAL = /^(careers?|jobs?|hr|recruit\w*|privacy|legal|support|webmaster|accounting|billing|press|media|abuse|dmca|no-?reply)$/;
 /** The address to write to: the listing's own agent, else a general one, else another one the firm shows. Null = none good enough. */
 export function firmAddress(pages: { url: string; text: string }[], listingUrl: string | null): { email: string; page: string } | null {
   const min = pages.some((p) => siteBuilder(p.text)) ? BUILDER_MIN_SCORE : ADDRESS_MIN_SCORE;
