@@ -339,7 +339,7 @@ ${finalCta(g.end)}`);
     title: `Bestel een video van uw perceel of woning — ${SITE.name}`,
     desc: `Bestel een 3D-video van uw grond of woning. We kijken uw perceel binnen enkele uren na en u betaalt pas na onze bevestiging. Binnen 24 uur per mail.`,
     priority: 0.9, ld: [pageLd('/nl/bestellen', 'Bestel een video van uw perceel', 'Bestelformulier voor een 3D-video van een perceel grond of een woning.')],
-  }, `${phead({ crumb: 'Bestellen', eyebrow: 'Bestellen', h1: 'Om welk <i>perceel</i> gaat het?', lede: 'We kijken de officiële gegevens van uw perceel na en mailen u binnen enkele uren. U betaalt pas nadat we bevestigd hebben dat we de video kunnen maken. Daarna is hij er binnen 24 uur.', art: 'zwalm' })}
+  }, `${phead({ crumb: 'Bestellen', eyebrow: 'Bestellen', h1: 'Om welk <i>perceel</i> gaat het?', lede: 'U krijgt een 3D-film van uw eigen perceel of woning en een feitenblad met de bron bij elk feit, op basis van officiële openbare gegevens. We kijken uw perceel eerst na en mailen u binnen enkele uren. U betaalt pas nadat we bevestigd hebben dat we de video kunnen maken. Daarna is hij er binnen 24 uur.', art: 'zwalm' })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
