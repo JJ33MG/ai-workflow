@@ -33,6 +33,18 @@ const ENGLISH = /\b(the|your|you|with|within|hours|order here|payment|thanks|que
 const usd = { home: "h", home_kit: "hk", land: "l", land_kit: "lk", bundle10: "b10", bundle25: "b25", plan5: "p5" };
 const USD_LINKS = Object.fromEntries(Object.entries(usd).map(([k, v]) => [k, `https://buy.stripe.com/usd_${v}`]));
 
+describe("the order pages show what you get (31 Dec)", () => {
+  it.each([["order", "/examples#blanco", "/sample-fact-sheet.pdf", "/free-preview"], ["nl/bestellen", "/nl#zwalm", "/sample-sheet-zwalm-nl.pdf", "/nl/gratis-beeld"]])("%s: film, fact sheet and free still above the form", (page, film, sheet, free) => {
+    const root = resolve("productions/plotflight_site/site"), html = readFileSync(resolve(root, page, "index.html"), "utf8");
+    const block = html.slice(html.indexOf('class="osample"'), html.indexOf('id="order-form"'));
+    for (const u of [film, sheet, free]) expect(block).toContain(`href="${u}"`);
+    for (const m of block.matchAll(/src="([^"]+)"/g)) expect(existsSync(resolve(root, m[1].slice(1))), m[1]).toBe(true);
+    expect(existsSync(resolve(root, sheet.slice(1)))).toBe(true);
+    const [p, id] = film.split("#");
+    expect(readFileSync(resolve(root, p.slice(1), "index.html"), "utf8")).toContain(`id="${id}"`);
+  });
+});
+
 describe("a Dutch order: the language on the order, Dutch messages", () => {
   it("stores nl only for an order from the Dutch form; an English order is stored exactly as before", () => {
     expect(order()).toMatchObject({ lang: "nl", country: "Belgium", package: "land" });

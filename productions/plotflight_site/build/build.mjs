@@ -4,7 +4,7 @@ import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, HOUSE_FILM, legalDate, money, perVideo, byId, filmSources } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, HOUSE_FILM, legalDate, money, perVideo, byId, filmSources, ORDER_SAMPLE } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 import { buildNl } from './nl.mjs';
 import { EUROPE, GUIDES, buildGuides } from './guides.mjs';
@@ -458,6 +458,7 @@ page('/order', {
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
+      ${ORDER_SAMPLE({ film: '/img/ex/blanco-640.jpg', filmAlt: 'Aerial 3D view of a 15-acre wooded parcel in Blanco County, Texas, with its outline', filmUrl: '/examples#blanco', filmCap: '<b>The film</b> · watch this one', sheet: '/img/sample-sheet.jpg', sheetSize: [935, 1210], sheetAlt: 'One-page fact sheet of the same parcel, with a slope map and the source of every fact', sheetUrl: '/sample-fact-sheet.pdf', sheetCap: '<b>The fact sheet</b> · open PDF', free: 'Want to see your own property first? <a href="/free-preview">Ask for a free still</a>: by email within 24 hours, no payment.', label: 'What you get, shown on a sample parcel in Texas' })}
       <p class="hint" style="margin:0 0 18px"><b>Is my area covered?</b> ${COVERAGE.anyway}</p>
       <div id="order-status" class="status" role="status" aria-live="polite" hidden></div>
       <form id="order-form" class="form" novalidate data-api="${SITE.orderApi}" data-email="${SITE.email}">

@@ -295,6 +295,9 @@ export const PRICING = {
 };
 
 // Honest coverage (Texas first). Use these strings wherever coverage is described.
+// 31 Dec: the order pages showed no picture of what somebody pays for. One parcel, its film and its fact sheet, above the form; both open in a new tab so a
+// half-filled form is never lost.
+export const ORDER_SAMPLE = (t) => `<div class="osample" role="group" aria-label="${t.label}"><p class="hint">${t.label}:</p><div class="pics"><a href="${t.filmUrl}" target="_blank" rel="noopener"><img src="${t.film}" alt="${t.filmAlt}" loading="lazy" width="640" height="360"><span>${t.filmCap}</span></a><a href="${t.sheetUrl}" target="_blank" rel="noopener"><img src="${t.sheet}" alt="${t.sheetAlt}" loading="lazy" width="${t.sheetSize[0]}" height="${t.sheetSize[1]}"><span>${t.sheetCap}</span></a></div><p class="hint">${t.free}</p></div>`;
 export const COVERAGE = {
   texas: 'Texas, Flanders and the Netherlands today: made from official parcel data, the sharpest public aerial photo and lidar terrain.',
   rest: 'Other US states and European countries on request. We check every parcel first and you only pay if we can make it.',

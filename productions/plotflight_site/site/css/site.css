@@ -385,3 +385,11 @@ footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
 .ask h2{font:400 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin-bottom:20px}
 .ask .status{margin-bottom:20px}
 .form .hint a{color:var(--gold)}
+
+.osample{margin:0 0 24px}
+.osample .hint{font-size:14px;color:var(--sand-2);margin:0 0 10px}
+.osample .hint a{color:var(--gold)}
+.osample .pics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
+.osample .pics a{min-width:0;color:inherit;text-decoration:none;font-size:13px}
+.osample .pics img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:top;border-radius:6px;margin:0 0 6px}
+.osample .pics a:first-child img{object-position:center}

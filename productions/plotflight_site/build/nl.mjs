@@ -3,7 +3,7 @@
 // place with numbers; here only their Dutch names). build.mjs calls buildNl() with its own helpers.
 // What may be said here comes from what be_flanders.py and nl_pdok.py really put on a sheet
 // (docs/plotflight-regios-dec-2026.md, parts 2C, 2D and 5): never a P- or G-score, never "the information duty is done".
-import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId, ORDER_SAMPLE } from './config.mjs';
 import { GUIDES_NL } from './guides-nl.mjs';
 import { articleLd, breadcrumbLd } from './guides.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
@@ -343,6 +343,7 @@ ${finalCta(g.end)}`);
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
+      ${ORDER_SAMPLE({ film: '/img/ex/zwalm-640.jpg', filmAlt: '3D-beeld van een landbouwperceel in Zwalm met de perceelgrens', filmUrl: '/nl#zwalm', filmCap: '<b>De film</b> · bekijk deze', sheet: '/img/fiche-zwalm.jpg', sheetSize: [911, 1288], sheetAlt: 'Feitenblad van hetzelfde perceel, met een kaart en de bron van elk feit', sheetUrl: FNL.zwalm.sheet, sheetCap: '<b>Het feitenblad</b> · open de pdf', free: 'Liever eerst uw eigen perceel zien? <a href="/nl/gratis-beeld">Vraag een gratis beeld</a>: binnen 24 uur per mail, zonder te betalen.', label: 'Wat u krijgt, getoond met een voorbeeld in Zwalm' })}
       <div id="order-status" class="status" role="status" aria-live="polite" hidden></div>
       <form id="order-form" class="form" novalidate data-lang="nl" data-api="${SITE.orderApi}" data-email="${SITE.email}">
         <div><label for="f-name">Naam</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
