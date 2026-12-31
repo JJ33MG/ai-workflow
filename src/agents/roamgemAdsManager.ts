@@ -21,6 +21,7 @@ import {
   type ManagerSettings, type Mismatch, type ReviewLine,
   adFields, adsetFields, budgetGuard, campaignFields, capFix, compareLive, creativeFields, expectedLive, pickAdVideos, reviewOf,
 } from "../lib/roamgemAdsPlan.js";
+import { LEAD_SETUP_KEY, type LeadSetup, leadRunning, parseSpendCents, sharedBudget } from "../lib/roamgemLead.js";
 import type { TaskContext } from "./types.js";
 import { type RetargetSetup, readRetargetLive, retargetMismatches } from "./roamgemRetarget.js";
 import { RETARGET_SOURCE_AD } from "../lib/roamgemRetarget.js";
@@ -152,8 +153,14 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
     return save({ status: "blocked", note });
   };
 
+  // 31 Dec: the two campaigns share one budget, so this one never starts next to the test on planned trips.
+  const lead = await getSetting<LeadSetup>(LEAD_SETUP_KEY);
+  if (leadRunning(lead)) {
+    await ctx.log.warn("RoamGem-reclame niet gestart: de test op geplande reizen loopt; pauzeer die eerst", undefined, ctx.taskId);
+    return prev;
+  }
   const settings = await managerSettings();
-  const budget = budgetGuard(settings);
+  let budget = budgetGuard(settings);
   if (!budget.ok) return block(budget.reason);
   const { videos, missing } = pickAdVideos(await deps.library(), settings.videos ?? []);
   if (!videos.length) return block(`geen video's in de bibliotheek (${missing.join(", ")})`);
@@ -204,6 +211,15 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
     const acct = await g<{ currency?: string; account_status?: number }>("GET", account, { fields: "currency,account_status" });
     if (acct.currency && acct.currency !== "EUR") return block(`het advertentieaccount rekent in ${acct.currency}, niet in EUR`);
     if (acct.account_status !== undefined && acct.account_status !== 1) return block(`het advertentieaccount is niet actief (status ${acct.account_status}): kijk de betaalkaart na in Meta`);
+    if (lead?.campaignId) {
+      const live = await g<{ status?: string }>("GET", lead.campaignId, { fields: "status" });
+      const other = live.status === "PAUSED" ? await readSpendCents(g, lead.campaignId) : null;
+      if (other === null) return block("Meta bevestigt niet dat de test op geplande reizen uit staat of wat die uitgaf");
+      const today = await readSpendCents(g, lead.campaignId, "today");
+      if (today !== "none" && today !== 0) return block("de test op geplande reizen gaf vandaag al geld uit; samen nooit boven €8 per dag, dus start morgen opnieuw");
+      budget = sharedBudget(settings, other === "none" ? 0 : other);
+      if (!budget.ok) return block(budget.reason);
+    }
     await save({ status: "building", note: "bezig met opbouwen", adAccountId: account });
 
     // 1. Campaign (by name), PAUSED with the cap; an existing one only gets its cap/budget lowered, never raised.
@@ -254,6 +270,7 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
       await ctx.log.info(`RoamGem-reclame opgebouwd maar niet aangezet: gepauzeerd tijdens het opbouwen (${Object.keys(setup.ads).length} advertenties klaar)`, undefined, ctx.taskId);
       return save({ status: "paused", pausedAt: latest.pausedAt, paused: latest.paused ?? setup.paused, note: `klaar, gepauzeerd tijdens het opbouwen; Start de test zet het aan` });
     }
+    if (leadRunning(await getSetting<LeadSetup>(LEAD_SETUP_KEY))) return block("de test op geplande reizen loopt; samen nooit boven €8 per dag");
     const ruled = new Set((setup.paused ?? []).filter((p) => p.level !== "campaign").map((p) => p.id));
     for (const id of Object.values(setup.ads)) if (!ruled.has(id)) await g("POST", id, { status: "ACTIVE" });
     if (!ruled.has(adsetId)) await g("POST", adsetId, { status: "ACTIVE" });
@@ -277,9 +294,12 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
   }
 }
 
-async function makeCreative(
-  v: AdVideo, account: string, conn: { pageId: string; instagramId: string | null }, setup: AdsSetup, g: Graph, deps: ManagerDeps,
-  persist: () => Promise<unknown> = () => setSetting(ADS_SETUP_KEY, setup),
+/** Lifetime spend of one campaign (lib/roamgemLead.ts parseSpendCents). */
+export const readSpendCents = async (g: Graph, campaignId: string, date_preset: "maximum" | "today" = "maximum") => parseSpendCents(await g("GET", `${campaignId}/insights`, { fields: "spend", date_preset }));
+
+export async function makeCreative(
+  v: AdVideo, account: string, conn: { pageId: string; instagramId: string | null }, setup: Pick<AdsSetup, "videos">, g: Graph, deps: ManagerDeps,
+  persist: () => Promise<unknown> = () => setSetting(ADS_SETUP_KEY, setup), over: Fields = {},
 ): Promise<string> {
   let videoId = setup.videos[v.name];
   if (!videoId) {
@@ -301,10 +321,10 @@ async function makeCreative(
     await deps.sleep(10_000);
   }
   if (!imageUrl) throw new Error(`video ${v.name} is nog niet verwerkt door Meta; de taak probeert het straks opnieuw`);
-  return (await g<{ id: string }>("POST", `${account}/adcreatives`, creativeFields(v, { videoId, imageUrl, pageId: conn.pageId, instagramId: conn.instagramId }))).id;
+  return (await g<{ id: string }>("POST", `${account}/adcreatives`, { ...creativeFields(v, { videoId, imageUrl, pageId: conn.pageId, instagramId: conn.instagramId }), ...over })).id;
 }
 
-type Graph = <T>(method: "GET" | "POST", path: string, fields?: Fields) => Promise<T>;
+export type Graph = <T>(method: "GET" | "POST", path: string, fields?: Fields) => Promise<T>;
 
 /** The two calls that move an existing ad to its new link: a new creative from the same uploaded video, then the ad update. */
 function relinkPlan(v: AdVideo, setup: AdsSetup, account: string): { method: string; path: string; fields: Fields }[] {
@@ -640,7 +660,7 @@ export async function verifyAdsLive(ctx: Pick<TaskContext, "log" | "taskId">, de
 /** Once a day from the watcher run: queue the read-back when the Brain runs a campaign and it was not checked today. */
 export async function verifyDueToday(now: Date, enqueue: () => Promise<void> = enqueueAdsVerify): Promise<boolean> {
   const s = await getSetting<AdsSetup>(ADS_SETUP_KEY);
-  if (!s?.campaignId || (s.status !== "active" && s.status !== "paused")) return false;
+  if (!s?.campaignId || (s.status !== "active" && s.status !== "paused" && !leadRunning(await getSetting<LeadSetup>(LEAD_SETUP_KEY)))) return false;
   if (s.verify?.at && pragueClock(new Date(s.verify.at)).day === pragueClock(now).day) return false;
   await enqueue();
   return true;

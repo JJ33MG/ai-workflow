@@ -121,6 +121,56 @@ export function retargetModel(setup) {
   };
 }
 
+/** 31 Dec: the test that asks Meta for planned trips (agents/roamgemLead.ts) and what Meta really received on the pixel. */
+export function leadModel(s) {
+  const l = s?.leadSetup ?? { status: "none" };
+  const n = s?.lead;
+  const word = {
+    none: "Nog niet klaargezet: zelfde video, tekst, landen en link, maar Meta zoekt mensen die een reis plannen.",
+    building: "Wordt klaargezet bij Meta, gepauzeerd.",
+    ready: `Klaar en gepauzeerd bij Meta. ${l.note?.startsWith("niet gestart") ? `Laatste poging: ${l.note}.` : "Start pas na jouw ja."}`,
+    starting: "Bezig met starten.",
+    active: `Aan${l.startsAt ? ` van ${l.startsAt.slice(0, 10)} tot ${String(l.endsAt).slice(0, 10)}` : ""}.`,
+    paused: `Gepauzeerd: ${l.note ?? ""}`,
+    ended: `Afgelopen: ${l.note ?? ""}`,
+    blocked: `Niet klaargezet: ${l.note ?? "onbekende fout"}`,
+    dry_run: l.note,
+  }[l.status] ?? l.status;
+  const px = s?.pixel;
+  const rows = px
+    ? [...new Set([...Object.keys(px.web), ...Object.keys(px.server)])].map((e) => ({ event: e, web: px.web[e] ?? 0, server: px.server[e] ?? 0 })).sort((a, b) => Math.max(b.web, b.server) - Math.max(a.web, a.server))
+    : null;
+  const lead = rows?.find((r) => r.event === "Lead") ?? { web: 0, server: 0 };
+  const low = Math.max(lead.web, lead.server), high = lead.web + lead.server;
+  return {
+    status: l.status,
+    text: l.pausePending ? `Moet uit, maar Meta bevestigt de pauze nog niet; de Brain probeert het elke 5 minuten opnieuw (${l.pausePending.reason}).` : word,
+    result: n ? `${eur(n.spendEur)} uitgegeven, ${n.trips} geplande reizen, ${n.costPerTripEur == null ? "nog geen prijs per reis" : `${eur(n.costPerTripEur)} per geplande reis (goed is onder €3)`}` : null,
+    rule: "Stopt na 7 dagen, of bij €25 met minder dan 3 geplande reizen. Samen met de eerste campagne nooit boven €168 en €8 per dag.",
+    canBuild: ["none", "blocked", "dry_run"].includes(l.status),
+    canAsk: l.status === "ready" || l.status === "paused",
+    canPause: ["active", "starting"].includes(l.status),
+    pixel: rows ? { at: px.at, rows, text: `Geplande reizen die Meta kreeg in 7 dagen (Lead): ${low === high ? low : `${low} tot ${high}`}. Richtlijn om te leren: ongeveer 50 per week.` } : null,
+  };
+}
+
+function leadBlock(m, now) {
+  return h("section", { class: "ads-lead", "aria-labelledby": "ads-lead-h" },
+    h("h3", { id: "ads-lead-h" }, "Test op geplande reizen"),
+    h("p", { class: m.status === "blocked" ? "live-note" : "flush" }, m.text),
+    m.result ? h("p", {}, h("strong", {}, m.result)) : null,
+    h("p", { class: "muted flush" }, m.rule),
+    h("div", { class: "actions" },
+      m.canBuild ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/lead/build") }, "Klaarzetten bij Meta (zet niets aan)") : null,
+      m.canAsk ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/lead/start") }, "Start vragen (komt bij Beslissingen)") : null,
+      m.canPause ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/pause", null, "De test op geplande reizen pauzeren?") }, "Pauzeer") : null),
+    m.pixel
+      ? [h("h4", {}, "Wat Meta van RoamGem kreeg (7 dagen)"), h("p", { class: "flush" }, m.pixel.text),
+          table(["Gebeurtenis", "Via de browser", "Via de server"], m.pixel.rows.map((r) => h("tr", {}, [r.event, nl(r.web), nl(r.server)].map((t) => h("td", { class: "nowrap" }, t))))),
+          h("p", { class: "muted flush" }, `${updatedAt(m.pixel.at, now).text}. Dezelfde reis kan in beide kolommen staan; Meta telt die daarna één keer.`)]
+      : h("p", { class: "muted flush" }, "Wat Meta op de pixel kreeg: nog niet gelezen."));
+}
+
 const nl = (n) => Number(n ?? 0).toLocaleString("nl-BE");
 const pctText = (x) => (x == null ? "–" : `${String(x).replace(".", ",")}%`);
 
@@ -375,6 +425,7 @@ export function adsBlock(s, now = new Date(), f = s?.freshness?.["roamgem-ads"])
           h("p", { class: tm.status === "blocked" ? "live-note" : "flush" }, tm.text),
           h("p", { class: "muted flush" }, tm.budget))
       : null,
+    leadBlock(leadModel(s), now),
     vm ? verifyBlock(vm) : null,
     pm ? previewBlock(pm) : null,
     rm.running ? runBlock(rm) : null,

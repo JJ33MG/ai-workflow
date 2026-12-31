@@ -10,8 +10,9 @@ import { toEurCents } from "../lib/money.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { ADS_SETUP_KEY } from "../lib/roamgemAdsPlan.js";
+import { LEAD_SETUP_KEY, type LeadSetup, leadRunning } from "../lib/roamgemLead.js";
 import {
-  ANTHROPIC_CREDIT_KEY, CREDIT_WARN_KEY, PLANNER_INCIDENT_KEY,
+  PAUSE_REASON, ANTHROPIC_CREDIT_KEY, CREDIT_WARN_KEY, PLANNER_INCIDENT_KEY,
   creditEstimate, creditWarnText, planIncident, plannerChecks, shouldWarnCredit,
   type AdsState, type CreditEstimate, type CreditSetting, type Incident, type RoamgemPlanner,
 } from "../lib/plannerWatch.js";
@@ -69,7 +70,10 @@ export async function runPlannerWatch(ctx: Pick<TaskContext, "log" | "taskId">, 
   const roamgem = stats?.planner ?? null;
   const brain = await deps.brainSignals();
   const prev = await deps.getSetting<Incident>(PLANNER_INCIDENT_KEY);
-  const setup = await deps.getSetting<AdsState>(ADS_SETUP_KEY);
+  // 31 Dec: of the two campaigns, the one that runs (or that this rule paused) is the one to pause and resume.
+  const lead = await deps.getSetting<LeadSetup>(LEAD_SETUP_KEY);
+  const onLead = leadRunning(lead) || (lead?.status === "paused" && lead.note === PAUSE_REASON);
+  const setup = onLead ? { status: lead!.status, note: lead!.note } : await deps.getSetting<AdsState>(ADS_SETUP_KEY);
   const ads = setup ? { status: setup.status, note: setup.note } : null;
   const { next, actions } = planIncident(prev, {
     now: deps.now, roamgem, roamgemAt: stats?.generatedAt ? new Date(stats.generatedAt) : null,
@@ -85,7 +89,7 @@ export async function runPlannerWatch(ctx: Pick<TaskContext, "log" | "taskId">, 
       await deps.enqueue("ads_pause", { reason: a.reason });
       await ctx.log.warn(`RoamGem-reclame wordt gepauzeerd: ${a.reason}`, undefined, ctx.taskId);
     } else if (a.kind === "resume_ads") {
-      await deps.enqueue("ads_start", { requestedAt: deps.now.toISOString(), by: "planner_watch" });
+      await (onLead ? deps.enqueue("ads_lead_resume", {}) : deps.enqueue("ads_start", { requestedAt: deps.now.toISOString(), by: "planner_watch" }));
       await ctx.log.info("RoamGem-reclame wordt weer aangezet: de planner werkt weer (alleen omdat deze regel ze pauzeerde)", undefined, ctx.taskId);
     } else if (a.kind === "digest") {
       await ctx.log.info(a.text, undefined, ctx.taskId);

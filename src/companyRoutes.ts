@@ -24,6 +24,8 @@ import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calend
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsFullView } from "./agents/roamgemAdsView.js";
+import { leadSetupView, requestLeadStart } from "./agents/roamgemLead.js";
+import { leadRunning } from "./lib/roamgemLead.js";
 import { parseCreditBody, plannerWatchView } from "./agents/plannerWatch.js";
 import { ANTHROPIC_CREDIT_KEY } from "./lib/plannerWatch.js";
 import { type ChosenAdVideo, appendChosenVideos, mergeAdPlans, parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
@@ -167,8 +169,18 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   // 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): the one action. The €168 was approved by Jarne, so no
   // approval card; the manager refuses a total above that (lib/roamgemAdsPlan.ts budgetGuard).
   app.post("/api/roamgem/ads/start", requireAdmin, async (_req, res) => {
+    if (leadRunning(await leadSetupView())) { res.status(409).json({ error: "De test op geplande reizen loopt; pauzeer die eerst (samen nooit boven €8 per dag)" }); return; }
     await enqueueOnce("routify", "ads_start", { requestedAt: new Date().toISOString() }, { maxAttempts: 4 });
     res.json({ message: "De reclametest wordt opgebouwd en gestart (een paar minuten: Meta verwerkt eerst de video's)" });
+  });
+  // 31 Dec: the campaign that asks Meta for planned trips. Build = PAUSED at Meta; start only puts the question to Jarne.
+  app.post("/api/roamgem/ads/lead/build", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_lead_build", {}, { maxAttempts: 3 });
+    res.json({ message: "De test op geplande reizen wordt klaargezet bij Meta, gepauzeerd" });
+  });
+  app.post("/api/roamgem/ads/lead/start", requireAdmin, async (_req, res) => {
+    const r = await requestLeadStart();
+    res.status(r.ok ? 200 : 409).json(r.ok ? { message: r.message } : { error: r.message });
   });
   app.post("/api/roamgem/ads/pause", requireAdmin, async (_req, res) => {
     await enqueueOnce("routify", "ads_pause", {}, { maxAttempts: 3 });
