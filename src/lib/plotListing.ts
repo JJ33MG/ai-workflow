@@ -43,7 +43,7 @@ export function mainlyLand(pages: string[]): boolean {
 }
 
 // ------------------------------------------------------------------ which listing
-const ACRES = /(\d[\d,]*(?:\.\d+)?)\s*(?:\+\s*\/\s*-|±|\+|-)?\s*(?:acres?|ac)\b/gi;
+const ACRES = /((?:\d[\d,]*)?\.\d+|\d[\d,]*)\s*-?\s*(?:\+\s*\/\s*-|±|\+|-)?\s*(?:acres?|ac)\b/gi;
 const acresIn = (t: string) => [...t.matchAll(ACRES)].map((m) => Number(m[1].replace(/,/g, ""))).filter((n) => n > 0);
 const hasAcres = (t: string) => acresIn(t).length > 0;
 const SOLD_LINK = /\b(sold|pending|under contract|leased)\b/i;
