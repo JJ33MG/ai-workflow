@@ -82,7 +82,7 @@ export const DROP = {
   name: "naam wijst niet op grond", shared: "geen eigen site (portaal of netwerk)", robots: "robots.txt laat ons niet toe", down: "site gaf geen antwoord", blocked: "site weigert onze lezer",
   houses: "vooral huizen, geen kavel gevonden", refuses: "wil geen ongevraagde mails", address: "geen zichtbaar adres op eigen domein", suppressed: "afgemeld of al bekend adres", mail: "adres ontvangt geen mail",
   noListing: "geen kavelpagina gevonden", overview: "alleen een overzichtspagina, geen pagina per kavel", acres: "kavel zonder acres (minstens 2)", sold: "kavel verkocht of in optie", lease: "te huur, niet te koop",
-  sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", closed: "ligt in een staat die we overslaan", proof: "eerste alinea niet te bewijzen",
+  sale: "geen teken dat de kavel te koop staat", home: "huis in plaats van grond", video: "heeft al een video", unsurveyed: "kavel moet nog opgemeten worden", parcel: "perceel niet te tekenen (geen kaartgegevens, andere staat)", closed: "ligt in een staat die we overslaan", proof: "eerste alinea niet te bewijzen",
 } as const;
 export type DropReason = (typeof DROP)[keyof typeof DROP];
 
@@ -127,6 +127,9 @@ export function judgeListing(html: string, url: string, region: string | null): 
   const links = new Set([...main.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)].filter((m) => hasAcres(pageText(m[2]))).map((m) => m[1]));
   if (heads.size >= 3 || links.size >= 3 || new Set(all).size > 12) return no(DROP.overview);
   if (!own.length || Math.max(...own) < MIN_ACRES) return no(DROP.acres);
+  const labelled = /\bacres\W{0,3}(\d+(?:\.\d+)?)\b(?!\s*(?:acres?|ac)\b)/i.exec(text)?.[1];
+  if (labelled && !inTitle.length && Number(labelled) < MIN_ACRES) return no(DROP.acres);
+  if (/\b(to|must|will) be surveyed\b/i.test(`${title}\n${text}`)) return no(DROP.unsurveyed);
   if (isSold(title, text, main, before, html)) return no(DROP.sold);
   if (/\b(lease|rent)\b/i.test(title) && !/\bsale\b/i.test(title)) return no(DROP.lease);
   if (!/\$\s?\d{1,3}(,\d{3})+|\b(for sale|new listing|asking|list(ing)? price|offered (at|for))\b|\bstatus\W{0,12}(active|available)\b/i.test(`${pageText(before)}\n${text}`)) return no(DROP.sale);

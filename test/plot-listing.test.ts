@@ -63,6 +63,10 @@ describe("which listing", () => {
     expect(why(judgeListing("<h1>Our acreage</h1><h3>103 acres near Woodville $5,000</h3><h3>40 acres $90,000</h3><h3>61 acres $80,000</h3>", URL1, "TX"))).toBe(DROP.overview);
   });
   it("the parcel: map data on the page, or a state whose parcels we can look up", () => {
+    // 31 Dec, two drafts taken out by hand: a lake house on 0.6 acres and land that still has to be surveyed off.
+    expect(why(judgeListing("<h1>180 Pr 8776, Warren, TX</h1><p>LOT 64, ACRES 0.6. Lake front property with a back porch, near a 75 acre lake. $325,000</p>", URL1, "TX"))).toBe(DROP.acres);
+    expect(why(judgeListing("<h1>STUNNING 20.01 acres to be surveyed</h1><p>For sale $299,000, two miles west of Leakey.</p>", URL1, "TX"))).toBe(DROP.unsurveyed);
+    expect(judgeListing("<h1>40 acres of timber</h1><p>For sale $90,000, Macon, TX. Acres: 40. A new survey is available.</p>", URL1, "TX").ok).toBe(true);
     const bare = (where: string) => judgeListing(`<h1>40 acres of timber</h1><p>For sale at $90,000 in ${where}.</p>`, URL1, "GA");
     expect(why(bare("Macon, GA"))).toBe(DROP.parcel);
     expect(why(bare("Boone, NC 28607"))).toBe(DROP.closed);
