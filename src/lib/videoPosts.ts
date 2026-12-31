@@ -221,7 +221,7 @@ export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; y
     if (kit.captionsUrl) v.captionsUrl = kit.captionsUrl;
     if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
     if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
-    if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
+    if (kit.ytTags != null) v.ytTags = (Array.isArray(kit.ytTags) ? kit.ytTags.map((t) => String(t).trim()).join(", ") : String(kit.ytTags)).slice(0, 500);  // a list from a script is fine too
     if (kit.note != null) v.note = kit.note.slice(0, NOTE_MAX);
     if (kit.social) v.social = { videoUrl: kit.social.videoUrl, caption: kit.social.caption.slice(0, 2200), sound: kit.social.sound.trim() };
     return true;

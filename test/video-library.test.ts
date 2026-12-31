@@ -84,6 +84,9 @@ describe("video library: thumbnail and upload text per video (Jarne, 1 Dec)", ()
     expect(await setUploadKit("https://x/files/videos/ba9.mp4", { thumbUrl: "https://x/files/videos/abc.jpg", ytTitle: "All Four Engines Stopped", ytDescription: "24 June 1982 …", ytTags: "ba9, 747" })).toBe(true);
     const v = (await videoLibrary()).find((x) => x.videoUrl.endsWith("ba9.mp4"))!;
     expect(v).toMatchObject({ thumbUrl: "https://x/files/videos/abc.jpg", ytTitle: "All Four Engines Stopped", ytTags: "ba9, 747" });
+    // 31 Dec: three PlotFlight kits came in with their tags as a list; the upload at 21:00 broke on it.
+    await setUploadKit("https://x/files/videos/ba9.mp4", { ytTags: ["ba9", " 747 "] as unknown as string });
+    expect((await videoLibrary()).find((x) => x.videoUrl === "https://x/files/videos/ba9.mp4")?.ytTags).toBe("ba9, 747");
     await expect(setUploadKit("https://x/files/videos/ba9.mp4", { thumbUrl: "https://evil/x.jpg" })).rejects.toThrow();
     expect(await setUploadKit("https://x/files/videos/none.mp4", { ytTitle: "x" })).toBe(false);
   });
