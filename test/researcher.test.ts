@@ -7,11 +7,11 @@ if (url) process.env.DATABASE_URL = url;
 const seen = (...u: string[]) => new Set(u);
 describe("what counts as confirmed", () => {
   const p = [{ claim: "A costs $9", url: "https://a.com/price" }];
-  const v = (o: object) => [{ n: 1, verdict: "klopt" as const, url: "https://b.com/x", note: "", ...o }];
+  const v = (o: object) => [{ n: 1, verdict: "klopt" as const, urls: ["https://b.com/x"], note: "", ...o }];
   it("needs two different sites that were really found", () => {
     expect(markPoints(p, v({}), seen("https://a.com/price"), seen("https://b.com/x"))[0].state).toBe("bevestigd");
-    expect(markPoints(p, v({ url: "https://www.a.com/other" }), seen("https://a.com/price"), seen("https://www.a.com/other"))[0].state).toBe("onbevestigd");
-    expect(markPoints(p, v({ url: "https://made-up.com" }), seen("https://a.com/price"), seen("https://b.com/x"))[0]).toMatchObject({ state: "onbevestigd", url2: null });
+    expect(markPoints(p, v({ urls: ["https://www.a.com/other"] }), seen("https://a.com/price"), seen("https://www.a.com/other"))[0].state).toBe("onbevestigd");
+    expect(markPoints(p, v({ urls: ["https://made-up.com"] }), seen("https://a.com/price"), seen("https://b.com/x"))[0]).toMatchObject({ state: "onbevestigd", url2: null });
     expect(markPoints([{ claim: "x", url: "https://invented.com" }], v({}), seen("https://a.com/price"), seen("https://b.com/x"))[0]).toMatchObject({ state: "onbevestigd", url: null });
   });
   it("shows a contradiction, and a point without a verdict is not confirmed", () => {
@@ -48,6 +48,14 @@ describe("his only goal: our own businesses and the Brain (Jarne, 31 Dec)", () =
     expect(improvementProblem({ ...imp, how: "Koop 500 volgers op Instagram" }, ok)).toBeTruthy();
     expect(improvementProblem(null, ok)).toBeTruthy();
   });
+  // 31 Dec: three questions, no fact confirmed: the check named the same site again while it had seen another one too.
+  it("confirms with the page of another site when the check found several", () => {
+    const p = [{ claim: "x", url: "https://a.com/1" }];
+    const v = (urls: string[]) => markPoints(p, [{ n: 1, verdict: "klopt", urls, note: "" }], new Set(["https://a.com/1"]), new Set(["https://a.com/2", "https://b.com/1"]))[0];
+    expect(v(["https://a.com/2", "https://b.com/1"])).toMatchObject({ state: "bevestigd", url2: "https://b.com/1" });
+    expect(v(["https://a.com/2"])).toMatchObject({ state: "onbevestigd", url2: "https://a.com/2" });
+    expect(v(["https://made-up.com/1"])).toMatchObject({ state: "onbevestigd", url2: null });
+  });
   it("becomes work on the Verbeterlijst until it is carried out", () => {
     const base = { id: "r1", q: "Hoe?", at: "2027-01-01T00:00:00Z", businessId: "crash-explainer", improvement: imp, points: ok };
     expect(researchFindings([base])[0]).toMatchObject({ key: "research:r1", source: "research", businessId: "crash-explainer", autonomy: "zelf", impact: "high", effort: 1 });
@@ -67,7 +75,7 @@ describe.skipIf(!url)("a question from start to answer (database)", async () => 
     const web = vi.fn(async (o: { purpose: string; prompt: string }) => { prompts.push(o.prompt); return o.purpose === "research_search" ? { text: "SECRET CONCLUSION: buy A", sources: [{ url: "https://a.com/p", title: "A" }] } : { text: "B says so too", sources: [{ url: "https://b.com/p", title: "B" }] }; });
     const json = vi.fn(async (o: { purpose: string }) => o.purpose === "research_topic" ? { question: "Hoe krijgen kleine sites hun eerste betalende klant?", why: "0 betalingen" }
       : o.purpose === "research_points" ? { points: [{ claim: "A costs $9", url: "https://a.com/p" }, { claim: "A is the best", url: "https://a.com/p" }] }
-      : o.purpose === "research_verdicts" ? { verdicts: [{ n: 1, verdict: "klopt", url: "https://b.com/p", note: "" }, { n: 2, verdict: "onduidelijk", url: "", note: "opinion" }] }
+      : o.purpose === "research_verdicts" ? { verdicts: [{ n: 1, verdict: "klopt", urls: ["https://b.com/p"], note: "" }, { n: 2, verdict: "onduidelijk", urls: [], note: "opinion" }] }
       : { answer: "A kost $9.", options: [], missing: [], next: "Probeer A", improvement: { title: "Prijs naast A zetten", how: "Toon $9 naast onze prijs", metric: "aanbod geopend", impact: "medium", effort: 1, costEur: 0 } });
     return { web: web as never, json: json as never, prompts };
   };

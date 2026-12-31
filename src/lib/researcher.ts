@@ -12,11 +12,13 @@ export interface Point { claim: string; state: PointState; url: string | null; u
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
-export function markPoints(points: { claim: string; url: string }[], verdicts: { n: number; verdict: Verdict; url: string; note: string }[], first: Set<string>, second: Set<string>): Point[] {
+export function markPoints(points: { claim: string; url: string }[], verdicts: { n: number; verdict: Verdict; urls: string[]; note: string }[], first: Set<string>, second: Set<string>): Point[] {
   return points.map((p, i) => {
     const v = verdicts.find((x) => x.n === i + 1);
     const url = first.has(p.url) ? p.url : null;
-    const url2 = v && second.has(v.url) ? v.url : null;
+    const found = (v?.urls ?? []).filter((u) => second.has(u));
+    // The check often lands on the same site too: the page of another site is the one that counts.
+    const url2 = found.find((u) => host(u) !== host(p.url)) ?? found[0] ?? null;
     const state: PointState = v?.verdict === "klopt niet" && url2 ? "tegengesproken" : v?.verdict === "klopt" && url && url2 && host(url) !== host(url2) ? "bevestigd" : "onbevestigd";
     return { claim: p.claim, state, url, url2, note: v?.note ?? "" };
   });
