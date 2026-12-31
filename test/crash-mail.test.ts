@@ -110,6 +110,7 @@ describe("shortFirmName: the name a person would use in a greeting", () => {
     expect(shortFirmName("Alabama Truck Crash Lawyers, P.C.")).toBe("Alabama Truck Crash Lawyers");
     expect(shortFirmName("Beach Injury Lawyers, LLC")).toBe("Beach Injury Lawyers");
     expect(shortFirmName("Facchetti Accident & Injury Lawyers of Burbank")).toBe("Facchetti");
+    expect(shortFirmName("Sloat, Nicholson & Hoover, P.C.- Personal Injury Attorneys")).toBe("Sloat, Nicholson & Hoover");   // 31 Dec
     expect(shortFirmName("Larson & King")).toBe("Larson & King");
     expect(shortFirmName("The Auto Accident Attorneys Group")).toBe("Auto Accident Attorneys Group");
     expect(shortFirmName("Attorney Patrick J. Mcgrath")).toBe("Patrick J. Mcgrath");

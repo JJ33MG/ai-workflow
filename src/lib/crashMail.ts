@@ -68,7 +68,7 @@ export function shortFirmName(name: string): string {
   const full = name.trim().replace(/\s*[•·]\s*/g, " ").replace(/\s+/g, " ")
     .replace(/[,\s]*\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\s*$/, "");   // a phone number in the page title
   let base = full
-    .replace(/\s+[-–—|]\s+.*$/, "")
+    .replace(/(?:\s+|(?<=\.))[-–—|]\s+.*$/, "")   // 31 Dec: also "P.C.- Personal Injury"
     .replace(/:\s+.*$/, "")
     .replace(/,?\s+attorneys? at law\b.*$/i, "");
   while (LEGAL_FORM.test(base)) base = base.replace(LEGAL_FORM, "");
