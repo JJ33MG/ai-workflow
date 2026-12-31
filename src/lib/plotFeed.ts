@@ -263,7 +263,7 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
   for (const st of order) {
     if (stop()) break;
     if (state.states?.[st] && fresh(state.states[st], STATE_AGAIN_DAYS) && !(listAt && state.states[st] < listAt)) continue;
-    const listed = (o.firms ?? []).filter((f) => f[3] === st).map(([name, website, city]) => ({ tags: { name, website, "addr:city": city } as Record<string, string> }));
+    const listed = (o.firms ?? []).filter((f) => f[3] === st).map(([name, website, city]) => ({ tags: { name, website, "addr:city": city, listed: "1" } as Record<string, string> }));
     const res = await overpassFetch(osmLandQuery(st), deps.fetchText, deps.sleep);
     if (!res.ok && !listed.length) { if (++down >= 3) r.stopped = `OpenStreetMap antwoordt niet (${res.reason})`; continue; }
     if (res.ok) down = 0;
@@ -274,7 +274,7 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
       known.add(host);
       let out: string | null;
       if (sharedHost(host)) out = DROP.shared;
-      else if (!landName(t.name)) out = DROP.name;
+      else if (!t.listed && !landName(t.name)) out = DROP.name; // our own list was chosen when it was built
       else { r.checked++; out = await firm(t.name, site, t["addr:city"] ?? null, st).catch(() => DROP.down); }
       if (!out) { whole = false; return; }
       if (out !== "added") r.drops[out] = (r.drops[out] ?? 0) + 1;

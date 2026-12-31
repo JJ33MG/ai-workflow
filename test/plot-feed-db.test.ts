@@ -64,6 +64,11 @@ describe.skipIf(!url)("PlotFlight finder (DB)", async () => {
     expect(r).toMatchObject({ added: 1, checked: 1 });
     expect(await db.plotProspect.findMany()).toMatchObject([{ name: "Pinebrook Land", region: "TX", city: "Tyler" }]);
   });
+  // 31 Dec: land offices by name ran out; a broker in a country town sells land too without the word in its name.
+  it("a firm on our own list needs no land word in its name; one from OpenStreetMap does", async () => {
+    const web = fakeWeb({ "mainstreet.test": GOOD, "other.test": GOOD }, { TX: [{ name: "Oak Street Realty", website: "https://other.test" }] });
+    expect(await run(web, { max: 5, firms: [["Main Street Realty", "mainstreet.test", "Hico", "TX"]] })).toMatchObject({ added: 1, checked: 1, drops: { [DROP.name]: 1 } });
+  });
   // 31 Dec: every state was done, so a new and wider list would have waited 30 days.
   it("a state that was done is looked at again when the list has changed", async () => {
     const web = fakeWeb({ "pinebrookland.test": GOOD, "newland.test": GOOD }, {});
