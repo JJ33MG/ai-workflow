@@ -524,7 +524,56 @@ def F029(t, d):
 def boxq(): p = Pad(150, 150, 2); p.shape([(12, 12), (138, 12), (138, 138), (12, 138)], (246, 236, 208), 8, (6, 7), .85, 1.03); return p.out()
 def F030(t, d): im = stage(t, (0, 0, 0, 0), sw=.4); x = point(t, (1092, 791, 489, 188), seg(t, .1, d * .8)); im = light(im, x, 280, 170, (90, 190, 255), .2); return over(cam(spr(im, finger(), x, 560 + 10 * osc(t, 2.1), 1.05), 1.03, 640, 360), turn(sparkle("?"), 8 * osc(t, 1), 1.1), 960, 930)
 def F031(t, d): im = stage(t, [4 if t > d * .55 and i == 3 else 0 for i in range(4)], sw=.4); u = ease(seg(t, d * .2, d * .6)); return cam(im, 1.05 + .85 * u, 640 + 420 * u, 340 - 40 * u)
-def alex(t, l, r_): im = I("T-ALEX").astype(np.float32); m = 1 / (1 + np.exp((F.XX - 640) / 34.))[..., None]; k = m * l + (1 - m) * r_; return (im * k).clip(0, 255).astype(np.uint8)
-def F032(t, d): u = seg(t, .1, .6); im = alex(t, .22 + .1 * u, .22 + .1 * u); r = cam(im, 1.03 + .04 * t / d, 640, 360); return label(r, t, "NEXT TIME: 2 ALEXANDERS", y=960, t0=.3, size=100)
-def F033(t, d): u = ease(seg(t, .1, .5)); im = alex(t, .32 + .75 * u, .22); im = light(im, 420, 330, 360, (90, 200, 255), .3 * u); return cam(im, 1.05 + .10 * ease(t / d), 640 - 90 * ease(t / d), 360)
-def F034(t, d): u = ease(seg(t, .1, .4)); v = ease(seg(t, d * .35, d * .5)); im = alex(t, .22, .30 + .75 * u); im = light(im, 860, 330, 360, (90, 200, 255), .3 * u); r = cam(im, 1.05 + .16 * v, 640 + 110 * v, 360 + 4 * v); return (r * (1 - ease(seg(t, d - .5, d)))).astype(np.uint8)
+# ---- teaser: the second Alexander stays under a cloth (he is no medieval king: he died in 1920), so the picture gives no wrong period away
+def fill_(im, polys, n=5):
+    """The smooth stage light carried on through the areas in polys (figures gone, no edges left)."""
+    m = np.zeros(im.shape[:2], np.uint8); [cv2.fillPoly(m, [np.int32(p)], 255) for p in polys]; o = im.astype(np.float32); pyr = [(o, m)]
+    for _ in range(6): x, k = pyr[-1]; h, w = k.shape; pyr.append((cv2.resize(x, (w // 2, h // 2), interpolation=cv2.INTER_AREA), (cv2.resize(k, (w // 2, h // 2), interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255))
+    x, k = pyr[-1]; x = cv2.inpaint(x.clip(0, 255).astype(np.uint8), k, 3, cv2.INPAINT_TELEA).astype(np.float32)
+    for y, k in pyr[-2::-1]:
+        x = np.where(k[..., None] > 0, cv2.resize(x, k.shape[::-1], interpolation=cv2.INTER_LINEAR), y)
+        for _ in range(60): x = np.where(k[..., None] > 0, cv2.blur(x, (3, 3)), y)
+    return x
+APE = [(908, 640), (926, 480), (1075, 480), (1078, 640), (1090, 672), (908, 672)]; KING2 = [(712, 690), (712, 430), (745, 240), (758, 88), (892, 88), (906, 240), (930, 430), (920, 690)]; KING1 = [(285, 690), (285, 380), (380, 60), (530, 60), (610, 300), (612, 690)]
+@functools.lru_cache(None)
+def stage2(both):
+    """The stage at double size: with the first Alexander (both=1) or empty (0); the king in the robe and the small monkey are always gone."""
+    P_ = [KING2 + [], APE] + ([] if both else [KING1]); im = fill_(I("T-ALEX"), P_); return cv2.resize(im, (2560, 1440), interpolation=cv2.INTER_LANCZOS4).clip(0, 255)
+def up_(s, k):
+    """A small drawn sprite made bigger with clean lines."""
+    a = s.astype(np.float32); a[..., :3] *= a[..., 3:] / 255; h, w = a.shape[:2]; a = cv2.resize(a, (w * k, h * k), interpolation=cv2.INTER_CUBIC).clip(0, 255); al = a[..., 3]; c = np.where(al[..., None] > 1, a[..., :3] / np.maximum(al[..., None] / 255, .004), 0).clip(0, 255).astype(np.uint8)
+    for _ in range(3): c = cv2.bilateralFilter(c, 9, 38, 5)
+    c = c.astype(np.float32); c = (c + 1.1 * (c - cv2.GaussianBlur(c, (0, 0), k * .9))).clip(0, 255); al = (np.clip((al - 96) / 64, 0, 1) * 255); return np.ascontiguousarray(np.dstack([c, al]).astype(np.uint8))
+@functools.lru_cache(None)
+def ape():
+    im = I("T-ALEX"); bg = fill_(im, [APE]); x0, y0, x1, y1 = 912, 490, 1074, 668; d = np.abs(im.astype(np.float32) - bg).max(2)[y0:y1, x0:x1]; q = im[y0:y1, x0:x1].astype(np.float32); sh = (q[..., 2] > 52) & (q[..., 2] < 150) & (q[..., 2] < 2.25 * q[..., 0]) & (q[..., 1] < .82 * q[..., 2]) & (np.arange(y0, y1)[:, None] > 636); sh = cv2.morphologyEx(sh.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); m = ((d > 34) & (sh == 0)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); n, L, st, _ = cv2.connectedComponentsWithStats(m); m = (L == 1 + int(np.argmax(st[1:, 4]))).astype(np.uint8) * 255
+    cs, hi = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); [cv2.drawContours(m, [c], -1, 255, -1) for c, h in zip(cs, hi[0]) if h[3] >= 0 and cv2.contourArea(c) < 260 and c[:, 0, 0].mean() < 100]
+    return up_(np.dstack([im[y0:y1, x0:x1, ::-1], cv2.GaussianBlur(m, (0, 0), .6)]), 4)
+@functools.lru_cache(None)
+def cloth():
+    """Somebody tall under a big velvet cloth."""
+    p = Pad(300, 620, 3); R = bez([(150, 14), (196, 20), (214, 66), (218, 112), (252, 150), (268, 300), (276, 460), (290, 596)], 10, False); L = [(300 - x, y) for x, y in R]
+    hem = bez([(290, 596), (262, 612), (236, 594), (206, 610), (176, 596), (150, 612), (118, 596), (92, 610), (64, 594), (38, 612), (10, 596)], 8, False); p.shape(list(R) + list(hem) + list(L)[::-1], (128, 26, 52), 8, (12, 6), .70, 1.10)
+    for q, w in (([(94, 128), (70, 260), (62, 420), (64, 588)], 6), ([(206, 128), (230, 260), (236, 420), (236, 588)], 6), ([(112, 330), (104, 440), (118, 590)], 5), ([(188, 330), (196, 440), (176, 590)], 5), ([(150, 440), (146, 520), (150, 604)], 4), ([(118, 40), (100, 72), (96, 108)], 4), ([(182, 40), (200, 72), (204, 108)], 4)): p.line(bez(q, 8, False), w, (78, 12, 36))
+    for q in ([(82, 170), (58, 300), (46, 580)], [(246, 180), (254, 320), (262, 580)], [(130, 26), (150, 22), (172, 28)]): p.line(bez(q, 8, False), 5, (176, 58, 78))
+    return p.out()
+@functools.lru_cache(None)
+def qmark(): p = Pad(250, 380, 3); p.text(125, 190, "?", 390, (250, 214, 90), BB, ink=8); return p.out()
+def lay_(im, s, x, foot, h, k=1.):
+    """Sprite s (RGBA) on a float picture, h high, standing at (x, foot), its colours times k."""
+    q = h / s.shape[0]; s = cv2.resize(s, (round(s.shape[1] * q), round(h)), interpolation=cv2.INTER_AREA if q < 1 else cv2.INTER_CUBIC); H, W = s.shape[:2]; X, Y = round(x - W / 2), round(foot - H); a = s[..., 3:].astype(np.float32) / 255; r = im[Y:Y + H, X:X + W]; im[Y:Y + H, X:X + W] = r * (1 - a) + s[..., 2::-1].astype(np.float32) * k * a; return im
+YY2, XX2 = np.mgrid[0:1440, 0:2560].astype(np.float32)
+@functools.lru_cache(None)
+def spot(x, w0=90, w1=330, foot=1330):
+    """Light of a lamp above x: a soft cone and a pool on the floor (0 to 1)."""
+    half = w0 + (w1 - w0) * YY2 / foot; c = 1 / (1 + np.exp(np.clip((np.abs(XX2 - x) - half) / 16, -60, 60))) * (YY2 < foot) * .55; e = ((XX2 - x) / (w1 + 40)) ** 2 + ((YY2 - foot) / 90) ** 2; g = 1 / (1 + np.exp(np.clip((e - 1) * 7, -60, 60))); return np.maximum(cv2.GaussianBlur(c.astype(np.float32), (0, 0), 6), g.astype(np.float32))[..., None]
+def shot2(im, z, cx, cy): k = .75 * z; return cv2.warpAffine(im, np.float32([[k, 0, 960 - 2 * cx * k], [0, k, 540 - 2 * cy * k]]), (1920, 1080), flags=cv2.INTER_AREA if k < .5 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).clip(0, 255).astype(np.uint8)
+def duo(l, kc, kq, u=0.):
+    """First Alexander with light l, the covered one with light kc."""
+    m = 1 / (1 + np.exp((XX2 - 1270) / 70.))[..., None]; im = stage2(1) * (m * l + (1 - m) * kc * .8); im = lay_(im, cloth(), 1640, 1350, 1190, kc); return lay_(im, qmark(), 1640, 1085, 560 + 20 * u, kq)
+def F032(t, d): u = seg(t, .1, .6); r = shot2(duo(.22 + .1 * u, .30 + .16 * u, .55 + .4 * u, osc(t, .8)), 1.03 + .04 * t / d, 640, 360); return label(r, t, "NEXT TIME: 2 ALEXANDERS", y=960, t0=.3, size=100)
+def F033(t, d): u = ease(seg(t, .1, .5)); im = duo(.32 + .75 * u, .30, .62); g = np.exp(-(((XX2 - 840) / 720) ** 2 + ((YY2 - 660) / 720) ** 2))[..., None]; im = im + g * np.float32([20, 46, 60]) * u; return shot2(im, 1.05 + .10 * ease(t / d), 640 - 90 * ease(t / d) + 0, 360)
+def F034(t, d):
+    u = ease(seg(t, .1, .4)); v = ease(seg(t, d * .3, d * .55)); im = stage2(0) * .20; L = spot(1880); im = im * (1 - .25 * L * u) + L * u * np.float32([92, 158, 190]) * .66; im = lay_(im, cloth(), 1350, 1335, 1080, .36); im = lay_(im, qmark(), 1350, 1085, 510, .72)
+    e = ((XX2 - 1880) / 235) ** 2 + ((YY2 - 1288) / 30) ** 2; im = im * (1 - .5 * np.clip(1.3 - e, 0, 1)[..., None]); hop_ = 26 * abs(math.sin(math.pi * min(1, max(0, (t - .45) / .32)))) if .45 < t < .77 else 0; im = lay_(im, ape(), 1880, 1334 - hop_, 620, .25 + .80 * u)
+    r = shot2(im, 1.04 + .16 * v, 800 + 40 * v, 372 + 34 * v); return (r * (1 - ease(seg(t, d - .5, d)))).astype(np.uint8)
