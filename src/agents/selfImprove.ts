@@ -173,7 +173,10 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
   // 31 Dec: what stops a stranger from paying (the Drempelzoeker).
   const barriers = await safe("drempels", async () => { const s = await (await import("./barrier.js")).barrierState(); return (await import("../lib/barrier.js")).barrierFindings(s.items, s.pages); }, []);
 
-  const findings = [...barriers, ...topics, ...talks, ...studied, ...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  // 31 Dec: the holes in the Brain itself (looked for afresh at every read, lib/gaps.ts).
+  const gaps = await safe("gaten", async () => (await import("../lib/gaps.js")).gapFindings(await (await import("./gaps.js")).readGaps(now)), []);
+
+  const findings = [...barriers, ...gaps, ...topics, ...talks, ...studied, ...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
   return { findings, errors };
 }
 

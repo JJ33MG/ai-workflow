@@ -109,4 +109,13 @@ describe.skipIf(!url)("in the database", async () => {
     expect(s.looks).toHaveLength(4);
     expect(prompts.filter((p) => p.purpose === "barrier_weigh").some((p) => p.prompt.includes("Staat nu naast de prijs"))).toBe(true);
   });
+  it("what they found is open at once, and the outcome goes back to them", async () => {
+    const { openFound, settleFound } = await import("../src/agents/found.js");
+    await setSetting(BARRIER_KEY, { looks: [], pages: [], items: [{ id: "b1", businessId: "roadgem", look: "price", at: "a", lastAt: "a", seen: 1, title: "Zeg wat je krijgt", why: "w", quote: "q", page: "p", how: "h", metric: "m", impact: "high", effort: 1 }] });
+    expect((await openFound()).map((f) => f.key)).toContain("barrier:b1");
+    await expect(settleFound("barrier:b1", "done", "")).rejects.toThrow(/gedaan/);
+    await settleFound("barrier:b1", "done", "Staat op de prijspagina");
+    expect((await barrierState()).items[0].outcome).toMatchObject({ status: "done", note: "Staat op de prijspagina" });
+    await expect(settleFound("barrier:b1", "done", "nog eens")).rejects.toThrow(/niet meer open/);
+  });
 });

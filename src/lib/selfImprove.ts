@@ -23,7 +23,7 @@ export type Autonomy = "zelf" | "jarne";
 export type Impact = "high" | "medium" | "low";
 export type ItemStatus = "open" | "doing" | "done" | "dropped";
 export const ITEM_STATUSES: ItemStatus[] = ["open", "doing", "done", "dropped"];
-export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic" | "plotflight" | "overleg" | "research" | "barrier";
+export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic" | "plotflight" | "overleg" | "research" | "barrier" | "gap";
 
 export interface Finding {
   /** Stable dedupe key, e.g. "seo:mkt-roadgem:h1-missing". */

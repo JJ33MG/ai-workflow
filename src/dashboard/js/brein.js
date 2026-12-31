@@ -124,13 +124,15 @@ const clock = (s) => new Date(s).toLocaleString("nl-BE", { weekday: "short", hou
 /** Are the Onderzoeker and the Drempelzoeker at work, and what stops a payment now (31 Dec). */
 async function refreshSteady() {
   try {
-    const { agents, barriers: b } = await api("/api/brein/steady");
+    const { agents, barriers: b, gaps } = await api("/api/brein/steady");
     fill("brein-steady", h("ul", { class: "brein-list" }, agents.map((a) => h("li", {}, h("strong", {}, a.name),
       h("p", { class: "flush" }, a.quiet ? `✕ Viel stil: ${a.quiet}. De bewaker start hem opnieuw.` : a.busy ? "Nu bezig met een ronde." : !a.started ? "Start binnen 20 minuten." : `${a.okAt ? `Laatste ronde klaar: ${clock(a.okAt)}. ` : ""}${a.nextAt ? `Volgende ronde vanaf ${clock(a.nextAt)} (${a.reason}).` : "Volgende ronde binnen 20 minuten."}`),
       h("p", { class: "flush muted" }, `Vandaag ${eur(a.spentCents)} gebruikt; eigen rondes tot ${eur(a.capCents)} per dag.`)))),
       h("h3", {}, "Wat een betaling nu tegenhoudt (vermoeden)"),
       b.open.length ? h("ul", { class: "brein-list" }, b.open.map((x) => h("li", {}, h("strong", {}, `${x.name}: ${x.title}`), h("p", { class: "flush" }, x.why), h("p", { class: "flush" }, `Aanpak: ${x.how}`), h("p", { class: "flush muted" }, `Op de pagina staat: "${x.quote}".${x.seen > 1 ? ` ${x.seen} keer gezien.` : ""}`)))) : h("p", { class: "muted flush" }, "Nog geen ronde klaar."),
-      h("p", { class: "flush muted" }, `${b.looks} keer gekeken als koper, ${b.solved} drempels weggenomen.${b.pages.some((p) => p.fails > 1) ? ` Let op: ${b.pages.filter((p) => p.fails > 1).map((p) => p.url).join(", ")} laadt niet.` : ""}`));
+      h("p", { class: "flush muted" }, `${b.looks} keer gekeken als koper, ${b.solved} drempels weggenomen.${b.pages.some((p) => p.fails > 1) ? ` Let op: ${b.pages.filter((p) => p.fails > 1).map((p) => p.url).join(", ")} laadt niet.` : ""}`),
+      h("h3", {}, "Gaten in de Brain zelf"),
+      gaps.length ? h("ul", { class: "brein-list" }, gaps.map((g) => h("li", {}, h("strong", {}, g.title), h("p", { class: "flush" }, g.problem)))) : h("p", { class: "flush" }, "✓ Geen gaten gevonden."));
   } catch (err) { if (err.message !== "unauthorized") fill("brein-steady", empty(`Laden mislukt: ${err.message}`)); }
 }
 

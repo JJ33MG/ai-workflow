@@ -42,9 +42,9 @@ export const ANGLES = {
 export type Angle = keyof typeof ANGLES;
 /** Jarne, 30 Dec: "de enige waar we echt geld mee kunnen verdienen". */
 export const FOCUS = ["roadgem", "plotflight", "crash-explainer"];
-const PATTERN = [...FOCUS, "other", ...FOCUS, "brain"];
+const PATTERN = [...FOCUS, "brain", ...FOCUS, "other", "brain"];
 
-/** The next subject: the focus businesses three turns out of four, then whichever other one waited longest, then the Brain. */
+/** The next subject: the focus businesses two turns out of three, the Brain itself (its holes) twice in nine, then the other one that waited longest. */
 export function nextTopic(past: { businessId: string | null; angle?: string; at: string }[], active: string[]): { businessId: string | null; angle: Angle } {
   const last = (b: string | null) => past.filter((p) => p.businessId === b).reduce((m, p) => (p.at > m ? p.at : m), "");
   const turn = PATTERN[past.length % PATTERN.length];

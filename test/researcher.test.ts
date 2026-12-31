@@ -28,10 +28,10 @@ describe("his only goal: our own businesses and the Brain (Jarne, 31 Dec)", () =
   const active = ["roadgem", "plotflight", "crash-explainer", "whatif", "games"];
   it("turns by itself: the three focus businesses most, the others and the Brain in between, every angle", () => {
     const past: { businessId: string | null; angle: string; at: string }[] = [];
-    for (let i = 0; i < 32; i++) past.unshift({ ...nextTopic(past, active), at: new Date(Date.UTC(2027, 0, 1, i)).toISOString() });
+    for (let i = 0; i < 36; i++) past.unshift({ ...nextTopic(past, active), at: new Date(Date.UTC(2027, 0, 1, i)).toISOString() });
     const n = (b: string | null) => past.filter((p) => p.businessId === b).length;
     expect([n("roadgem"), n("plotflight"), n("crash-explainer")]).toEqual([8, 8, 8]);
-    expect([n("whatif"), n("games"), n(null)]).toEqual([2, 2, 4]);
+    expect([n("whatif"), n("games"), n(null)]).toEqual([2, 2, 8]);
     expect(new Set(past.filter((p) => p.businessId === "roadgem").map((p) => p.angle)).size).toBe(4);
   });
   it("never picks a stopped business", () => {
