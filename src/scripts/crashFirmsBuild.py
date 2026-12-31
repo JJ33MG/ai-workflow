@@ -1,7 +1,7 @@
 """Builds src/data/usInjuryFirms.json.gz (injury firms) and src/data/usLandFirms.json.gz (land and ranch brokers): US firms with a website, from Overture Maps Places (open data,
 CDLA-Permissive 2.0, https://docs.overturemaps.org). Reads the parquet files over HTTP ranges, nothing large on disk.
 Usage: python3 crashFirmsBuild.py scan <release> <file 0-15> <part> <parts> <outdir>   (several side by side)
-       python3 crashFirmsBuild.py merge <outdir> <out.json.gz> [law | land]
+       python3 crashFirmsBuild.py merge <outdir> <out.json.gz> [law | land | town]
 Only the firm's name, website, town and state are kept; no phone, address line, e-mail or person."""
 import collections, glob, gzip, io, json, random, re, sys, time, urllib.request
 from urllib.parse import urlparse
@@ -37,7 +37,14 @@ SELLS = re.compile(r'\b(brokers?|brokerage|realty|real estate|realtors?|propert(
 NOT = re.compile(r'\b(survey\w*|title|builders?|homes|apartments?|village|estates|community|hoa|engineer\w*|parking|management|storage|law|insurance|mobile|rv|country club|vacation|rentals?)\b', re.I)
 
 
+# 31 Dec: brokers in country towns sell land too, without the word in their name. Only the states whose parcels we draw
+# (DRAWABLE_STATES in lib/plotListing.ts) and towns with at most TOWN_MAX estate firms, so no city or suburb offices.
+DRAWABLE, TOWN_MAX = ('TX', 'FL', 'MT', 'CO'), 12
+town = lambda x: ((x['l'] or '').strip().lower(), (x['r'] or '')[-2:])
+
+
 def wanted(kind, x):
+    if kind == 'town': return x['k'] in ('town', 'land') and x['l'] and SELLS.search(x['n']) and not NOT.search(x['n'])
     if kind == 'land': return x['k'] == 'land' and LAND.search(x['n']) and SELLS.search(x['n']) and not NOT.search(x['n'])
     return x['k'] == 'law' and ('personal_injury' in x['c'] or re.search(r'injury|accident', x['n'], re.I))
 
@@ -58,7 +65,7 @@ def scan(release, i, part, parts, out):
                 t = x['taxonomy'] or {}
                 cat = ' '.join([x['basic_category'] or '', t.get('primary') or '', *(t.get('alternates') or [])])
                 name = (x['names'] or {}).get('primary') or ''
-                kind = 'law' if re.search('attorney|_law|legal_service', cat) else 'land' if 'real_estate' in cat and LAND.search(name) else None
+                kind = 'law' if re.search('attorney|_law|legal_service', cat) else None if 'real_estate' not in cat else 'land' if LAND.search(name) else 'town' if (a.get('region') or '')[-2:] in DRAWABLE else None
                 if x['websites'] and a.get('country') == 'US' and kind:
                     f.write(json.dumps(dict(k=kind, n=name, w=x['websites'][0], c=cat, r=a.get('region'), l=a.get('locality'), o=x['operating_status'], f=x['confidence'] or 0)) + '\n')
 
@@ -68,10 +75,11 @@ def host(w): return re.sub(r'^www\.', '', (urlparse(w if '://' in w else 'https:
 
 def merge(src, out, kind='law'):
     rows, seen = {}, collections.Counter()
+    towns = collections.Counter(town(json.loads(l)) for f in glob.glob(f'{src}/o*.jsonl') for l in open(f)) if kind == 'town' else {}
     for f in sorted(glob.glob(f'{src}/o*.jsonl')):
         for line in open(f):
             x = json.loads(line)
-            if 'closed' in (x['o'] or '') or x['f'] < .5 or not wanted(kind, x): continue
+            if 'closed' in (x['o'] or '') or x['f'] < .5 or not wanted(kind, x) or (kind == 'town' and towns[town(x)] > TOWN_MAX): continue
             h, st = host(x['w']), (x['r'] or '').replace('US-', '')
             if not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}', h) or SHARED.search(h) or not re.fullmatch('[A-Z]{2}', st): continue
             seen[h] += 1
