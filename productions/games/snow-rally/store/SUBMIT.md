@@ -1,13 +1,13 @@
 # Nordlight Rally: CrazyGames submission
 
-Upload `snow-rally.zip` (in this folder; @ZIP@ KB zipped, @RAW@ KB unpacked, @N@ files). HTML5 / WebGL 2 (three.js, bundled). The zip's
+Upload `snow-rally.zip` (in this folder; 309 KB zipped, 885 KB unpacked, 14 files). HTML5 / WebGL 2 (three.js, bundled). The zip's
 `index.html` loads the CrazyGames SDK v3 (`https://sdk.crazygames.com/crazygames-sdk-v3.js`); that is its only outside request. Our own
 site's build has no SDK. Rebuild with `node build.mjs --zip`.
 
 Covers: `cover_landscape_1920x1080.png`, `cover_portrait_800x1200.png`, `cover_square_800x800.png`: a real moment of a race (round 1,
 Aurora Pass: the own car sideways in a snow bend, a rival right behind), drawn by the game at each size from a camera beside the road,
 with only the title added (`tools/cover_shots.mjs`, `tools/cover_plan.json`, `tools/render_covers.mjs`).
-Preview videos: `preview_landscape_1920x1080.mp4`, `preview_portrait_1080x1620.mp4` (@LEN@ s, 30 fps, H.264, no sound, first frame = the
+Preview videos: `preview_landscape_1920x1080.mp4`, `preview_portrait_1080x1620.mp4` (16.7 s, 30 fps, H.264, no sound, first frame = the
 cover, then the start, a jump, a slide past a rival, the jump over the train, the jump over the lava and the finish; the normal picture of
 the game at real speed, played by an automatic driver, without the pause buttons; `tools/make_previews.mjs`). Not in git (mp4s are ignored): they go
 on the video server, the links are in `games.json` and on the Games page.
@@ -15,7 +15,7 @@ on the video server, the links are in `games.json` and on the Games page.
 ## Form answers (in the order of the portal's screens as we saw them on 15 Dec)
 
 ### Screen 0: "Before you submit" checklist
-- Loads and plays in desktop Chrome within 20 seconds, no errors: tick (first load @FIRST@ KB; tested in Chromium in a sandboxed iframe on another site).
+- Loads and plays in desktop Chrome within 20 seconds, no errors: tick (first load 826 KB; tested in Chromium in a sandboxed iframe on another site).
 - Tested and works on mobile, or it's marked desktop only: tick (Jarne played it on a phone on 30 Dec; steering and the brake pedals are good).
 - Default language is English: tick (English only).
 - The first minute makes it clear what to do: tick (three steps on the front page, the controls under them, one button to drive).
@@ -87,7 +87,7 @@ Hold a pedal in a bottom corner to brake.
 - Marketing creatives URL: **leave empty**
 - Cover images (title in the middle, clear of the label zone top-left):
   Landscape 16:9 `cover_landscape_1920x1080.png`, Portrait 2:3 `cover_portrait_800x1200.png`, Square 1:1 `cover_square_800x800.png`
-- Preview videos (@LEN@ s, MP4, no sound): Landscape `preview_landscape_1920x1080.mp4`, Portrait `preview_portrait_1080x1620.mp4`
+- Preview videos (16.7 s, MP4, no sound): Landscape `preview_landscape_1920x1080.mp4`, Portrait `preview_portrait_1080x1620.mp4`
 - Mobile orientation: **both** (portrait and landscape). If only one can be picked: **Landscape**.
 - Submit.
 
