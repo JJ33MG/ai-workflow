@@ -331,6 +331,7 @@ function hud(dt) {
   if (state !== "race" && state !== "count") return; mini.draw(me, rivals); if ((hudT -= dt) > 0) return; hudT = 0.045;
   set("p", String(place)); set("time", formatTime(time)); set("lap", quali ? "Qualifying" : T.loop ? `Lap ${lapShown}/${T.laps}` : ""); set("v", String(Math.round(me.speed * 3.6)));
   const on = Math.round(clamp(me.rpm, 0, 1.06) * 14); [...$("rev").children].forEach((e, i) => e.classList.toggle("on", i < on));
+  if (state === "race" && !phone && !touchSeen && time > 1.5 && time < 20 && !me.gas && me.speed < 0.5 && flashT < 0.3) flash(`Hold the up arrow or ${letters[0]} to drive`); // clicked Season without reading the keys
   const at = (s) => clamp((s - T.start) / ((quali ? quali.end : T.finish) - T.start), 0, 1) * 100 + "%"; dots.forEach((d) => { d.style.display = quali ? "none" : ""; }); $("line").firstElementChild.style.width = at(me.s); rivals.forEach((a, i) => (dots[i].style.left = at(a.s)));
   if (quali) { // the time to beat for one place better, and how far off you are here
     const l = [...quali.runs].sort((a, b) => a.time - b.time), aim = l[Math.max(0, place - 2)], e = $("delta"), d = time - timeAt(aim, me.s, T.start); set("beat", `${place > 1 ? "To beat" : "Next best"} ${formatTime(aim.time)}`); if (time > 2) { set("delta", formatDelta(d)); e.className = "on " + (d < 0 ? "up" : "down"); }

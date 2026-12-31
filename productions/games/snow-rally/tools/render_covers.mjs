@@ -1,0 +1,5 @@
+// Puts the title on the frames of tools/cover_shots.mjs. node tools/render_covers.mjs frame.png out.png w h [frame out w h ...]
+import { chromium } from "./pw.mjs"; import { readFileSync } from "node:fs"; import path from "node:path";
+const here = path.dirname(new URL(import.meta.url).pathname), a = process.argv.slice(2), uri = (f, t) => `data:${t};base64,${readFileSync(f).toString("base64")}`, tpl = readFileSync(path.join(here, "../store/cover_template.html"), "utf8").replace("__FONT__", uri(path.join(here, "../assets/barlow-condensed-latin-700-italic.woff2"), "font/woff2")), b = await chromium.launch();
+while (a.length >= 4) { const [f, out, w, h] = a.splice(0, 4), p = await b.newPage({ viewport: { width: +w, height: +h } }); await p.setContent(tpl.replace("__SHOT__", uri(f, "image/png"))); await p.evaluate(async () => { await document.fonts.load("italic 700 50px T"); await document.fonts.ready; await document.querySelector("img").decode(); }); await p.screenshot({ path: out }); await p.close(); console.log(out); }
+await b.close();
