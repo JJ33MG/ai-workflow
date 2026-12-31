@@ -489,3 +489,117 @@ def memory(c, day):
     c.save(); c.translate(872, 580); c.rotate(5); c.drawPath(rrect(-104, -84, 112, 96, 16), soft((30, 14, 40), 120, 9)); shape(c, rrect(-104, -90, 104, 86, 16), (255, 253, 246)); c.save(); c.clipPath(rrect(-104, -90, 104, 86, 16), doAntiAlias=True); c.drawRect(skia.Rect.MakeLTRB(-104, -90, 104, -44), fill((214, 70, 60))); c.restore(); c.drawLine(-104, -44, 104, -44, pen(5)); c.drawPath(rrect(-104, -90, 104, 86, 16), pen(OL)); text(c, day, 0, 48, 86)
     for q in (-52, 52): c.drawLine(q, -104, q, -74, pen(12))
     c.restore()
+
+# ---------- the football pitch, the ball, the phone ----------
+def _sky(sun):
+    def f(c):
+        p = skia.Paint(); p.setShader(lin((0, 0), (0, 1080), [rgb((112, 186, 230)), rgb((224, 240, 236))] if sun else [rgb((158, 190, 220)), rgb((236, 234, 222))])); c.drawRect(skia.Rect.MakeLTRB(-700, -600, 1800, 1200), p)
+        if sun: c.drawCircle(150, 520, 150, soft((255, 240, 170), 150, 50)); c.drawCircle(150, 520, 62, fill((255, 232, 130)))
+        for x, y, k in ((420, 560, 1.0), (880, 480, 1.25), (-120, 700, .9), (1230, 660, 1.0)):
+            for dx, dy, q in ((-70, 8, 44), (-20, -16, 58), (44, -4, 50), (92, 14, 34)): c.drawCircle(x + dx * k, y + dy * k, q * k, fill((255, 255, 255) if sun else (214, 220, 230), 235))
+            c.drawRect(skia.Rect.MakeLTRB(x - 108 * k, y + 14 * k, x + 122 * k, y + 50 * k), fill((255, 255, 255) if sun else (214, 220, 230), 235))
+        for x, w, h, col in ((-330, 230, 190, (232, 178, 140)), (60, 210, 170, (214, 142, 122)), (880, 240, 190, (236, 196, 146)), (1190, 230, 170, (206, 150, 140))):
+            shape(c, rrect(x, 1070 - h, x + w, 1090, 4), col, ol=5); q = poly([(x - 18, 1072 - h), (x + w / 2, 978 - h), (x + w + 18, 1072 - h)]); c.drawPath(q, fill((168, 88, 82))); c.drawPath(q, pen(5))
+            for i in (0, 1): shape(c, rrect(x + 34 + i * (w - 122), 1112 - h, x + 88 + i * (w - 122), 1170 - h, 5), (196, 222, 232), ol=4.5)
+        G = (98, 160, 96) if sun else (96, 150, 100)
+        for x, k in ((-420, 1.1), (-60, .95), (330, 1.15), (520, .85), (760, 1.1), (1110, 1.0), (1460, 1.1)):
+            c.drawLine(x, 1090, x, 960, pen(34)); c.drawLine(x, 1090, x, 960, pen(22, WOOD2))
+            shape(c, curve([(x + 104 * k * math.cos(a * math.pi / 5) * (1 + .09 * (a % 2)), 902 + 112 * k * math.sin(a * math.pi / 5) * (1 + .09 * (a % 2))) for a in range(10)], True), G, shade=.3)
+        shape(c, rrect(-700, 1038, 1800, 1110, 20), dark(G, .16), ol=5)
+    return f
+def _sky1(c): _sky(True)(c)
+def _sky2(c): _sky(False)(c)
+def _grass(sun):
+    def f(c):
+        A, B = ((132, 194, 98), (116, 178, 86)) if sun else ((126, 180, 100), (110, 164, 88))
+        c.drawRect(skia.Rect.MakeLTRB(-900, 1096, 2000, 2700), fill(A)); ys = [1096, 1140, 1200, 1284, 1400, 1560, 1780, 2080, 2500]
+        for i in range(0, 8, 2): c.drawRect(skia.Rect.MakeLTRB(-900, ys[i], 2000, ys[i + 1]), fill(B))
+        c.drawLine(-900, 1096, 2000, 1096, pen(5)); r = random.Random(11)
+        c.drawLine(-900, 1306, 2000, 1306, pen(11, (250, 252, 244)))                                                          # the goal line
+        for i in range(150):
+            y = 1120 + 1300 * r.random() ** 1.5; x = r.uniform(-500, 1600); k = .4 + (y - 1100) / 700
+            for a in (-7, 0, 7): c.drawLine(x + a * .5 * k, y, x + a * k, y - 15 * k, pen(3.4 * k ** .5, dark(B, .26)))
+        for i in range(34):
+            y = 1330 + 1000 * r.random(); x = r.uniform(-400, 1500); k = .4 + (y - 1100) / 700; [c.drawCircle(x + 6 * k * math.cos(q * 1.257), y + 6 * k * math.sin(q * 1.257), 4.2 * k, fill((255, 255, 250))) for q in range(5)]; c.drawCircle(x, y, 3.6 * k, fill((250, 200, 60)))
+        if not sun:
+            for x, y, w in ((300, 1580, 210), (760, 1660, 170), (120, 1760, 190)): c.drawPath(curve([(x - w, y), (x - w * .5, y - 26), (x + w * .3, y - 20), (x + w, y + 4), (x + w * .4, y + 28), (x - w * .6, y + 24)], True), fill((134, 104, 78))); c.drawOval(skia.Rect.MakeLTRB(x - w * .5, y - 9, x + w * .4, y + 9), fill((166, 142, 120)))
+    return f
+def _grass1(c): _grass(True)(c)
+def _grass2(c): _grass(False)(c)
+def far_kid(c, x, y, k, shirt, t, run=0.0, face=1, hair=HAIR, seed=0):
+    """A small child far away on the pitch; run 0-1 = running."""
+    c.save(); c.translate(x, y); c.scale(k * face, k); u = t * 11 + seed; s, o = math.sin(u) * run, math.cos(u) * run; b = -10 * abs(o)
+    c.drawOval(skia.Rect.MakeLTRB(-60, -10, 70, 14), soft((30, 40, 30), 110, 8))
+    for q in (s, -s): p = curve([(0, -88 + b), (20 * q + 12 * run, -46 + b * .5), (52 * q, -8 - 16 * max(0, -q) * run)]); c.drawPath(p, pen(20)); c.drawPath(p, pen(9, (72, 78, 110))); c.drawLine(52 * q - 4, -7 - 16 * max(0, -q) * run, 52 * q + 18, -7 - 16 * max(0, -q) * run, pen(17))
+    for q in (s, -s): c.drawPath(curve([(4, -164 + b), (-34 * q - 8, -130 + b), (-46 * q + 22, -112 + b)]), pen(11))
+    shape(c, curve([(-26, -178 + b), (26, -178 + b), (38, -90 + b), (0, -82 + b), (-38, -90 + b)], True), shirt); shape(c, oval(6, -222 + b, 52, 52), SKIN)
+    shape(c, curve([(-48, -216 + b), (-46, -262 + b), (4, -286 + b), (54, -258 + b), (56, -236 + b), (16, -248 + b), (-22, -240 + b), (-30, -206 + b)], True), hair, ol=5)
+    for ex in (14, 36): c.drawOval(skia.Rect.MakeLTRB(ex - 5, -228 + b, ex + 5, -210 + b), fill(INK))
+    c.restore()
+def keeper(c, x, y, k, t, look=0.0, shirt=(222, 92, 84)):
+    """The goalkeeper: sits in the grass and looks at a daisy. look 0-1 = lifts his head at last."""
+    c.save(); c.translate(x, y); c.scale(k, k); c.drawOval(skia.Rect.MakeLTRB(-80, -14, 100, 16), soft((30, 40, 30), 120, 9))
+    for sx in (0, 26): p = curve([(4 + sx * .3, -26), (50 + sx, -56), (76 + sx, -10)]); c.drawPath(p, pen(26)); c.drawPath(p, pen(14, (72, 78, 110))); c.drawLine(74 + sx, -9, 96 + sx, -9, pen(20))
+    shape(c, curve([(-26, -120), (28, -118), (42, -24), (0, -8), (-42, -22)], True), shirt); hy, hx, a = -162 - 10 * look, 14 - 8 * look, 18 - 22 * look
+    c.save(); c.translate(hx, hy); c.rotate(a); shape(c, oval(0, 0, 54, 54), SKIN); shape(c, curve([(-55, 8), (-54, -34), (-6, -66), (46, -44), (54, -18), (14, -30), (-24, -22), (-34, 14)], True), (150, 96, 58), ol=5)
+    for ex in (10, 34): c.drawOval(skia.Rect.MakeLTRB(ex - 5.5, -8 - 3 * look, ex + 5.5, 11 + 3 * look), fill(INK))
+    c.drawPath(curve([(12, 24), (24, 30 - 4 * look), (36, 22)]), pen(5)); c.restore()
+    p = curve([(8, -100), (40, -74), (74, -92)]); c.drawPath(p, pen(12)); c.drawLine(76, -92, 82, -124, pen(5, (70, 130, 70))); [c.drawCircle(82 + 9 * math.cos(q * 1.257 + .3), -130 + 9 * math.sin(q * 1.257 + .3), 7.4, fill(INK)) for q in range(5)]; [c.drawCircle(82 + 9 * math.cos(q * 1.257 + .3), -130 + 9 * math.sin(q * 1.257 + .3), 5.4, fill((255, 255, 250))) for q in range(5)]; c.drawCircle(82, -130, 5, fill((250, 200, 60))); c.drawCircle(78, -92, 11, fill(INK)); c.drawCircle(78, -92, 7, fill(SKIN)); c.restore()
+GOAL = (500, 906, 1040, 1300)          # left, top, right, ground
+def goal(c, hit=None, u=0.0):
+    """Seen from the front. hit = where something flew into the net, u = seconds since then: the net bulges and swings back."""
+    x0, y0, x1, y1 = GOAL; a = 0 if hit is None or u < 0 else 58 * math.exp(-u * 3.4) * abs(math.cos(u * 9)) + 10 * clamp(u * 9)
+    def at(x, y):
+        x, y = x + (770 - x) * .10 * clamp((y - y0) / 300), y - 10 * math.sin(math.pi * (x - x0) / (x1 - x0)) * clamp((y1 - y) / 380)
+        if a: dx, dy = hit[0] - x, hit[1] - y; g = math.exp(-(dx * dx + dy * dy) / 15000); d = math.hypot(dx, dy) or 1; x += dx / d * min(d, a * g); y += dy / d * min(d, a * g) - .25 * a * g
+        return x, y
+    c.drawRect(skia.Rect.MakeLTRB(x0, y0, x1, y1), fill((60, 90, 80), 34))
+    for w, col, al in ((5.4, (74, 96, 104), 120), (2.6, (255, 255, 255), 245)):
+        for i in range(13): x = x0 + i * (x1 - x0) / 12; c.drawPath(curve([at(x, y0 + j * (y1 - y0 - 8) / 9) for j in range(10)]), pen(w, col, al))
+        for j in range(9): y = y0 + (j + .5) * (y1 - y0) / 9; c.drawPath(curve([at(x0 + i * (x1 - x0) / 12, y) for i in range(13)]), pen(w, col, al))
+    f = poly([(x0, y1), (x0, y0), (x1, y0), (x1, y1)], False); c.drawOval(skia.Rect.MakeLTRB(x0 - 30, y1 - 9, x0 + 40, y1 + 11), soft((30, 40, 30), 120, 5)); c.drawOval(skia.Rect.MakeLTRB(x1 - 30, y1 - 9, x1 + 40, y1 + 11), soft((30, 40, 30), 120, 5))
+    c.drawPath(f, pen(29)); c.drawPath(f, pen(17, (252, 252, 250))); c.drawLine(x0 + 4, y0 + 5, x1 - 4, y0 + 5, pen(4, (200, 206, 220)))
+def football(c, x, y, ang=0, k=1.0, shadow=None):
+    """shadow = the height of the ground under it."""
+    if shadow is not None: h = clamp(1 - (shadow - y - 34 * k) / 330); c.drawOval(skia.Rect.MakeLTRB(x - 40 * k * (.6 + .4 * h), shadow - 9 * k, x + 46 * k * (.6 + .4 * h), shadow + 10 * k), soft((26, 40, 30), 150 * h, 5))
+    c.save(); c.translate(x, y); c.scale(k, k); b = oval(0, 0, 36, 36); shape(c, b, (252, 252, 252), ol=0, shade=.2); c.save(); c.clipPath(b, doAntiAlias=True); c.rotate(ang)
+    pent = lambda q, r, a0: poly([(q[0] + r * math.cos(a0 + i * 1.2566), q[1] + r * math.sin(a0 + i * 1.2566)) for i in range(5)])
+    c.drawPath(pent((0, 0), 13.5, -1.571), fill(INK))
+    for i in range(5): a = -1.571 + i * 1.2566; c.drawLine(13 * math.cos(a), 13 * math.sin(a), 27 * math.cos(a), 27 * math.sin(a), pen(3.4)); c.drawPath(pent((35 * math.cos(a), 35 * math.sin(a)), 12, a + math.pi), fill(INK))
+    c.restore(); c.drawPath(b, pen(5.6 / max(.6, k) ** .5)); c.restore()
+def pitch_layers(c, cam, t, actors, sun=True, kids=True):
+    """The place without its light (also what the phone filmed: see film() in s3e5)."""
+    layer(c, cam, .55, lambda c: c.drawPicture(_cached(_sky1 if sun else _sky2)))
+    def ground(c):
+        c.drawPicture(_cached(_grass1 if sun else _grass2))
+        if kids:
+            for x, v, col, h, s in ((90, 26, (222, 92, 84), (150, 96, 58), 0), (330, -20, (250, 200, 52), (60, 44, 46), 2)): far_kid(c, x + v * math.sin(t * .8 + s) * 2, 1188 + 8 * s, .42, col, t, 1, 1 if v * math.cos(t * .8 + s) > 0 else -1, h, s)
+    layer(c, cam, .86, ground); layer(c, cam, 1.0, actors)
+def pitch(c, cam, t, actors, sun=True, kids=True, front=None):
+    pitch_layers(c, cam, t, actors, sun, kids)
+    if front: layer(c, cam, 1.3, front)
+    if sun: grade(c, tint=(255, 251, 234), amb=(196, 184, 190), pool=(480, 760), rad_=1250, glow=.13, vig=.34)
+    else: grade(c, tint=(252, 249, 242), amb=(178, 176, 198), pool=(520, 800), rad_=1250, glow=.06, vig=.34)
+CASE = (70, 92, 148)
+def phone(c, x, y, ang=0, k=1.0, screen=None, sq=1.0, glow=0.0):
+    """Upright, 96 x 176 at k 1. screen(c) draws the picture on a canvas of 1080 x 1920; without it we see the back: the lens and
+    Finn's star. sq < 1 = turned away from us; glow = its light in a dark room."""
+    c.save(); c.translate(x, y); c.rotate(ang); 
+    if glow: c.drawCircle(0, 0, 100 * k, soft((190, 220, 255), 150 * glow, 34 * k))
+    c.scale(k * sq, k); o = OL / max(1, k) ** .8 if k > 1.5 else OL; b = rrect(-48, -88, 48, 88, 14); shape(c, b, CASE, ol=o)
+    if screen:
+        s = rrect(-42, -75, 42, 75, 6); c.save(); c.clipPath(s, doAntiAlias=True); c.translate(-42, -75); c.scale(84 / 1080, 150 / 1920); screen(c); c.restore(); c.drawPath(poly([(-42, -20), (-42, -75), (4, -75)]), fill((255, 255, 255), 30)); c.drawPath(s, pen(o * .6)); c.drawCircle(0, -81.5, 2.2, fill(INK))
+    else: shape(c, rrect(-40, -80, -6, -40, 9), dark(CASE, .3), ol=4); c.drawCircle(-23, -68, 7.5, fill(INK)); c.drawCircle(-23, -51, 7.5, fill(INK)); c.drawCircle(-25, -70, 2.6, fill((210, 230, 255))); c.drawCircle(-25, -53, 2.6, fill((210, 230, 255))); star(c, 8, 28, 24, ol=4)
+    c.restore()
+def thumb(c, x, y, ang, k=1.0):
+    """A thumb in front of a lens: far too big and a little pink. The tip is at x, y; it comes in along ang."""
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); q = curve([(0, 0), (-30, -118), (-150, -176), (-330, -168), (-620, -190), (-620, 190), (-330, 172), (-150, 170), (-34, 116)], True); c.drawPath(q, soft((60, 24, 50), 130, 22)); shape(c, q, (255, 226, 214), ol=13, shade=.16)
+    shape(c, curve([(-34, 0), (-52, -74), (-120, -96), (-196, -82), (-212, 0), (-196, 82), (-120, 96), (-52, 74)], True), (255, 206, 200), ol=9, shade=.1); c.drawPath(curve([(-66, -46), (-104, -66), (-150, -62)]), pen(12, (255, 255, 255), 220))
+    for o in (0, 34): c.drawPath(curve([(-330 - o, -70), (-346 - o, 0), (-330 - o, 70)]), pen(8, (206, 150, 150)))
+    c.restore()
+def handbag(c, x, y, k=1.0, front=False, col=(206, 118, 88)):
+    """Mum's bag on her shoulder: the back edge first, then with front=True over whatever goes in."""
+    c.save(); c.translate(x, y); c.scale(k, k)
+    if not front: shape(c, oval(0, -70, 74, 17), (92, 50, 48))
+    else: p = curve([(-74, -70), (-86, 10), (-70, 52), (0, 60), (70, 52), (86, 10), (74, -70), (0, -54)], True); shape(c, p, col); c.drawPath(curve([(-74, -46), (0, -30), (74, -46)]), pen(4, dark(col, .45))); shape(c, oval(0, -18, 12, 12), (240, 206, 120), ol=4.5)
+    c.restore()

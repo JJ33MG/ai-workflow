@@ -195,8 +195,12 @@ def shoe(c, x, y, face, col, lift=0.0):
     shape(c, p, col); c.drawLine(-24, -4, 45, -4, pen(5, (250, 246, 238))); c.drawLine(-26, 0, 46, 0, pen(4.5))
     c.drawLine(6, -27, 14, -17, pen(3.4, (255, 255, 255))); c.restore()
 
+def sock(c, x, y, face, lift=0.0):
+    c.save(); c.translate(x, y); c.rotate(lift * face); c.scale(face, 1)
+    shape(c, curve([(-17, -34), (9, -34), (14, -20), (36, -15), (41, -4), (16, 0), (-16, 0), (-22, -14)], True), (250, 246, 238)); c.drawPath(curve([(26, -17), (30, -8), (27, -1)]), pen(6, (214, 70, 60))); c.drawLine(-15, -27, 9, -27, pen(5, (214, 70, 60))); c.restore()
+
 def draw_person(c, A, p, t, defer=None):
-    """Draws one member of the family. defer="L"/"R": that arm is not drawn but returned as a function (hugs, tables)."""
+    """Draws one member of the family. defer="L"/"R" (or "LR", both): that arm is not drawn but returned as a function (hugs, tables)."""
     who, s, k = A.who, SPEC[A.who], A.scale
     c.save(); c.translate(p["x"], p["y"]); c.scale(k, k)
     toL = lambda q: ((q[0] - p["x"]) / k, (q[1] - p["y"]) / k)
@@ -245,7 +249,7 @@ def draw_person(c, A, p, t, defer=None):
         head_axes(); sw = p["sway"]
         shape(c, curve([(-104, -20), (-112, 70), (-104 + sw, 172), (-40 + sw, 186), (40 + sw, 186), (104 + sw, 172), (112, 70), (104, -20)], True), HAIR); c.restore()
     back = "R" if T >= 0 else "L"; front = "L" if T >= 0 else "R"
-    if abs(T) > .12 and defer != back: draw_arm(back)
+    if abs(T) > .12 and back not in (defer or ""): draw_arm(back)
     # --- legs (behind the garment; in front of it when somebody sits with the knees up)
     def draw_legs():
         for q in ((back, front)):
@@ -256,7 +260,8 @@ def draw_person(c, A, p, t, defer=None):
             c.drawPath(path, pen(13)); lw = s["w"] + 7
             tube(c, part(path, 0, .60 if s["shorts"] else .95), lw, s["pants"])
             if s["shorts"]: c.drawPath(part(path, .86, .99), pen(19)); c.drawPath(part(path, .87, .99), pen(11, (250, 246, 238)))
-            shoe(c, e[0], e[1] + 26, face if abs(T) > .1 else sd, s["shoe"], p.get("pitch" + q, 0))
+            if p.get("sock" + q): sock(c, e[0], e[1] + 26, face if abs(T) > .1 else sd, p.get("pitch" + q, 0))       # the shoe is somewhere else
+            else: shoe(c, e[0], e[1] + 26, face if abs(T) > .1 else sd, s["shoe"], p.get("pitch" + q, 0))
     if not p.get("sit"): draw_legs()
     # --- torso: a real garment, shaded, with folds that follow the bend
     c.save(); c.translate(*hip); c.rotate(p["lean"])
@@ -278,15 +283,15 @@ def draw_person(c, A, p, t, defer=None):
         for i in range(7): c.drawLine(-hem + 22 + i * 24, -tor * .8 + (i * 53 % 120), -hem + 18 + i * 24, -tor * .8 + (i * 53 % 120) + 20, pen(3.4, (210, 228, 244), 170))
     c.restore(); c.drawPath(P, pen(OL)); c.restore()
     if p.get("sit"): draw_legs()
-    if abs(T) <= .12 and defer != back: draw_arm(back)
+    if abs(T) <= .12 and back not in (defer or ""): draw_arm(back)
     # --- head
     n0 = body(0, -tor + 8); c.drawLine(n0[0], n0[1], hc[0], hc[1] + r * .8, pen(26)); c.drawLine(n0[0], n0[1], hc[0], hc[1] + r * .8, pen(14, SKIN2))
     head_axes(); draw_head(c, who, p, t); c.restore()
     out = None
-    if defer != front: draw_arm(front)
+    if front not in (defer or ""): draw_arm(front)
     if defer:
         mat = c.getTotalMatrix()
-        def out(cc): cc.save(); cc.setMatrix(mat); draw_arm(defer); cc.restore()
+        def out(cc): cc.save(); cc.setMatrix(mat); [draw_arm(q) for q in (back, front) if q in defer]; cc.restore()
     c.restore()
     W_ = lambda q: (p["x"] + q[0] * k, p["y"] + q[1] * k)
     return {"head": W_(hc), "L": W_(arms["L"][2]), "R": W_(arms["R"][2]), "arm": out, "pose": p, "r": r * k}

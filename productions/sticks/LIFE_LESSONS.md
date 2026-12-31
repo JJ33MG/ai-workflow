@@ -3,7 +3,7 @@
 Jarne, 29 Dec 2026: better-dressed stick figures, text bars on top, slightly 3D, better arms; and life lessons in a family
 instead of a family story line. Anyone may be the one who gets it wrong: Mum, Dad, the child, Grandma, the dog.
 Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing),
-`s3e3_watch.py` (Finn, Grandpa's watch), `s3e4_homework.py` (Biscuit, and Finn's old fibs).
+`s3e3_watch.py` (Finn, Grandpa's watch), `s3e4_homework.py` (Biscuit, and Finn's old fibs), `s3e5_goal.py` (Mum, the filmed goal).
 
 ## Format
 1. **35-55 seconds**, 1080x1920, 30 fps, 10-13 shots.
@@ -51,6 +51,12 @@ Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry
 - **Places**: Grandpa's workshop by day and night (`workshop(..., night=True)`), kitchen, under the table, street, living room (`living`, with `wall=` for frames), hallway (`hallway`). Things: `paper`
   with a drawing, `paper_ball`, `frame`, `crayon_box`, `basket`, `mug`, `car`, `watch`, `floor_watch`, `pocket` (stretches with its weight),
   `torch`, homework (`sheet_home`, `sheet_blank`, `scrap`, `paper_hat`), Dad's `sheet_list`, `cake_plate`, `cream` (cake on a face), `birdhouse`, `splash(..., hit=x)` (stops on whoever stands at x).
+- **Football pitch** (`pitch(..., sun=False)` = overcast second day, `coat=COAT` on Mum shows it is another day): `goal(c, hit, u)` (the net bulges
+  at `hit`), `football`, `keeper` (sits with a daisy), `far_kid`. **Phone**: `phone` (back with a star, or a live `screen`), `thumb`, `handbag`
+  (back first, then `front=True` over what goes in). `sockL/sockR=1` = a foot without its shoe. `defer="LR"` = draw both arms later.
+- **Raised arms of a grown-up**: `eL=-1, eR=1` with hands at +-165,-115. The other elbow side lays the arm across the face (only Finn's short arms
+  can take it). **Arms hanging down**: Finn's hands at +-62,166; at 126 he stands with his hands on his hips.
+- **Friendly brows**: `bi` about .7-.8 with a smile. `bi` .2-.3 with a high `bo` looks sly.
 
 ## Checklist (everything twice)
 - [ ] Hook line is the event, in the first second; five hooks written in the episode's docstring
@@ -75,7 +81,7 @@ A new episode = LINES (voice), one function per shot, SHOTS (order and air). Cop
 | # | Who gets it wrong | Title (= first line) | Moment | Lesson, shown |
 |---|---|---|---|---|
 | 1 | Dad | Dad said "in a minute" eleven times. | Finn counts them on the fridge; Dad finds the tally, then Finn says "in a minute" back | A minute is long when you are small |
-| 2 | Mum | Mum missed my goal. She was filming it. | The phone shows only grass; next match the phone stays in her bag | Look with your eyes |
+| 2 | Mum | Mum missed my goal. She was filming it. (MADE, s3e5) | The phone shows only grass; next match the phone stays in her bag | Look with your eyes |
 | 3 | Dad | Dad cheated at snakes and ladders. | He lets Finn win, Finn notices and is hurt; they play again for real and Finn loses, happily | Being taken seriously beats winning |
 | 4 | Finn | I told Dad I hated him. | He still cuts the crusts off next morning; Finn puts a note in Dad's lunch | Love does not stop when you are angry |
 | 5 | Grandma | Grandma called me by Dad's name. | Finn corrects her, sees her face, next time he just answers | Sometimes kind is better than right |
@@ -106,6 +112,13 @@ dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnig
 - Under 60: "We took 47 photos for one family picture." 18, "I forgot my one line in the school play" 21, "I got lost in the supermarket" 57: the whole family or the child alone, embarrassment instead of closeness.
 - So: put one parent (or Grandpa) and the child in the title, and the thing nobody said. Test it on the next six and compare at 48 hours.
 - The first Short in the new style (S3E1, online 29 Dec 19:45) showed 0 views after 6 hours; it is public. Judge at 48 hours (31 Dec 19:45), not before.
+
+**Read again 31 Dec, 02:23 Prague (channel 7,693 views, 9 subscribers):**
+- Past 48 hours: "Mum cried more than me on my first day of school." 1,220 views, 27 likes, 60% watched on average, 96% of views from the Shorts
+  feed. It had 1,212 at 31 hours, so it stopped growing within the first day and a half. One video, no rule yet.
+- NOT at 48 hours, so no conclusion: S3E2 "Dad laughed at my drawing." (`direct`) 1,027 views and 7 likes after 6.6 hours; S3E1 "Mum shouted at me.
+  About a spoon." (`story`) 2 views after 30.6 hours, although public. Both are the new style, so the style alone does not explain the gap.
+  Read S3E1 on 31 Dec after 19:45 and S3E2 on 1 Jan after 19:45.
 
 ## Running test: which opening works (30 Dec to 5 Feb 2027, decided in the Overleg of 29 Dec)
 - New episodes alternate. **Even numbers open direct**: the event itself happens on screen in second one (it falls, breaks, is
