@@ -454,6 +454,13 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: other.id } })).status).toBe("invalid");
   });
 
+  it("plans nothing on a day without mail (31 Dec 2026: the page promised 45)", async () => {
+    await ready({ boxes: 1 });
+    const v = await cs.sendingView(new Date("2026-12-31T15:00:00Z"));
+    expect(v.plannedToday).toBe(0);
+    expect(v.chart.find((d) => d.day === "2027-01-01")!.planned).toBe(0);
+    expect(v.chart.find((d) => d.day === "2027-01-04")!.planned).toBeGreaterThan(0);
+  });
   it("the gate says WHY a mailbox stopped, and the dashboard view shows the bounces with the provider's reason (domain only)", async () => {
     await ready({ boxes: 1 });
     const box = await db.crashMailbox.findFirstOrThrow();

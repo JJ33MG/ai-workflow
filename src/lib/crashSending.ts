@@ -689,7 +689,7 @@ export async function sendingView(now = new Date()) {
   for (const r of sentRows) sentBy[dayKey(r.at.getTime())] = (sentBy[dayKey(r.at.getTime())] ?? 0) + 1;
   const chart = days.map((t) => {
     const plan = dailyPlan(boxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: m.enabled && !!m.warmupStart })), new Date(t + 12 * 3600_000), c);
-    return { day: dayKey(t), planned: Object.values(plan).reduce((a, b) => a + b, 0), sent: sentBy[dayKey(t)] ?? 0, today: t === start };
+    return { day: dayKey(t), planned: isOffDay(new Date(t + 12 * 3600_000), "UTC") ? 0 : Object.values(plan).reduce((a, b) => a + b, 0), sent: sentBy[dayKey(t)] ?? 0, today: t === start };
   });
   // Today's queue: approved e-mails, whether their country allows them and whether it is working time there now.
   const approved = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 200 });
