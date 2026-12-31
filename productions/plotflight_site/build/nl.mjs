@@ -141,7 +141,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
   </picture>
   <div class="tag"><b>Voorbeeld</b>${EXNL[HERO_NL].place}<br>${EXNL[HERO_NL].size}</div>
   <div class="copy"><div class="wrap">
-    <h1>Uw grond of woning<br>van boven.<br><i>Binnen&nbsp;24&nbsp;uur per&nbsp;mail.</i></h1>
+    <h1>Uw grond of woning<br>van boven.<br><i>Per mail, 24&nbsp;uur na&nbsp;betaling.</i></h1>
     <div class="side"><span class="fast">Geen drone · geen plaatsbezoek</span>Een foto vanaf de straat toont gras. Onze 3D-video toont waar de grens loopt, hoe het terrein ligt en welke weg erlangs gaat. Met een feitenfiche waarop bij elk feit de bron staat.
       <div class="btns">${landBtn}${previewBtn}</div>
       <p class="sub">Vlaanderen en Nederland · u betaalt pas na onze controle · prijs in Amerikaanse dollar${IF(`<br>Verkoopt u een huis? <a href="${HOUSE_PAGES.nl}">Wij tonen het ook van binnen</a>, met uw foto's`)}</p></div>
@@ -360,7 +360,7 @@ ${IF(`        ${houseLive && houseFields(true)}\n`)}        <div class="full" id
         <div class="hp" aria-hidden="true"><label for="f-web">Laat dit leeg</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="full"><label class="check" for="f-consent"><input id="f-consent" name="consent" type="checkbox" required><span>U mag mij mailen over deze aanvraag. (We gebruiken uw gegevens alleen daarvoor; lees onze <a href="/nl/privacy" style="color:var(--gold)">privacyverklaring</a>.)</span></label></div>
         <div class="full submitrow"><button class="btn" type="submit" id="f-submit">Verstuur mijn bestelling</button><span class="total" id="f-total" aria-live="polite" data-symbol="${P.symbol}"></span></div>
-        <div class="full"><p class="hint" id="f-paynote">Er wordt nu niets aangerekend: u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><p class="hint">Lukt het formulier niet? Mail ons op <span style="user-select:all;color:var(--sand)">${SITE.email}</span>.</p></div>
+        <div class="full"><p class="hint" id="f-paynote">Er wordt nu niets aangerekend: u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><p class="hint"><b>Wie zit hierachter?</b> ${SITE.name} is van ${SITE.operator} in Praag, Tsjechië. U betaalt op een beveiligde pagina van Stripe, en klopt de video niet, dan maken we hem opnieuw of krijgt u uw geld terug. Een vraag, of lukt het formulier niet? Mail ons op <span style="user-select:all;color:var(--sand)">${SITE.email}</span>.</p></div>
       </form>
     </div>
     <aside class="aside">

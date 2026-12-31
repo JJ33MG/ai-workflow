@@ -63,11 +63,14 @@ h2 i,h1 i{color:var(--gold)}
 .hero .side .btn{text-shadow:none}
 @media(max-width:700px){
   .hero{height:auto;min-height:0;max-height:none}
-  .hero picture{position:relative;display:block;height:min(118vw,470px)}
+  .hero picture{position:relative;display:block;height:min(76vw,330px)}
   .hero picture img{object-position:center}
-  .hero:after{height:min(118vw,470px);background:linear-gradient(180deg,rgba(8,9,7,.6) 0%,rgba(8,9,7,0) 25%,rgba(8,9,7,0) 70%,var(--night) 100%)}
+  .hero:after{height:min(76vw,330px);background:linear-gradient(180deg,rgba(8,9,7,.6) 0%,rgba(8,9,7,0) 25%,rgba(8,9,7,0) 70%,var(--night) 100%)}
   .hero .copy{position:relative;bottom:auto;padding:8px 0 44px}
-  .hero .tag{top:calc(min(118vw,470px) - 78px)}
+  /* 31 Dec: on a phone the button and the free still stood under the first screen; now they come before the text. */
+  .hero .side{display:flex;flex-direction:column}.hero .side .fast{order:-2}.hero .side .btns{order:-1;margin:4px 0 18px}
+  .hero .tag{font-size:10px}
+  .hero .tag{top:calc(min(76vw,330px) - 66px)}
 }
 
 /* inner page head */
