@@ -452,7 +452,7 @@ const pkgOptions = [
 const countries = ['United States', 'Belgium', 'Netherlands', 'France', 'Spain', 'Denmark', 'Austria', 'Other (tell us in the notes)'];
 page('/order', {
   title: `Order a flyover video — ${SITE.name}`,
-  desc: `Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours of payment.`,
+  desc: `Order a drone-free 3D flyover video of your land or home. We check your parcel in a few hours; pay only once we confirm. By email within 24 hours of payment.`,
   priority: 0.9, ld: [webPageLd('/order', 'Order a flyover video', 'Order form for a 3D flyover video of a land parcel or home.'), offerCatalog],
 }, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; the video arrives within 24 hours of payment.`, art: art('gillespie') })}
 <section style="padding-top:30px">
