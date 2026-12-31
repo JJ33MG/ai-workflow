@@ -318,7 +318,7 @@ ${versus()}
   <div class="wrap">
     <div class="head2"><div><div class="eyebrow">How it works</div><h2 class="mt">An address in.<br>A <i>film</i> out.</h2></div><p>We turn the public record of a property into something a buyer can actually see: where it is, how the ground falls, which road reaches it. <a href="/how-it-works" style="color:var(--gold)">The full process →</a></p></div>
     <div class="steps">
-      <div class="step"><div class="n">1</div><h3>Send the address or parcel number</h3><p>Texas, Flanders and the Netherlands today; other US states and European countries on request. We check within a few hours that the public data is there, and you only pay once we confirm.</p></div>
+      <div class="step"><div class="n">1</div><h3>Send the address or parcel number</h3><p>Texas, Flanders and the Netherlands today. Another state or country? Send it anyway. We check within a few hours that the public data is there, and you only pay once we confirm.</p></div>
       <div class="step"><div class="n">2</div><h3>We build the dossier and fly it</h3><p>That country's own registers: boundary, terrain, aerial photo, flood, soil, zoning. Then a smooth 3D flight with the key facts on screen.</p></div>
       <div class="step"><div class="n">3</div><h3>Within 24 hours of payment</h3><p>In your inbox: widescreen for listings, vertical for Reels and Shorts, plus the one-page fact sheet as a PDF.</p></div>
     </div>
@@ -458,6 +458,7 @@ page('/order', {
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
+      <p class="hint" style="margin:0 0 18px"><b>Is my area covered?</b> ${COVERAGE.anyway}</p>
       <div id="order-status" class="status" role="status" aria-live="polite" hidden></div>
       <form id="order-form" class="form" novalidate data-api="${SITE.orderApi}" data-email="${SITE.email}">
         <div><label for="f-name">Name</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>

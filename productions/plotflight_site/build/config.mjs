@@ -298,6 +298,8 @@ export const PRICING = {
 export const COVERAGE = {
   texas: 'Texas, Flanders and the Netherlands today: made from official parcel data, the sharpest public aerial photo and lidar terrain.',
   rest: 'Other US states and European countries on request. We check every parcel first and you only pay if we can make it.',
+  // 31 Dec: a visitor elsewhere could not tell whether sending it makes sense; said above the order form and on the home page.
+  anyway: 'Texas, Flanders and the Netherlands today; in Florida and Montana we have made films too. Somewhere else? Send it anyway: within a few hours you hear whether we can make it, and you pay nothing before that. (Not North Carolina at the moment.)',
 };
 COVERAGE.full = COVERAGE.texas + ' ' + COVERAGE.rest;
 
