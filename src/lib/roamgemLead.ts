@@ -173,6 +173,23 @@ export function parsePixelStats(body: unknown): Record<string, number> | null {
   return out;
 }
 
+/** All pages of that answer together; half an answer is no answer, and the error says what Meta sent. */
+export async function sumPixelPages(get: (after?: string) => Promise<unknown>): Promise<Record<string, number>> {
+  const sum: Record<string, number> = {};
+  let after: string | undefined;
+  for (let i = 0; i < 20; i++) {
+    const body = await get(after), n = parsePixelStats(body);
+    if (!n) throw new Error(`pixelcijfers niet leesbaar: ${JSON.stringify(body).slice(0, 140)}`);
+    for (const [k, v] of Object.entries(n)) sum[k] = (sum[k] ?? 0) + v;
+    const paging = (body as { paging?: { cursors?: { after?: string }; next?: string } }).paging;
+    if (!paging?.next) return sum;
+    const next = paging.cursors?.after ?? new URL(paging.next).searchParams.get("after") ?? undefined;
+    if (!next || next === after) throw new Error("pixelcijfers: de volgende pagina is niet te vinden");
+    after = next;
+  }
+  throw new Error("pixelcijfers: te veel pagina's");
+}
+
 /** For the approval card and the dashboard: exactly what would run. */
 export function leadDetails(v: AdVideo, dailyCents: number, capCents: number): string {
   return [

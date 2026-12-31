@@ -1474,7 +1474,7 @@ export function renderDemoPage(template: string, s: CrashSettings, o: { assets?:
 // read (FRE 107, effective 1 Dec 2024, checked against the rule text), the prices and demos of the offer page, no
 // invented results. Template: src/crashExplainer/demonstrative.html.
 export const GUIDE_PATH = "/demonstrative-evidence-accident-animation";
-export const GUIDE_TITLE = "Accident Animation as Demonstrative Evidence · Crash Explainer";
+export const GUIDE_TITLE = "Car Accident Animation as Demonstrative Evidence";
 const GUIDE_NAME = "Demonstrative evidence: accident animations for trial";
 
 /** The page's questions: the visible FAQ and its FAQPage data come from this one list. */

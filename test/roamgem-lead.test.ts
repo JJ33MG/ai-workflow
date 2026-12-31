@@ -5,7 +5,7 @@ import { leadModel } from "../src/dashboard/js/roamgemAds.js";
 import { adsSettings, digestLine, type AdsState } from "../src/lib/roamgemAds.js";
 import { COUNTRIES, adsetFields, creativeFields } from "../src/lib/roamgemAdsPlan.js";
 import {
-  type LeadSetup, leadAdsetFields, leadCampaignFields, leadCreativeFields, leadRunning, leadStop, parsePixelStats, parseSpendCents, sharedBudget, testWindow,
+  type LeadSetup, leadAdsetFields, leadCampaignFields, leadCreativeFields, leadRunning, leadStop, parsePixelStats, parseSpendCents, sumPixelPages, sharedBudget, testWindow,
 } from "../src/lib/roamgemLead.js";
 import { PAUSE_REASON, PLANNER_INCIDENT_KEY } from "../src/lib/plannerWatch.js";
 
@@ -85,6 +85,14 @@ describe("the stop rules", () => {
 });
 
 describe("pixel events", () => {
+  it("adds up every page of Meta's answer, and never shows half of it (31 Dec: it stayed empty)", async () => {
+    const page = (n: number, next?: string) => ({ data: [{ data: [{ value: "Lead", count: n }] }], ...(next ? { paging: { cursors: { after: next }, next: "https://graph.facebook.com/x" } } : {}) });
+    const asked: (string | undefined)[] = [];
+    expect(await sumPixelPages(async (after) => { asked.push(after); return after ? page(3) : page(2, "p2"); })).toEqual({ Lead: 5 });
+    expect(asked).toEqual([undefined, "p2"]);
+    await expect(sumPixelPages(async () => page(1, "same"))).rejects.toThrow("volgende pagina");
+    await expect(sumPixelPages(async () => ({ error: "weg" }))).rejects.toThrow(/niet leesbaar.*weg/);
+  });
   it("adds the hourly buckets per event, and refuses an odd answer", () => {
     expect(parsePixelStats({ data: [{ data: [{ value: "PageView", count: 4 }, { value: "Lead", count: 1 }] }, { data: [{ value: "PageView", count: "2" }] }] })).toEqual({ PageView: 6, Lead: 1 });
     expect(parsePixelStats({ data: [] })).toEqual({});

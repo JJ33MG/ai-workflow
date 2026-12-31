@@ -16,7 +16,7 @@ import {
   adsSettings, digestLine, accountFinding, accountDetailOf, accountOf, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
 } from "../lib/roamgemAds.js";
 import { ADS_SETUP_KEY, DEFAULT_PIXEL_ID, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
-import { type LeadNumbers, leadCampaignName, parsePixelStats, type PixelEvents } from "../lib/roamgemLead.js";
+import { type LeadNumbers, leadCampaignName, sumPixelPages, type PixelEvents } from "../lib/roamgemLead.js";
 import { agentLogger } from "../lib/logger.js";
 import { type AdsSetup, pauseObject, realManagerDeps, verifyDueToday } from "./roamgemAdsManager.js";
 import { retargetDue } from "./roamgemRetarget.js";
@@ -168,13 +168,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     });
     // 31 Dec: what Meta really received on the pixel in 7 days, per side; a failed read keeps the last good one.
     const pixelId = (raw as { pixelId?: string } | null)?.pixelId?.trim() || DEFAULT_PIXEL_ID;
-    const pixelSide = async (event_source: string) => {
-      const end = Math.floor(deps.now.getTime() / 1000);
-      const body = await graph<{ paging?: { next?: string } }>(deps, token, `${pixelId}/stats`, { aggregation: "event", event_source, start_time: String(end - 7 * 86_400), end_time: String(end), limit: "1000" });
-      const n = body.paging?.next ? null : parsePixelStats(body); // half an answer is no answer
-      if (!n) throw new Error("pixelcijfers niet leesbaar");
-      return n;
-    };
+    const pixelEnd = Math.floor(deps.now.getTime() / 1000);
+    const pixelSide = (event_source: string) => sumPixelPages((after) => graph(deps, token, `${pixelId}/stats`, { aggregation: "event", event_source, start_time: String(pixelEnd - 7 * 86_400), end_time: String(pixelEnd), limit: "1000", ...(after ? { after } : {}) }));
     let pixelError: string | undefined; // why, visible in GET /api/roamgem/ads
     const pixelRead: Promise<PixelEvents | undefined> = Promise.all([pixelSide("WEB_ONLY"), pixelSide("SERVER_ONLY")]).then(([web, server]) => ({ at: deps.now.toISOString(), web, server })).catch((err) => { pixelError = (err as Error).message.slice(0, 200); return prev?.pixel; });
     const [allRows, dayRowsPer, adList] = await Promise.all([
