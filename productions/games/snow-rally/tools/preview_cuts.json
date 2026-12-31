@@ -1,0 +1,6 @@
+[{ "kind": "aurora", "until": 700, "from": 75, "to": 245 },
+ { "kind": "slope", "until": 700, "from": 690, "to": 860 },
+ { "kind": "aurora", "until": 700, "from": 1080, "to": 1260 },
+ { "kind": "train", "until": 1640, "from": 3185, "to": 3345 },
+ { "kind": "crater", "until": 1500, "from": 5508, "to": 5678 },
+ { "kind": "ring", "until": 3200, "from": 6750, "to": 6922 }]
