@@ -28,7 +28,7 @@ describe("youtube: linking and what is sent", () => {
   it("sends the kit's title, description and tags, not for kids, in the right category", () => {
     const r = videoResource({ business: "black-box-files", ytTitle: "Air Transat 236", ytDescription: "Sources: GPIAA", ytTags: "aviation, a330, glide" });
     expect(r).toEqual({
-      snippet: { title: "Air Transat 236", description: "Sources: GPIAA", tags: ["aviation", "a330", "glide"], categoryId: "28", defaultLanguage: "en", defaultAudioLanguage: "en" },
+      snippet: { title: "Air Transat 236", description: "Sources: GPIAA", tags: ["aviation", "a330", "glide"], categoryId: "27", defaultLanguage: "en", defaultAudioLanguage: "en" },
       status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true },
     });
     expect(videoResource({ business: "the-sticks", ytTitle: "x", ytDescription: "", ytTags: "" }).snippet.categoryId).toBe("1");

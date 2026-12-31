@@ -18,8 +18,8 @@ export function authUrl(clientId: string, redirectUri: string, state: string): s
   return u.toString();
 }
 
-/** YouTube category per channel: Film & Animation (1) for The Sticks, Science & Technology (28) for The Black Box Files, Education (27) for PlotFlight (what public records say about a piece of land). */
-const CATEGORY: Record<string, string> = { routify: "19", roadgem: "19", "the-sticks": "1", "black-box-files": "28", whatif: "28", plotflight: "27" };
+/** YouTube category per channel: Film & Animation (1) for The Sticks, Education (27) for Bad Endings (history) and PlotFlight (what public records say about a piece of land). */
+const CATEGORY: Record<string, string> = { routify: "19", roadgem: "19", "the-sticks": "1", "black-box-files": "27", whatif: "28", plotflight: "27" };
 
 export function videoResource(v: { business: string; ytTitle: string; ytDescription: string; ytTags: string }) {
   return {

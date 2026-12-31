@@ -762,7 +762,7 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
       const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}),
         ...(traffic[v.id] ? { traffic: traffic[v.id].sources, trafficAt: traffic[v.id].at } : {}) }))
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      channels.push(ownVideos({ ...base, at: now.toISOString(), subscribers: ch.subscribers, views: ch.views, videos: ch.videos, analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list }));
+      channels.push(ownVideos({ ...base, at: now.toISOString(), subscribers: ch.subscribers, views: ch.views, videos: ch.videos, ...(ch.longUploads ? { longUploads: ch.longUploads } : {}), analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list }));
     } catch (err) {
       const msg = (err as Error).message;
       const prev = before.find((c) => c.id === id);

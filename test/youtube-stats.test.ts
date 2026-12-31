@@ -188,7 +188,7 @@ describe("the stats task", () => {
     settings.set("youtube.stats.history", { "2026-12-05": { v1: 100 } });
     const api = {
       refreshAccess: async () => "tok",
-      channelStats: async () => ({ subscribers: 40, views: 900, videos: 2 }),
+      channelStats: async () => ({ subscribers: 40, views: 900, videos: 2, longUploads: "eligible" }),
       channelUploads: async () => [{ id: "v1", title: "A" }, { id: "v2", title: "B" }],
       videoStats: async (_t: string, ids: string[]) => ids.map((id) => ({ id, title: id, publishedAt: "2026-12-01T00:00:00Z", privacy: "public", seconds: 600, views: id === "v1" ? 250 : 5, likes: 1, comments: 0, thumb: "" })),
     };
