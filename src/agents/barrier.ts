@@ -6,14 +6,14 @@ import { z } from "zod";
 import { BUSINESSES, isActiveBusiness } from "../businesses.js";
 import { config } from "../config.js";
 import { getSetting, updateSetting } from "../db.js";
-import { type Barrier, LOOKS, type Look, type PageState, SHOPS, barrierProblem, nextLook, onPage, pageText, topBarriers } from "../lib/barrier.js";
+import { type Barrier, LOOKS, type Look, type PageState, SHOPS, barrierProblem, nextLook, onPage, pageText, shownText, topBarriers } from "../lib/barrier.js";
 import { askJson } from "../lib/claude.js";
 import { steadyRound } from "../lib/steady.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const BARRIER = "barrier";
 export const BARRIER_KEY = "barrier.state";
-const KEEP = 80, MAX_TEXT = 9000;
+const KEEP = 80;
 export interface BarrierState { items: Barrier[]; looks: { businessId: string; look: string; at: string }[]; pages: PageState[] }
 const EMPTY: BarrierState = { items: [], looks: [], pages: [] };
 export const barrierState = async (): Promise<BarrierState> => ({ ...EMPTY, ...((await getSetting<BarrierState>(BARRIER_KEY)) ?? {}) });
@@ -57,7 +57,7 @@ export async function barrierRound(texts: Map<string, string>, ctx: Partial<Task
   // First as a stranger: no numbers, no history, nothing we think ourselves.
   const { stops } = await deps.json({ ...base, purpose: "barrier_look", effort: "medium", maxTokens: 3000, schema: Seen,
     system: `You are ${shop.buyer}. You owe this company nothing and you compare it with doing nothing. Judge only what the pages say. You read text only: [film] and [picture: …] mark what plays or shows there, so it exists; never judge looks or speed, never say one is missing where such a mark stands. ${DATA}`,
-    prompt: `${LOOKS[pick.look]}\n\n${pages.map((p) => `=== ${p}\n${texts.get(p)!.slice(0, MAX_TEXT)}`).join("\n\n")}\n\nAt most 3 things that would stop you from paying, heaviest first; an empty list when nothing would. what: plain Dutch, one or two sentences. quote: 3 to 20 words copied exactly from the page that show it. page: the exact address.` });
+    prompt: `${LOOKS[pick.look]}\n\n${pages.map((p) => `=== ${p}\n${shownText(texts.get(p)!)}`).join("\n\n")}\n\nAt most 3 things that would stop you from paying, heaviest first; an empty list when nothing would. what: plain Dutch, one or two sentences. quote: 3 to 20 words copied exactly from the page that show it. page: the exact address.` });
   const real3 = stops.slice(0, 3).filter((s) => texts.has(s.page) && onPage(s.quote, texts.get(s.page)!));
   await change((s) => ({ ...s, looks: [{ ...pick, at }, ...s.looks].slice(0, 200) }));
   if (!real3.length) return { businessId: pick.businessId, look: pick.look, found: 0 };

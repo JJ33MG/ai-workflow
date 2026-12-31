@@ -5,7 +5,7 @@ if (url) process.env.DATABASE_URL = url;
 const { STEADY, backoffMs, nextRoomAt, quietWhy, STEADY_KEY, readBeats, steadyRound, watchSteady } = await import("../src/lib/steady.js");
 const { STEADY_LANE, laneOf, SCHEDULED_TICKS } = await import("../src/lib/tasks.js");
 const { SCHEDULE } = await import("../src/scheduler.js");
-const { barrierFindings, nextLook, onPage, pageText, SHOPS, LOOKS } = await import("../src/lib/barrier.js");
+const { barrierFindings, nextLook, onPage, pageText, shownText, SHOPS, LOOKS } = await import("../src/lib/barrier.js");
 
 const T = new Date("2027-01-05T12:00:00Z"), min = (n: number) => new Date(T.getTime() + n * 60_000);
 describe("never standing still", () => {
@@ -107,6 +107,9 @@ describe.skipIf(!url)("in the database", async () => {
     expect(await barrierRound(texts, {}, deps("This is not there at all"))).toMatchObject({ found: 0 });
     expect(await barrierRound(texts, {}, deps("Plus is for people who keep going"))).toMatchObject({ found: 1, again: false });
     expect(prompts[0].prompt).not.toMatch(/ALREADY|NUMBERS/);
+    // 31 Dec: "the order form breaks off mid-sentence" was our own cut at 9,000 characters.
+    expect(shownText("a".repeat(12_000))).toHaveLength(12_000);
+    expect(shownText("a".repeat(30_000))).toMatch(/a\n\[we left the rest of this page out/);
     const b = (await barrierState()).items[0];
     await closeBarrier(b.id, true, "Staat nu naast de prijs");
     for (let i = 0; i < 2; i++) await barrierRound(texts, {}, deps("Plus is for people who keep going", b.id));

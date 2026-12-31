@@ -347,7 +347,7 @@ ${finalCta(g.end)}`);
       <form id="order-form" class="form" novalidate data-lang="nl" data-api="${SITE.orderApi}" data-email="${SITE.email}">
         <div><label for="f-name">Naam</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
         <div><label for="f-email">E-mail</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
-        <div><label for="f-role">U bent</label><select id="f-role" name="role" required><option value="">Kies…</option>${opt(roles)}</select></div>
+        <div><label for="f-role">U bent <small>(niet verplicht)</small></label><select id="f-role" name="role"><option value="">Kies…</option>${opt(roles)}</select></div>
         <div><label for="f-country">Land van het perceel</label><select id="f-country" name="country" required><option value="">Kies…</option>${opt(countries)}</select></div>
         <div class="full"><label for="f-address">Adres of perceelnummer</label><input id="f-address" name="address" required maxlength="300" placeholder="Straat en nummer, of het kadastrale perceelnummer"><div class="hint">Geen huisnummer? Geef het perceelnummer. In Vlaanderen staat het op Geopunt en op het kadastraal uittreksel, in Nederland bij het Kadaster.</div></div>
         <div><label for="f-county">Gemeente</label><input id="f-county" name="county" maxlength="120" placeholder="bv. Zwalm"></div>

@@ -150,6 +150,10 @@ describe("the order form on the site matches the server", () => {
     const packages = options("f-package"), roles = options("f-role");
     expect(packages.length).toBeGreaterThanOrEqual(5);
     expect(roles.length).toBeGreaterThanOrEqual(3);
+    // 31 Dec: two people opened the form, nobody began it; what we do not need is not required.
+    expect(html).not.toMatch(/<select[^>]*id="f-role"[^>]*required/);
+    expect(readFileSync("productions/plotflight_site/site/js/order.js", "utf8")).not.toMatch(/\['name', 'email', 'role'/);
+    expect(validateOrder({ ...base, role: "", package: "land" }).ok).toBe(true);
     for (const p of packages) expect(validateOrder({ ...base, role: "agent", package: p, ...(p === "home_inside" ? { photoRights: true } : {}) }).ok, p).toBe(true);
     for (const r of roles) { const v = validateOrder({ ...base, role: r, package: "land" }); expect(v.ok && v.order.role !== "other" || r === "other", r).toBe(true); }
     const v = validateOrder({ ...base, role: "agent", package: "agency10", listingUrl: "https://www.landwatch.com/x" });

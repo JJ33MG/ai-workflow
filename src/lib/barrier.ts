@@ -29,6 +29,10 @@ export interface PageState { url: string; ok: boolean; status: number; ms: numbe
 
 /** Films and pictures stand in the text as [film] and [picture: what it shows]: on 31 Dec it asked PlotFlight for an
  *  example film while one plays at the top of the page. */
+const MAX_TEXT = 20_000;
+/** What the buyer reads of a page; a cut by us is named, or it is taken for a broken page. */
+export const shownText = (t: string) => (t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT)}\n[we left the rest of this page out here to save room; the page itself goes on]` : t);
+
 export function pageText(html: string): string {
   return html.replace(/<video\b[^>]*>/gi, "\n[film]\n").replace(/<img\b[^>]*?\balt="([^"]{3,120})"[^>]*>/gi, "\n[picture: $1]\n").replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<(?:br|\/p|\/h\d|\/li|\/div|\/section|\/tr)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#(?:39|x27);|&rsquo;|&apos;/gi, "'").replace(/&quot;/g, '"').replace(/&euro;/g, "€").replace(/[ \t\r]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();

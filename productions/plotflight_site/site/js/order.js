@@ -116,7 +116,7 @@
     e.preventDefault();
     var bad = [];
     form.querySelectorAll('.err-field').forEach(function (el) { el.classList.remove('err-field'); });
-    ['name', 'email', 'role', 'country', 'address', 'package'].forEach(function (n) { if (!val(n)) bad.push(form.elements[n]); });
+    ['name', 'email', 'country', 'address', 'package'].forEach(function (n) { if (!val(n)) bad.push(form.elements[n]); });
     if (val('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('email'))) bad.push(form.elements.email);
     var listing = val('listingUrl');
     if (listing && !/^https?:\/\/\S+$/i.test(listing)) bad.push(form.elements.listingUrl);
