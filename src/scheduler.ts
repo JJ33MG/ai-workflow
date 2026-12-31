@@ -68,12 +68,12 @@ const BEFORE_MARKETING: ScheduleEntry[] = [
   { cron: "43 3 * * *", agentId: "crash-explainer", type: "purge_files", label: "Elke nacht om 03:43: dossierbestanden wissen 30 dagen na levering", staleAfterMin: 26 * 60 },
   // Crash Explainer outreach (15 Dec, sending live): every weekday night new firms and new drafts, so the warm-up queue
   // never runs dry; after Jarne's first review, drafts that pass every check are approved by themselves.
-  { cron: "17 2 * * 1-5", agentId: "crash-explainer", type: "gather_leads", label: "Werkdagen 02:17: nieuwe letselschadekantoren zoeken", staleAfterMin: 26 * 60 },
+  { cron: "17 2 * * 1-5", agentId: "crash-explainer", type: "gather_leads", label: "Werkdagen 02:17: nieuwe letselschadekantoren zoeken", staleAfterMin: 74 * 60 },
   // Product failure leads (22 Dec, werklijst): a free, steady source: the same OpenStreetMap offices, defense firms only,
   // when outreach is on and fewer than 10 PF leads wait (up to 15). The serial worker runs it after the injury search.
-  { cron: "32 2 * * 1-5", agentId: "crash-explainer", type: "pf_gather_osm", label: "Werkdagen 02:32: product failure-leads uit OpenStreetMap (verdedigers; alleen als outreach aan staat en minder dan 10 wachten)", staleAfterMin: 26 * 60 },
-  { cron: "47 2 * * 1-5", agentId: "crash-explainer", type: "draft_emails", label: "Werkdagen 02:47: conceptmails schrijven (goede vanzelf goedgekeurd)", staleAfterMin: 26 * 60 },
-  { cron: "52 2 * * 1-5", agentId: "crash-explainer", type: "pf_draft_emails", label: "Werkdagen 02:52: product failure-conceptmails aan verdedigers (max 2x de daglimiet; eerste reeks naar Jarne)", staleAfterMin: 26 * 60 },
+  { cron: "32 2 * * 1-5", agentId: "crash-explainer", type: "pf_gather_osm", label: "Werkdagen 02:32: product failure-leads uit OpenStreetMap (verdedigers; alleen als outreach aan staat en minder dan 10 wachten)", staleAfterMin: 74 * 60 },
+  { cron: "47 2 * * 1-5", agentId: "crash-explainer", type: "draft_emails", label: "Werkdagen 02:47: conceptmails schrijven (goede vanzelf goedgekeurd)", staleAfterMin: 74 * 60 },
+  { cron: "52 2 * * 1-5", agentId: "crash-explainer", type: "pf_draft_emails", label: "Werkdagen 02:52: product failure-conceptmails aan verdedigers (max 2x de daglimiet; eerste reeks naar Jarne)", staleAfterMin: 74 * 60 },
   // Every agent learns (15 Dec, ROLLOUT step 3): Crash Explainer on the shared loop, after the night's drafting; proposes only.
   { cron: "3 3 * * *", agentId: "crash-explainer", type: "learn_daily", label: "Elke nacht om 03:03: Crash Explainer-KPI's uit de eigen mails, tests bijwerken, onderzoek, papierstudie", staleAfterMin: 26 * 60 },
   { cron: "8 3 * * 2,5", agentId: "crash-explainer", type: "learn_propose", label: "Dinsdag en vrijdag om 03:08: hoogstens één Crash Explainer-test voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
@@ -126,7 +126,7 @@ const AFTER_MARKETING: ScheduleEntry[] = [
   // 24 Dec (Jarne, after the Anthropic credit ran out and the planner failed ~13 h unnoticed): the planner/credit watch.
   { cron: "*/5 * * * *", agentId: "routify", type: "planner_watch", label: "Elke 5 minuten: planner en Anthropic-tegoed bewaken", staleAfterMin: 20 },
   // 22 Dec: the RoamGem ads test (€8/day, 21 days): Meta's numbers next to RoamGem's, stop rules; 3 times a day.
-  { cron: "17 8,14,20 * * *", agentId: "routify", type: "ads_watch", label: "Om 08:17, 14:17 en 20:17", staleAfterMin: 10 * 60 },
+  { cron: "17 8,14,20 * * *", agentId: "routify", type: "ads_watch", label: "Om 08:17, 14:17 en 20:17", staleAfterMin: 13 * 60 },
   // 23 Dec: the same Meta numbers read-only every 30 minutes (and when Jarne looks); no pause, message or digest line.
   { cron: "2,32 * * * *", agentId: "routify", type: "ads_read", label: "Elk half uur om :02 en :32: reclamecijfers bij Meta lezen (alleen lezen)", staleAfterMin: 90 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
