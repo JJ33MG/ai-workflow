@@ -7,7 +7,8 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
-- [ ] (31 dec) PlotFlight-mails: makelaars met 'land' in hun naam zijn op (2 bruikbare uit ruim 1.000 sites). Nieuw: 1.083 makelaars in kleine plaatsen van TX, FL, CO en MT; eerste ronde 6 uit 500. Kijk op 5 jan of er genoeg is voor 8 per werkdag; anders dezelfde lijst voor andere staten maken (crashFirmsBuild.py merge ... town) of Vlaanderen, zodra de europrijzen live staan.
+- [ ] (31 dec, 19:50) PlotFlight-mails: de Amerikaanse makelaarslijst is bijna op. Naam met 'land': 2 bruikbare uit ruim 1.000 sites; kleine plaatsen in TX, FL, CO, MT: 13 concepten, 7 goedgekeurd uit 1.083; middelgrote plaatsen: 0 uit de eerste 500 (777 lopen vannacht nog mee). Andere staten hebben hoogstens 57 zulke kantoren (NY), dus die openen loont niet. 21 mails klaar vanaf 4 jan = tot en met 6 jan bij 8 per werkdag. Volgende bron: Vlaamse makelaars met bouwgrond (elk perceel tekenbaar, eurotekst klaar); eerst de regels voor zakelijke mail in België nalezen en de europrijzen live (wacht op PLOTFLIGHT_STRIPE_KEY).
+- [x] (31 dec) Bestelpagina PlotFlight (EN en NL) toont boven het formulier de film en het feitenblad van een voorbeeldperceel en de link naar het gratis beeld (vondst van de Drempelzoeker).
 - [x] (31 dec) PlotFlight op telefoon: beide knoppen in het eerste scherm, wie erachter zit bij de bestelknop, of je streek kan. RoamGem: tolvoorbeeld, contact en wat de reiskosten dekken op de prijspagina. Podcast aflevering 3 klaar en gestuurd.
 - [x] (31 dec, live; uit echte zoekcijfers, docs/claude-mogelijkheden.md) RoamGem: gratis rekenpagina "road trip cost calculator" (samen ongeveer 11.800 zoekopdrachten per maand in de VS) en kostenpagina's Split-Dubrovnik, München-Neuschwanstein, Zürich-Grindelwald.
 - [ ] (31 dec) Crash Explainer: titels en teksten op "demonstrative evidence" en "car accident animation".
