@@ -1,0 +1,18 @@
+{"title": "Tom's map to Dubrovnik is missing a bridge.",
+ "voice": [
+  ["h1", "Tom's map to Dubrovnik is missing a bridge.", "build", 0.25, 1.06],
+  ["h2", "It's from 2019.", "dry", 0.45, 1.0, "It's from twenty nineteen."],
+  ["r1", "So he drives through another country.", "plain", 0.3, 1.04],
+  ["r2", "The border asks for papers. Tom has tabs.", "dry", 0.45, 1.02],
+  ["n1", "Nina's plan goes over the bridge.", "build", 0.2, 1.06],
+  ["n2", "Split to Dubrovnik. No border.", "punch", 0.38, 1.02],
+  ["p1", "By seven, she's in the old town.", "plain", 0.35, 1.04],
+  ["t1", "Tom is at the second border.", "dry", 0.45, 1.0],
+  ["p2", "Day two: the city walls. Then a cable car at sunset.", "hush", 0.35, 1.04],
+  ["g1", "Her gem: a lookout, four point nine stars.", "build", 0.35, 1.04],
+  ["t2", "Tom sees the sunset, too.", "plain", 0.25, 1.02],
+  ["t3", "In his mirror.", "dry", 0.5, 1.0],
+  ["e1", "Tom closes the laptop.", "hush", 1.45, 1.04],
+  ["e3", "Don't, Tom.", "dry", 0.5, 1.0],
+  ["z1", "Plan yours free, at roam gem dot com.", "plain", 1.2, 1.02]
+ ]}

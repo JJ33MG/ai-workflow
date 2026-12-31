@@ -21,4 +21,8 @@ case $2 in
    X 0 9 228921 "crop=607:1080:830:0,eq=saturation=1.2:brightness=.02" e;;
 6) C own_d1 btn 20 6216 320 164; C af_d2 day2 20 2006 320 80; C af_d2 rest 20 4328 320 158; C hr_d2 t2 20 2098 320 36; C hr_d3 t3 20 2098 320 36; C hr_d4 t4 20 2098 320 36; C af_d2 t0 20 2042 320 36; C hr_d1 eur0 24 810 270 94; C af_d1 eur1 24 810 270 94; C af_d1 gem 40 3594 280 150
    X 24 12 178862 "crop=607:1080:760:0,eq=saturation=1.25:brightness=.06" e; X 0 8 172594 "crop=607:1080:300:0,eq=saturation=1.15" c;;
+7) C map2 map 16 6 328 414; C dub_d1 drive 20 2058 320 158; C dub_d1 old 20 5012 320 90; C dub_d2 walls 20 4545 320 62; C dub_d2 cable 20 4821 320 62; C dub_d2 gem 40 3270 280 116
+   X 0 5 94167 "crop=607:1080:560:0,eq=saturation=1.2:brightness=.02" d; X 9 9 94167 "crop=607:1080:700:0,colorbalance=rs=.10:gs=.02:bs=-.10:rh=.06:bh=-.08,eq=saturation=1.15" e; X 0 5 12864 "crop=607:1080:1010:0,eq=saturation=1.25:brightness=.05" s;;
+8) C sco_d3 ness 20 4430 320 200; C sco_d3 h1 36 5119 291 140; C sco_d3 h2 36 5307 291 166; C sco_d3 h3 36 5523 291 166; C sco_d3 gem 40 3209 280 116
+   X 2 6 35630 "crop=607:1080:300:0,eq=saturation=1.2" l; X 14 8 35630 "crop=607:1080:900:0,eq=saturation=1.2" n; X 0 7 154972 "crop=607:1080:500:0,eq=saturation=1.35:contrast=1.05" h; X 2 10 333136 "crop=607:1080:700:0,eq=saturation=1.25:brightness=.03" e;;
 esac

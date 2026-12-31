@@ -513,6 +513,16 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   clips need their shadows opened; gold text on white chalk needs the highlights brought down.
   Check a gem before telling people to go there: the Étretat trip offered "L'Œil du Panda", a cave in a cliff edge the town closed in
   2025. It is out of the story, and RoamGem no longer offers it (gemFilter.ts, OFF_LIMITS).
+- 31 Dec 2026 (stats read 31 Dec 03:41 UTC; 12 public videos, 2,762 views, 1 subscriber), Tom and Nina against the old videos at EQUAL age.
+  **The 48-hour question is still open**: no episode is 48 hours old yet (Lake Bled 31 Dec 18:46 UTC, Neuschwanstein 1 Jan 11:16, Mont-Saint-Michel 1 Jan 18:47).
+  So far they do clearly WORSE on YouTube: Bled 14 views at 33 h, Neuschwanstein 14 at 16 h (1 like), Mont-Saint-Michel 8 at 9 h. Old stories: Garda 276 and Vienna's
+  castle 191 at 9 h, Braies 107 at 9 h and 147 at 33 h, Zagreb to Split 983 and Cinque Terre 135 at 17 h; only Ronda (19 at 16 h) was as low. Facebook reach is about level for
+  two of the three: Neuschwanstein 222 at 16 h, Mont 196 at 9 h, Bled 61 at 33 h, old stories 148-284. Instagram 114, 5 and 11, old 16-111. A hint, not proof: three episodes,
+  the holiday week, and no watched-share numbers for them yet. Next look: 2 Jan, all three past 48 h. If they stay under 50 views while the watched share is good, the feed
+  does not show them (first frame and title to test: a real photo of the place against the drawing); if the share is low, the opening is the problem.
+  Episodes 7 (Dubrovnik) and 8 (Loch Ness) therefore put the turn earlier (second 3) in a short second sentence.
+  Read the trip before using it, again: the first Split to Dubrovnik plan told of a stop in Neum in Bosnia while its own route takes the bridge; the Scottish one names the
+  Forth Road Bridge while cars take the Queensferry Crossing. Neither line is in a film.
 
 ## What If
 
