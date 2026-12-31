@@ -67,6 +67,37 @@ describe("youtube: the resumable upload", () => {
     expect(JSON.parse(String(calls[0].body))).toEqual({ snippet: { title: "t" } });
     expect(calls[1]).toMatchObject({ url: "https://upload.example/session/1", method: "PUT" });
   });
+  // 31 Dec: a film of 22 minutes is hundreds of MB; it goes in pieces and never twice.
+  it("sends a long film in pieces, goes on where YouTube stopped after a broken connection, in one session", async () => {
+    const film = Buffer.from("0123456789"), got = Buffer.alloc(10), ranges: string[] = [];
+    let sessions = 0, had = 0, broke = false;
+    const f = (async (url: string, init: RequestInit) => {
+      if (init.method === "POST") { sessions++; return new Response("", { status: 200, headers: { location: "https://upload.example/s" } }); }
+      const range = (init.headers as Record<string, string>)["content-range"];
+      ranges.push(range);
+      const m = /^bytes (\d+)-(\d+)\/10$/.exec(range);
+      if (m) {
+        expect(Number(m[1])).toBe(had);
+        const b = Buffer.from(init.body as Uint8Array);
+        if (had === 4 && !broke) { broke = true; b.subarray(0, 2).copy(got, 4); had = 6; throw new Error("reset"); }
+        b.copy(got, had); had += b.length;
+      }
+      if (had === 10) return new Response(JSON.stringify({ id: "long1", status: { privacyStatus: "public" } }), { status: 200 });
+      return new Response(null, { status: 308, headers: { range: `bytes=0-${had - 1}` } });
+    }) as unknown as typeof fetch;
+    const r = await uploadVideo("tok", {}, { length: 10, read: async (a, b) => film.subarray(a, b) }, f, 4, 0);
+    expect(r).toEqual({ id: "long1", privacyStatus: "public" });
+    expect(got.toString()).toBe("0123456789");
+    expect(ranges).toEqual(["bytes 0-3/10", "bytes 4-7/10", "bytes */10", "bytes 6-9/10"]);
+    expect(sessions).toBe(1);
+  });
+  it("gives up after five breaks, and passes on YouTube's refusal", async () => {
+    const open = new Response("", { status: 200, headers: { location: "https://upload.example/s" } });
+    const down = (async (_u: string, i: RequestInit) => (i.method === "POST" ? open : new Response("", { status: 503 }))) as unknown as typeof fetch;
+    await expect(uploadVideo("tok", {}, Buffer.alloc(10), down, 4, 0)).rejects.toThrow(/5 keer/);
+    const no = (async (_u: string, i: RequestInit) => (i.method === "POST" ? open : new Response(JSON.stringify({ error: { message: "quota" } }), { status: 403 }))) as unknown as typeof fetch;
+    await expect(uploadVideo("tok", {}, Buffer.alloc(10), no, 4, 0)).rejects.toThrow(/403.*quota/);
+  });
 });
 
 describe("youtube: captions", () => {

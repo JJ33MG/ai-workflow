@@ -11,7 +11,7 @@ import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
 import * as meta from "./integrations/meta.js";
 import { dailyCapCents, generateImages, spentTodayCents, startVideo, videoStatus, type ImageRequest, type VideoRequest } from "./lib/imagine.js";
-import { approvedVideos, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo } from "./lib/videoPosts.js";
+import { approvedVideos, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveFilm, saveVideo } from "./lib/videoPosts.js";
 import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformCap, setPlatformPause } from "./lib/socialVideo.js";
 import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
 import { autopostLog, videoStatuses } from "./lib/autopost.js";
@@ -48,6 +48,16 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
       res.json(await saveVideo(req.body as Buffer));
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  // 31 Dec: a long film for YouTube (Bad Endings, 22 minutes), streamed to disk; up to 700 MB.
+  app.post("/api/videos/upload-film", requireAdmin, async (req, res) => {
+    try {
+      if (!req.is("video/mp4")) throw new Error("Stuur de film als video/mp4.");
+      res.json(await saveFilm(req));
+    } catch (err) {
+      if (!res.headersSent) res.status(400).json({ error: (err as Error).message });
     }
   });
 

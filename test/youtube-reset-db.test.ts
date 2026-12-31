@@ -117,8 +117,8 @@ describe.skipIf(!url)("RoamGem reset", async () => {
   });
 
   // Black Box repurposed (Jarne, 22 Dec: "alles verwijderen en nieuwe video's uploaden"; 23 Dec: Wild Logic for 3 weeks):
-  // the old aviation uploads go private, the Wild Logic Shorts stay; the RoamGem channel and its records are not touched.
-  it("black-box-files: only the Black Box channel, keeps Wild Logic uploads, recorded and undoable apart from RoamGem", async () => {
+  // 31 Dec: the animals go private too, only the Bad Endings films stay; the RoamGem channel and its records are not touched.
+  it("black-box-files: only the Black Box channel, keeps Bad Endings uploads, recorded and undoable apart from RoamGem", async () => {
     const bbUploads = [
       { id: "bbOld111", title: "Why did Flight 447 fall from the sky?" },
       { id: "bbOld222", title: "The pilot who landed on the Hudson" },
@@ -132,12 +132,13 @@ describe.skipIf(!url)("RoamGem reset", async () => {
       UCR: { title: "RoamGem", refresh: seal("refresh-r", "test secret"), linkedAt: "x" },
       UCB: { title: "The Black Box Files", refresh: seal("refresh-b", "test secret"), linkedAt: "x" },
     });
-    // an old aviation library row does not protect its upload; a Wild Logic row (by link or by its YouTube title) does
+    // an old aviation or animal library row does not protect its upload; a Bad Endings row (by link or by its YouTube title) does
     await keepVideo({ business: "black-box-files", title: "Black Box 12: Flight 447", videoUrl: V("bb12"), note: "n" });
     await markPosted(V("bb12"), "https://www.youtube.com/shorts/bbOld111");
-    await keepVideo({ business: "black-box-files", title: "Wild Logic 1: Why crows never forget your face (0:58)", videoUrl: V("wl1"), note: "n" });
+    await keepVideo({ business: "black-box-files", title: "Wild Logic 1: Why crows never forget your face (0:58)", videoUrl: V("wl0"), note: "n" });
+    await keepVideo({ business: "black-box-files", title: "Bad Endings 1: Four rulers (22:15)", videoUrl: V("wl1"), note: "n" });
     await markPosted(V("wl1"), "https://www.youtube.com/shorts/bbWild33");
-    await keepVideo({ business: "black-box-files", title: "Wild Logic 2: Ants farm fungus (0:55)", videoUrl: V("wl2"), note: "n" });
+    await keepVideo({ business: "black-box-files", title: "Bad Endings 2: Three queens (23:00)", videoUrl: V("wl2"), note: "n" });
     await setUploadKit(V("wl2"), { ytTitle: "Ants farming fungus #shorts" });
 
     const r = await reset.privatizeChannel({ channel: "black-box-files" }, bbApi, false);

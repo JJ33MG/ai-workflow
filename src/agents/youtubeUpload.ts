@@ -3,7 +3,7 @@
 // title and channel); only after his Approve does the marketing agent upload it with its kit: title, description,
 // tags, category, not for kids, and the thumbnail for long videos. Never twice; nothing at all while DRY_RUN.
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 import { db, getSetting, lockSetting, setSetting, updateSetting } from "../db.js";
@@ -462,6 +462,24 @@ registerApprovalExecutor("youtube_upload", async (p) => {
   return `Ingepland: deze video gaat ${when} op YouTube.`;
 });
 
+/** The film as YouTube's uploader reads it: its size, and any piece of it from disk. */
+export async function videoFile(file: string): Promise<ytApi.VideoFile> {
+  const { size } = await stat(file);
+  return { length: size, read: async (from, to) => {
+    const h = await open(file, "r");
+    try {
+      const buf = Buffer.alloc(to - from);
+      let done = 0;
+      while (done < buf.length) {
+        const { bytesRead } = await h.read(buf, done, buf.length - done, from + done);
+        if (!bytesRead) throw new Error("Het videobestand werd korter tijdens de upload.");
+        done += bytesRead;
+      }
+      return buf;
+    } finally { await h.close(); }
+  } };
+}
+
 type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions" | "updateSnippet">>
   & { translate?: (title: string, description: string, business?: string) => Promise<Localizations> };
 
@@ -516,7 +534,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const secret = sealSecret();
   if (!link || !secret) throw new Error("Het kanaal is niet (meer) gekoppeld: koppel het opnieuw in Video's.");
   const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
-  const mp4 = await readFile(localFile(videoUrl));
+  const mp4 = await videoFile(localFile(videoUrl));
   // 7 Dec: Shorts and the long video of one episode point to each other: a Short gets the long one's link.
   const lib = await videoLibrary();
   const key = episodeKey(v.title);

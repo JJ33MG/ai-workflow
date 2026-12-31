@@ -1,7 +1,7 @@
 // RoamGem reset (Jarne, 22 Dec: "alles van de YouTube- en Instagram-pagina afhalen" and start the new mix format):
 // every PUBLIC video of the RoamGem channel goes private, except the new-format uploads (library rows, or ids given).
 // Black Box repurposed (Jarne, 22 Dec: "alles verwijderen en nieuwe video's uploaden"; 23 Dec: Wild Logic for 3 weeks):
-// the same for The Black Box Files channel, where only the Wild Logic Shorts count as the new format.
+// the same for The Black Box Files channel, where only the Bad Endings films count as the new format (Wild Logic until 31 Dec).
 // Each change is recorded (id, title, previous status, when) in the setting `youtube.privatized`, so it can be undone
 // with unprivatizeChannel. Private, not deleted: views and stats stay. Only the channels in RESET_CHANNELS; nothing while DRY_RUN.
 // Also: taking a library video away (DELETE /api/videos/library) withdraws its upload slot, its waiting upload/post jobs
@@ -23,8 +23,9 @@ export interface PrivatizedEntry { channel: string; channelId: string; videoId: 
 /** "RoamGem 39: ..." and later is the new mix format; a title without a number counts as new (kept, the safe side). */
 export const NEW_FORMAT_FROM = 39;
 export const isNewFormat = (title: string) => { const m = /RoamGem (\d+)\b/.exec(title); return !m || Number(m[1]) >= NEW_FORMAT_FROM; };
-/** Black Box: only the Wild Logic Shorts (library title "Wild Logic N: ...") are the new format; every aviation row is old. */
-export const isWildLogic = (title: string) => /^\s*wild logic\b/i.test(title);
+/** Black Box: since 31 Dec only History's Bad Endings (library title "Bad Endings N: ...") is the new format; aviation and the animals are old
+ * (Jarne: "ik wil dat je ten eerste de oude video's eraf haalt. Van die ezels en kraaien"). */
+export const isBadEndings = (title: string) => /^\s*bad endings\b/i.test(title);
 
 /**
  * The channels this may touch, by the name the endpoint takes: the business whose linked YouTube channel it is
@@ -33,7 +34,7 @@ export const isWildLogic = (title: string) => /^\s*wild logic\b/i.test(title);
  */
 export const RESET_CHANNELS: Record<string, { business: string; label: string; libraryBusinesses: string[]; isNew: (title: string) => boolean }> = {
   roamgem: { business: "routify", label: "RoamGem", libraryBusinesses: ["routify", "roadgem"], isNew: isNewFormat },
-  "black-box-files": { business: "black-box-files", label: "Black Box", libraryBusinesses: ["black-box-files"], isNew: isWildLogic },
+  "black-box-files": { business: "black-box-files", label: "Black Box", libraryBusinesses: ["black-box-files"], isNew: isBadEndings },
   // PlotFlight took over the old clips channel (Jarne, 30 Dec): every clip goes private, PlotFlight's own library rows stay.
   plotflight: { business: "plotflight", label: "PlotFlight", libraryBusinesses: ["plotflight"], isNew: () => true },
 };
@@ -82,7 +83,7 @@ export async function privatizeChannel(o: { channel: string; keepVideoIds?: stri
   const ch = channelOf(o.channel);
   const dryRun = Boolean(o.dryRun) || dryRunCfg;
   const { channelId, token } = await accessFor(ch.business, ch.label, api);
-  // Only the new format protects its upload (RoamGem 39 and later, mix v4 of 21 Dec; Black Box: Wild Logic); older rows are the old format.
+  // Only the new format protects its upload (RoamGem 39 and later, mix v4 of 21 Dec; Black Box: Bad Endings); older rows are the old format.
   const lib = (await videoLibrary()).filter((v) => ch.libraryBusinesses.includes(v.business) && ch.isNew(v.title));
   const keepIds = new Map<string, string>();
   for (const id of o.keepVideoIds ?? []) keepIds.set(String(id), "opgegeven om te houden");

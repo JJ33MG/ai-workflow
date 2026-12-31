@@ -28,20 +28,47 @@ export async function myChannel(accessToken: string, fetchImpl: typeof fetch = f
   return { id: c.id, title: c.snippet?.title ?? c.id };
 }
 
-/** Resumable upload: one request opens a session with the metadata, the second sends the file. */
-export async function uploadVideo(accessToken: string, resource: unknown, mp4: Buffer, fetchImpl: typeof fetch = fetch): Promise<{ id: string; privacyStatus: string }> {
+/** A film on disk, read piece by piece: a long film (31 Dec, Bad Endings: hundreds of MB) never sits in memory. */
+export interface VideoFile { length: number; read: (start: number, end: number) => Promise<Buffer> }
+/** YouTube wants pieces in multiples of 256 KB; a film up to this size goes in one request, as before. */
+export const UPLOAD_PIECE = 32 * 1024 * 1024;
+
+/** Resumable upload: one request opens a session with the metadata, then the file goes in one or more pieces. */
+export async function uploadVideo(accessToken: string, resource: unknown, mp4: Buffer | VideoFile, fetchImpl: typeof fetch = fetch, piece = UPLOAD_PIECE, waitMs = 5000): Promise<{ id: string; privacyStatus: string }> {
+  const size = mp4.length;
+  const read = Buffer.isBuffer(mp4) ? async (from: number, to: number) => mp4.subarray(from, to) : mp4.read;
   const parts = (resource as { localizations?: unknown }).localizations ? "snippet,status,localizations" : "snippet,status";
   const start = await fetchImpl(`https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=${parts}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(mp4.length) },
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(size) },
     body: JSON.stringify(resource),
   });
   const session = start.headers.get("location");
   if (!start.ok || !session) throw new Error(`YouTube weigerde de upload te starten (HTTP ${start.status}): ${(await start.text().catch(() => "")).slice(0, 200)}`);
-  const put = await fetchImpl(session, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(mp4.length) }, body: new Uint8Array(mp4) });
-  const j = (await put.json().catch(() => ({}))) as { id?: string; status?: { privacyStatus?: string }; error?: { message?: string } };
-  if (!put.ok || !j.id) throw new Error(`Upload naar YouTube mislukt (HTTP ${put.status}): ${j.error?.message ?? ""}`);
-  return { id: j.id, privacyStatus: j.status?.privacyStatus ?? "unknown" };
+  const result = async (put: Response) => {
+    const j = (await put.json().catch(() => ({}))) as { id?: string; status?: { privacyStatus?: string }; error?: { message?: string } };
+    if (!put.ok || !j.id) throw new Error(`Upload naar YouTube mislukt (HTTP ${put.status}): ${j.error?.message ?? ""}`);
+    return { id: j.id, privacyStatus: j.status?.privacyStatus ?? "unknown" };
+  };
+  if (size <= piece) {
+    return result(await fetchImpl(session, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(size) }, body: new Uint8Array(await read(0, size)) }));
+  }
+  let from = 0, failures = 0;
+  for (;;) {
+    const to = Math.min(size, from + piece);
+    // from === size: everything was sent, only the answer got lost; an empty request asks for it.
+    const body = from < size ? new Uint8Array(await read(from, to)) : undefined;
+    let put: Response | null = await fetchImpl(session, { method: "PUT", headers: body ? { "content-type": "video/mp4", "content-range": `bytes ${from}-${to - 1}/${size}` } : { "content-range": `bytes */${size}` }, body }).catch(() => null);
+    if (!put || put.status >= 500) {
+      // The connection broke: ask YouTube how far it got and go on from there. Never a second session, so never a second video.
+      if (++failures > 5) throw new Error(`Upload naar YouTube mislukt: 5 keer onderbroken bij ${Math.round(from / 1e6)} van ${Math.round(size / 1e6)} MB`);
+      await new Promise((r) => setTimeout(r, waitMs * failures));
+      put = await fetchImpl(session, { method: "PUT", headers: { "content-range": `bytes */${size}` } }).catch(() => null);
+      if (!put || put.status >= 500) continue;
+    } else failures = 0;
+    if (put.status !== 308) return result(put);
+    from = Number(/-(\d+)$/.exec(put.headers.get("range") ?? "")?.[1] ?? -1) + 1;
+  }
 }
 
 export async function setThumbnail(accessToken: string, videoId: string, image: Buffer, type: "image/jpeg" | "image/png", fetchImpl: typeof fetch = fetch) {
@@ -120,12 +147,14 @@ export async function videoStats(accessToken: string, ids: string[], fetchImpl: 
 }
 
 /** The linked channel's subscribers, total views and number of videos. */
-export async function channelStats(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ subscribers: number; views: number; videos: number; title?: string }> {
-  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&mine=true", { headers: { authorization: `Bearer ${accessToken}` } });
-  const j = (await res.json().catch(() => ({}))) as { items?: { statistics?: Record<string, string>; snippet?: { title?: string } }[] };
+export async function channelStats(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ subscribers: number; views: number; videos: number; title?: string; longUploads?: string }> {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet,status&mine=true", { headers: { authorization: `Bearer ${accessToken}` } });
+  const j = (await res.json().catch(() => ({}))) as { items?: { statistics?: Record<string, string>; snippet?: { title?: string }; status?: { longUploadsStatus?: string } }[] };
+  // Whether this channel may post films over 15 minutes: allowed, eligible (after phone verification) or disallowed.
+  const longUploads = j.items?.[0]?.status?.longUploadsStatus;
   const s = j.items?.[0]?.statistics, title = j.items?.[0]?.snippet?.title;
   if (!res.ok || !s) throw new Error(`Kon de cijfers van het kanaal niet lezen (HTTP ${res.status}).`);
-  return { subscribers: +(s.subscriberCount ?? 0), views: +(s.viewCount ?? 0), videos: +(s.videoCount ?? 0), ...(title ? { title } : {}) };
+  return { subscribers: +(s.subscriberCount ?? 0), views: +(s.viewCount ?? 0), videos: +(s.videoCount ?? 0), ...(title ? { title } : {}), ...(longUploads ? { longUploads } : {}) };
 }
 
 /** Clips (7 Dec): make a private video public. Content Rewards' 30 minutes start now. */

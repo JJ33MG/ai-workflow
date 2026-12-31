@@ -2,8 +2,11 @@
 // its sound, the caption and the platforms, and goes online only after his Approve. Never a silent video.
 // After the Approve the Brain posts it itself at the next good time (lib/socialVideo.ts, 5 Dec); TikTok Jarne posts himself.
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { mkdir, rename, rm, statfs, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { config } from "../config.js";
 import { getSetting, updateSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
@@ -90,6 +93,35 @@ export async function saveVideo(buf: Buffer, o: { dir?: string; publicUrl?: stri
   const name = `${randomBytes(8).toString("hex")}.mp4`;
   await writeFile(path.join(dir, name), buf);
   return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
+}
+
+/** A long film for YouTube (31 Dec: 22 minutes). Never for Telegram or Instagram, which stop far lower. */
+export const MAX_FILM_BYTES = 700 * 1024 * 1024;
+
+/** Stores a film that comes in as a stream, straight to disk. A broken or wrong file leaves nothing behind. */
+export async function saveFilm(body: Readable, o: { dir?: string; publicUrl?: string; max?: number; free?: () => Promise<number> } = {}): Promise<{ name: string; url: string; bytes: number }> {
+  const dir = o.dir ?? videosDir(), max = o.max ?? MAX_FILM_BYTES;
+  await mkdir(dir, { recursive: true });
+  const free = await (o.free ?? (async () => { const s = await statfs(dir); return s.bavail * s.bsize; }))();
+  if (free < 2 * max) throw new Error(`Te weinig vrije ruimte op de opslag (${Math.round(free / 1e6)} MB).`);
+  const name = `${randomBytes(8).toString("hex")}.mp4`, tmp = path.join(dir, `${name}.part`);
+  let bytes = 0, head = Buffer.alloc(0);
+  try {
+    await pipeline(body, async function* (src) {
+      for await (const c of src as AsyncIterable<Buffer>) {
+        bytes += c.length;
+        if (bytes > max) throw new Error(`De film is groter dan ${Math.round(max / 1024 / 1024)} MB.`);
+        if (head.length < 12) head = Buffer.concat([head, c]).subarray(0, 12);
+        yield c;
+      }
+    }, createWriteStream(tmp));
+    if (head.length < 12 || head.subarray(4, 8).toString("latin1") !== "ftyp") throw new Error("Dat is geen mp4-video.");
+    await rename(tmp, path.join(dir, name));
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
+  return { name, bytes, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
 }
 
 /** Stores an uploaded JPEG or PNG thumbnail next to the videos and returns its public address. */

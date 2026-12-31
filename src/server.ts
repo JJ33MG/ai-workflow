@@ -179,6 +179,7 @@ async function main() {
   const server = app.listen(config.port, () => {
     console.log(`AI Agency Brain listening on :${config.port} (dryRun=${config.dryRun})`);
   });
+  server.requestTimeout = 15 * 60_000; // 31 Dec: a long film (hundreds of MB) may take longer than Node's 5 minutes
   // Longer than the edge proxy's idle timeout (23 Dec, "Praat met de CEO" hapert): with Node's 5 s default the proxy
   // could reuse a connection Node had just closed, and the request (a question to the CEO) failed with a 502.
   server.keepAliveTimeout = 65_000;
