@@ -55,10 +55,14 @@ export interface FeedReport {
   at: string; target: number; added: number; checked: number; calls: number; costCents: number;
   /** Why the others fell off, with how many. */
   drops: Record<string, number>;
+  /** 31 Dec: a third of all sites "does not answer"; what the connection said, to know which of them we lose ourselves. */
+  down: Record<string, number>;
   /** Why it ended before the target, or did not start; null = target reached or every office looked at. */
   stopped: string | null;
 }
-interface FeedState { last?: FeedReport; sites?: Record<string, { why: string; at: string }>; states?: Record<string, string> }
+interface FeedState { last?: FeedReport; sites?: Record<string, { why: string; at: string }>; states?: Record<string, string>;
+  /** The open list the states were done with (its length), and since when: another list makes every state new again. */
+  list?: number; listAt?: string }
 
 const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
@@ -104,7 +108,7 @@ export const spentToday = async (now: Date) =>
 export async function findProspects(o: { max?: number; states?: string[]; now?: Date; signal?: AbortSignal; deps?: FeedDeps; firms?: Firm[] } = {}): Promise<FeedReport> {
   const deps = o.deps ?? realFeedDeps, now = o.now ?? new Date(), began = Date.now(), settings = await loadOutreach(), stock = await sendingStock(now);
   const target = o.max ? Math.min(100, Math.max(1, Math.floor(o.max))) : feedTarget(stock.cap, stock.approved + stock.drafts);
-  const r: FeedReport = { at: now.toISOString(), target, added: 0, checked: 0, calls: 0, costCents: 0, drops: {}, stopped: null };
+  const r: FeedReport = { at: now.toISOString(), target, added: 0, checked: 0, calls: 0, costCents: 0, drops: {}, down: {}, stopped: null };
   const finish = async () => { await updateSetting<FeedState>(FEED_KEY, (cur) => ({ ...(cur ?? {}), last: r })); return r; };
   const address = postalAddressIssue(settings.postalAddress);
   if (!o.max && !settings.enabled) r.stopped = "de mails staan uit";
@@ -137,13 +141,17 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
 
   // The model call and the storing go one firm at a time, so the target and the day's cost cap are never passed.
   let turn: Promise<unknown> = Promise.resolve(), misses = 0;
+  const downWhy = (e: unknown) => {
+    const x = e as { code?: string; name?: string; cause?: { code?: string } } | null, why = String(x?.cause?.code ?? x?.code ?? x?.name ?? "onbekend");
+    r.down[why] = (r.down[why] ?? 0) + 1;
+  };
   const inTurn = <T>(fn: () => Promise<T>): Promise<T> => { const next = turn.then(fn); turn = next.catch(() => undefined); return next; };
 
   /** One firm: "added", why it fell off, or null = not finished (looked at again next time). */
   const firm = async (name: string, site: string, city: string | null, region: string, moved = false): Promise<"added" | DropReason | null> => {
     const page = (u: string) => deps.fetchText(u).catch(() => ({ ok: false, status: 0, text: "" }));
-    let origin = `https://${new URL(site).hostname}`, movedTo: string | null = null;
-    const first = (base: string) => deps.fetchText(`${base}/robots.txt`).catch((e) => { if (e instanceof MovedError) movedTo = e.to; return { ok: false, status: 0, text: "" }; });
+    let origin = `https://${new URL(site).hostname}`, movedTo: string | null = null, failed: unknown = null;
+    const first = (base: string) => deps.fetchText(`${base}/robots.txt`).catch((e) => { if (e instanceof MovedError) movedTo = e.to; else failed = e; return { ok: false, status: 0, text: "" }; });
     // Unlike a missing robots.txt (404 = everything allowed), one that cannot be read closes the site (RFC 9309).
     let robots = await first(origin);
     if (!robots.status && !movedTo) {
@@ -160,14 +168,14 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
       known.add(h);
       return firm(name, movedTo, city, region, true);
     }
-    if (!robots.ok && (robots.status < 400 || robots.status >= 500)) return DROP.down;
+    if (!robots.ok && (robots.status < 400 || robots.status >= 500)) { downWhy(robots.status ? { code: `http ${robots.status}` } : failed); return DROP.down; }
     const allowed = (path: string) => robotsAllows(robots.text, path), delay = Number(/^\s*crawl-delay\s*:\s*([\d.]+)/im.exec(robots.text)?.[1] ?? 0) * 1000;
     if (!allowed("/") || delay > 30_000) return DROP.robots;
     const wait = (ms = PAUSE_MS) => deps.sleep(Math.max(ms, delay));
     await wait();
     const pages = await fetchFirmPages(origin, { fetchText: page, sleep: wait }, allowed);
     const home = pages.find((p) => new URL(p.url).pathname === "/");
-    if (!home) { await wait(); const h = await page(`${origin}/`); return [401, 403, 405, 406, 429].includes(h.status) ? DROP.blocked : DROP.down; }
+    if (!home) { await wait(); const h = await page(`${origin}/`); return [401, 403, 405, 406, 429].includes(h.status) ? DROP.blocked : (downWhy({ code: `voorpagina ${h.status}` }), DROP.down); }
     const refuses = (html: string) => { const t = pageText(html); return hasNoSolicitNotice(t) || /\b(no solicitors|no soliciting|please (do not|don't) solicit)\b/i.test(t); };
     if (pages.some((p) => refuses(p.text))) return DROP.refuses;
 
@@ -235,11 +243,13 @@ export async function findProspects(o: { max?: number; states?: string[]; now?: 
     });
   };
 
+  const list = o.firms?.length ?? state.list, listAt = state.list === list ? state.listAt : now.toISOString();
+  if (listAt !== state.listAt) await updateSetting<FeedState>(FEED_KEY, (cur) => ({ ...(cur ?? {}), list, listAt }));
   const order = o.states ?? [...DRAWABLE_STATES, ...Object.keys(US_STATES).filter((s) => !DRAWABLE_STATES.includes(s))];
   let down = 0;
   for (const st of order) {
     if (stop()) break;
-    if (state.states?.[st] && fresh(state.states[st], STATE_AGAIN_DAYS)) continue;
+    if (state.states?.[st] && fresh(state.states[st], STATE_AGAIN_DAYS) && !(listAt && state.states[st] < listAt)) continue;
     const listed = (o.firms ?? []).filter((f) => f[3] === st).map(([name, website, city]) => ({ tags: { name, website, "addr:city": city } as Record<string, string> }));
     const res = await overpassFetch(osmLandQuery(st), deps.fetchText, deps.sleep);
     if (!res.ok && !listed.length) { if (++down >= 3) r.stopped = `OpenStreetMap antwoordt niet (${res.reason})`; continue; }

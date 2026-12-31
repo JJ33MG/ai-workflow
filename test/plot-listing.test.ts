@@ -12,7 +12,7 @@ const why = (r: ReturnType<typeof judge>) => (r.ok ? "ok" : r.why);
 
 describe("which firm", () => {
   it("a name that points to land, whole words only", () => {
-    for (const n of ["Texas Land Brokerage", "Advance Land & Timber", "Hill Country Ranches", "Smith Farm Real Estate", "Rural Realty", "Mossy Oak Acreage"]) expect(landName(n), n).toBe(true);
+    for (const n of ["Texas Land Brokerage", "Advance Land & Timber", "Hill Country Ranches", "Smith Farm Real Estate", "Rural Realty", "Mossy Oak Acreage", "Whitetail Trophy Properties", "Hill Country Realty", "Hayden Outdoors Real Estate"]) expect(landName(n), n).toBe(true);
     for (const n of ["Cleveland Realty", "Island Homes", "Highland Properties", "State Farm", "First Land Title", "Farmer Bob Realty", "", undefined]) expect(landName(n), String(n)).toBe(false);
   });
   it("asks OpenStreetMap per state, and refuses anything that is no state code", () => {

@@ -16,7 +16,7 @@ export const pageText = (html: string) =>
   visibleText(html).replace(/\u0000/g, " ").replace(/[\u2018\u2019]/g, "'").replace(/[^\S\n]+/g, " ").replace(/ *\n\s*/g, "\n").trim();
 
 // ------------------------------------------------------------------ which firm
-const LAND_NAME = /\b(lands?|farmlands?|ranchlands?|timberlands?|ranch(es)?|farms?|acreages?|acres?|timber|rural|hunting)\b/i;
+const LAND_NAME = /\b(lands?|farmlands?|ranchlands?|timberlands?|ranch(es)?|farms?|acreages?|acres?|timber|rural|hunting|outdoors?|whitetail|wildlife|recreational|country|homestead|plantations?|sporting)\b/i;
 const OTHER_TRADE = /\b(state farm|farm bureau|title|survey\w*|insurance|mortgage|property management|apartments?|rentals?|landscap\w*|cemetery|storage)\b/i;
 /** A name that points to land, in whole words ("Cleveland" and "Island" do not). */
 export const landName = (name: string | null | undefined) => !!name && LAND_NAME.test(name) && !OTHER_TRADE.test(name);

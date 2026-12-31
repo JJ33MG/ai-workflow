@@ -31,9 +31,10 @@ class Ranges(io.RawIOBase):
     def readinto(self, b): d = self.read(len(b)); b[:len(d)] = d; return len(d)
 
 
-LAND = re.compile(r'\b(land|lands|ranch|ranches|farm|farms|acreage|timber|rural)\b', re.I)
+# 31 Dec: the first list (land, ranch, farm, acreage, timber, rural) was used up in two nights; these names sell land too.
+LAND = re.compile(r'\b(land|lands|ranch|ranches|ranchland|farm|farms|farmland|acreage|acres|timber|timberlands?|rural|hunting|outdoors?|whitetail|wildlife|recreational|country|homestead|plantations?|sporting)\b', re.I)
 SELLS = re.compile(r'\b(brokers?|brokerage|realty|real estate|realtors?|propert(y|ies)|land (co|company|group|sales|partners|investments?|holdings|source|store|pros?|team|for sale)|(ranch|farm|acreage) (sales|group|team|company)|auctions?|auctioneers?)\b', re.I)
-NOT = re.compile(r'\b(survey\w*|title|builders?|homes|apartments?|village|estates|community|hoa|engineer\w*|parking|management|storage|law|insurance|mobile|rv)\b', re.I)
+NOT = re.compile(r'\b(survey\w*|title|builders?|homes|apartments?|village|estates|community|hoa|engineer\w*|parking|management|storage|law|insurance|mobile|rv|country club|vacation|rentals?)\b', re.I)
 
 
 def wanted(kind, x):

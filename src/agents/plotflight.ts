@@ -26,7 +26,8 @@ export const plotflightAgent: AgentDefinition = {
       const max = Number((p as { max?: unknown } | null)?.max);
       const r = await findProspects({ firms: usLandFirms(), max: Number.isFinite(max) && max > 0 ? max : undefined, signal });
       const drops = Object.entries(r.drops).sort((a, b) => b[1] - a[1]).map(([why, n]) => `${why} ${n}`).join(", ");
-      await log.info(`PlotFlight-zoeker: ${r.added} van ${r.target} concepten klaargezet, ${r.checked} sites bekeken, €${(r.costCents / 100).toFixed(3)}${r.stopped ? `; gestopt: ${r.stopped}` : ""}${drops ? `; afgevallen: ${drops}` : ""}`);
+      const down = Object.entries(r.down).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([why, n]) => `${why} ${n}`).join(", ");
+      await log.info(`PlotFlight-zoeker: ${r.added} van ${r.target} concepten klaargezet, ${r.checked} sites bekeken, €${(r.costCents / 100).toFixed(3)}${r.stopped ? `; gestopt: ${r.stopped}` : ""}${drops ? `; afgevallen: ${drops}` : ""}${down ? `; geen antwoord door: ${down}` : ""}`);
       return r;
     },
     read_inbox: async (_p, { log }) => {

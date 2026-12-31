@@ -52,6 +52,15 @@ describe.skipIf(!url)("PlotFlight finder (DB)", async () => {
     expect(r).toMatchObject({ added: 1, checked: 1 });
     expect(await db.plotProspect.findMany()).toMatchObject([{ name: "Pinebrook Land", region: "TX", city: "Tyler" }]);
   });
+  // 31 Dec: every state was done, so a new and wider list would have waited 30 days.
+  it("a state that was done is looked at again when the list has changed", async () => {
+    const web = fakeWeb({ "pinebrookland.test": GOOD, "newland.test": GOOD }, {});
+    const one: [string, string, string, string] = ["Pinebrook Land", "pinebrookland.test", "Tyler", "TX"], two: typeof one = ["New Country Land", "newland.test", "Waco", "TX"];
+    expect(await run(web, { max: 5, firms: [one] })).toMatchObject({ checked: 1 });
+    expect(await run(web, { max: 5, firms: [one] })).toMatchObject({ checked: 0 });
+    expect(await run(web, { max: 5, now: new Date(NOW.getTime() + 3_600_000), firms: [one, two] })).toMatchObject({ checked: 1 });
+    expect(await run(web, { max: 5, now: new Date(NOW.getTime() + 3_600_000), firms: [one, two] })).toMatchObject({ checked: 0 });
+  });
   it("the list holds over a thousand US land brokers: own sites, a state each, no e-mail address", () => {
     const list = pf.usLandFirms();
     expect(list.length).toBeGreaterThan(1000);
@@ -91,6 +100,8 @@ describe.skipIf(!url)("PlotFlight finder (DB)", async () => {
       let calls = 0;
       const r = await run(one(site, name), { max: 5, ask: async () => { calls++; return GOOD_ANSWER; } });
       expect(r.drops, why).toEqual({ [why]: 1 });
+      expect(Object.values(r.down).reduce((x, n) => x + n, 0), why).toBe(why === DROP.down ? 1 : 0);
+      if (site["/robots.txt"] === 503) expect(r.down).toEqual({ "http 503": 1 });
       expect([r.added, calls], why).toEqual([0, 0]);
       const again = one(site, name);
       expect((await run(again, { max: 5, now: new Date(NOW.getTime() + 86_400_000) })).checked, why).toBe(0);
