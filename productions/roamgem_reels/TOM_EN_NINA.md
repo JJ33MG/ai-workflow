@@ -112,4 +112,9 @@ the clip ids, the five hooks and which one was used. With every episode also han
 
 ## What we do not know yet
 31 Dec: at equal age (9 to 33 hours) episodes 1-3 have 8 to 14 views on YouTube, the old stories 19 to 983 (LEARNINGS.md); none is 48 hours old yet, look again on 2 Jan.
+31 Dec, 18:41: episode 1 (48 h) 16 views on YouTube, 2 (23 h) 12, 3 (30 h) 15; episode 4 already 38 after 7 h. Episodes 1-3 joke about
+tabs in the title or first lines, episode 4 opens with the place and what goes wrong there. On Facebook the format reaches as many people as the old stories
+(62, 198, 222, 106 against 149-284). So for new episodes: no "tabs" in the title or the first two lines; open with the famous place and
+the concrete thing that goes wrong; the 31 tabs come after that. Not proven yet (one episode against three): episodes 5, 7 and 8 open that way, 6 does
+not. Compare at 48 hours on 4 Jan and decide then.
 Which hook and which reason work: fill in the views and the average time watched at 48 hours per episode here, and let that choose the next one.
