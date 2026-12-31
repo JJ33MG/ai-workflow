@@ -42,6 +42,12 @@ describe("the buyer's eyes", () => {
     expect(onPage("100% money back", t)).toBe(false);
     expect(onPage(" ", t)).toBe(false);
   });
+  it("knows that a film plays or a picture shows, though it reads text only (PlotFlight, 31 Dec)", () => {
+    const t = pageText('<h1>Your land</h1><video class="hero" muted><source src="a.mp4"></video><img src="x.jpg" alt="Lake lot from above"><img src="y.jpg" alt="">');
+    expect(t).toContain("[film]");
+    expect(t).toContain("[picture: Lake lot from above]");
+    expect(t.match(/\[picture/g)).toHaveLength(1);
+  });
   it("turns over every shop and every question", () => {
     const past: { businessId: string; look: string; at: string }[] = [];
     for (let i = 0; i < 15; i++) past.push({ ...nextLook(past, SHOPS.map((s) => s.businessId))!, at: min(i).toISOString() });

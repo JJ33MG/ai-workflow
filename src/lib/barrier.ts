@@ -27,8 +27,10 @@ export interface Barrier {
 }
 export interface PageState { url: string; ok: boolean; status: number; ms: number; at: string; fails: number }
 
+/** Films and pictures stand in the text as [film] and [picture: what it shows]: on 31 Dec it asked PlotFlight for an
+ *  example film while one plays at the top of the page. */
 export function pageText(html: string): string {
-  return html.replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<(?:br|\/p|\/h\d|\/li|\/div|\/section|\/tr)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
+  return html.replace(/<video\b[^>]*>/gi, "\n[film]\n").replace(/<img\b[^>]*?\balt="([^"]{3,120})"[^>]*>/gi, "\n[picture: $1]\n").replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<(?:br|\/p|\/h\d|\/li|\/div|\/section|\/tr)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#(?:39|x27);|&rsquo;|&apos;/gi, "'").replace(/&quot;/g, '"').replace(/&euro;/g, "€").replace(/[ \t\r]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
 }
 

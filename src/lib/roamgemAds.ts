@@ -294,7 +294,7 @@ export interface AdsState {
   /** 31 Dec: the campaign that asks Meta for planned trips; its numbers are part of the totals above. */
   lead?: LeadNumbers;
   /** 31 Dec: the events Meta really received on the pixel in the last 7 days; the last good reading. */
-  pixel?: PixelEvents;
+  pixel?: PixelEvents; pixelError?: string;
   findings: Finding[];
   /** Keys already sent with urgent(), so each goes out once. */
   alerted: string[];

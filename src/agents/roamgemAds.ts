@@ -175,7 +175,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       if (!n) throw new Error("pixelcijfers niet leesbaar");
       return n;
     };
-    const pixelRead: Promise<PixelEvents | undefined> = Promise.all([pixelSide("WEB_ONLY"), pixelSide("SERVER_ONLY")]).then(([web, server]) => ({ at: deps.now.toISOString(), web, server })).catch(() => prev?.pixel);
+    let pixelError: string | undefined; // why, visible in GET /api/roamgem/ads
+    const pixelRead: Promise<PixelEvents | undefined> = Promise.all([pixelSide("WEB_ONLY"), pixelSide("SERVER_ONLY")]).then(([web, server]) => ({ at: deps.now.toISOString(), web, server })).catch((err) => { pixelError = (err as Error).message.slice(0, 200); return prev?.pixel; });
     const [allRows, dayRowsPer, adList] = await Promise.all([
       all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
       all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend,inline_link_clicks", time_increment: "1", filtering, time_range }),
@@ -248,7 +249,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       adsets: [...joined.adsets, ...leadJoined.adsets],
       days,
       ...(lead ? { lead } : {}),
-      pixel: await pixelRead,
+      pixel: await pixelRead, ...(pixelError ? { pixelError } : {}),
       split: await splitting,
       ...(acct ? { account: acct } : {}),
       findings,
