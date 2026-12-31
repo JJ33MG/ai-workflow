@@ -21,8 +21,10 @@ export interface NodeStatus {
 
 const PLAN_KEY = "plan.status";
 
-/** Plan phases that belong to one business (eBay's steps sit under the Etsy shop). */
-const PHASE_BUSINESS: Record<string, string> = { "Etsy-winkel": "etsy-pod", Kleurboeken: "kdp-coloring", Dropshipping: "dropshipping" };
+/** Plan phases that belong to one business: its open steps show as parked once Jarne stops it. */
+const PHASE_BUSINESS: Record<string, string> = {
+  RoamGem: "roadgem", PlotFlight: "plotflight", "Crash Explainer": "crash-explainer", Podcast: "slow-lamplighter", Games: "games", Datawinkel: "apify-store", Beleggen: "beleggen",
+};
 
 export async function planWithStatus(): Promise<(PlanItem & { status: PlanStatus })[]> {
   const overrides = (await getSetting<Record<string, PlanStatus>>(PLAN_KEY)) ?? {};
@@ -125,7 +127,7 @@ export function buildBrain({ checks, agents, businesses, approvals, plan }: Inpu
         label: "Live",
         detail: `${live} product(en) live${waiting ? `, ${waiting} wachten op jouw akkoord` : ""}; nog geen verkoop in 30 dagen.`,
       };
-    } else if (b.id === "roadgem") status[id] = { state: "test", label: "Preview", detail: "RoamGem staat live op roamgem.com (soft launch half december); de cijfers komen elke ochtend binnen." };
+    } else if (b.id === "roadgem") status[id] = { state: "test", label: "Preview", detail: "RoamGem staat live op roamgem.com; de cijfers komen elk uur binnen." };
     else if (b.id === "etsy-pod" && done("etsy-live")) status[id] = { state: "manual", label: "Live (handmatig)", detail: "Mokken staan op Etsy; verkopen verschijnen hier zodra het systeem gekoppeld is." };
     else if (b.id === "kdp-coloring" && done("first-book")) status[id] = { state: "manual", label: "Live (handmatig)", detail: "Boek staat op Amazon." };
     else status[id] = { state: "test", label: "In opbouw", detail: `${b.products.total} product(en) klaar, nog niet live.` };

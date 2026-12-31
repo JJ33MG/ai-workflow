@@ -55,9 +55,8 @@ describe("village model: each business is a building whose look comes from its d
     const d = base();
     d.businesses.push(biz("mystery", null));
     const m = villageModel(d, { now });
-    expect(m.buildings.map((b: { key: string }) => b.key).sort()).toEqual(d.businesses.map((b) => b.id).sort());
-    expect(byKey(m, "etsy-pod")).toMatchObject({ look: "ruin", district: "edge", closed: "Gesloten", label: "Gestopt" });
-    expect(byKey(m, "kdp-coloring")).toMatchObject({ look: "closed", district: "edge", closed: "Geparkeerd" });
+    // Jarne, 31 Dec: a stopped or parked business has left the village
+    expect(m.buildings.map((b: { key: string }) => b.key).sort()).toEqual(d.businesses.map((b) => b.id).filter((id) => id !== "etsy-pod" && id !== "kdp-coloring").sort());
     expect(byKey(m, "black-box-files")).toMatchObject({ look: "closed", district: "edge", tag: "The Black Box Files" });
     expect(byKey(m, "copy-trade")).toMatchObject({ look: "open", district: "town", light: "warm" });
     expect(byKey(m, "games")).toMatchObject({ look: "quiet", light: "amber" });
@@ -87,8 +86,8 @@ describe("village model: each business is a building whose look comes from its d
     const m2 = villageModel(d, { now });
     expect(byKey(m2, "copy-trade")).toMatchObject({ tier: 2, carts: 3 });
     // a stopped business never sends carts, whatever its old numbers say
-    d.businesses.find((b) => b.id === "etsy-pod")!.revenueToday = 5000;
-    expect(byKey(villageModel(d, { now }), "etsy-pod").carts).toBe(0);
+    d.businesses.find((b) => b.id === "black-box-files")!.revenueToday = 5000;
+    expect(byKey(villageModel(d, { now }), "black-box-files").carts).toBe(0);
   });
 
   it("smokes where work happened today: a busy agent, activity today or a sale today; never from a closed building", () => {
@@ -96,7 +95,7 @@ describe("village model: each business is a building whose look comes from its d
     expect(byKey(m, "roadgem").smoke).toBe(true); // agent ran 12 minutes ago
     expect(byKey(m, "copy-trade").smoke).toBe(true); // agent running now
     expect(byKey(m, "games").smoke).toBe(false);
-    expect(byKey(m, "etsy-pod").smoke).toBe(false);
+    expect(byKey(m, "black-box-files").smoke).toBe(false);
     const d = base();
     d.businesses.find((b) => b.id === "games")!.live!.lastActivityAt = minAgo(180);
     expect(byKey(villageModel(d, { now }), "games").smoke).toBe(true);
@@ -108,7 +107,6 @@ describe("village model: each business is a building whose look comes from its d
     const m = villageModel(base(), { now });
     expect(byKey(m, "roadgem").flag).toBe(2); // one decision + one open launch step
     expect(byKey(m, "games").flag).toBe(2);
-    expect(byKey(m, "etsy-pod").flag).toBe(0); // stopped: its old to-do does not count
     expect(byKey(m, "copy-trade").flag).toBe(0);
     expect(m.hq.flag).toBe(1); // the company-wide decision
   });
@@ -139,7 +137,6 @@ describe("village model: agents are the characters", () => {
     const m = villageModel(base(), { now });
     expect(byKey(m, "roadgem").agents.map((a: { id: string; mood: string }) => [a.id, a.mood])).toEqual([["routify", "busy"], ["roamgem-growth", "asleep"]]);
     expect(byKey(m, "crash-explainer").agents[0]).toMatchObject({ mood: "alert", reason: "outreach is 3x mislukt" });
-    expect(byKey(m, "etsy-pod").agents[0]).toMatchObject({ mood: "asleep" });
     expect(m.hq.crew.map((a: { id: string; mood: string }) => [a.id, a.mood])).toEqual([["ceo", "busy"], ["debug", "idle"]]);
   });
 });

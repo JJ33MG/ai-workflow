@@ -80,7 +80,7 @@ const VIDEO_KEY: Record<string, string> = { roadgem: "routify", "cartoon-content
 export const videoKey = (businessId: string) => VIDEO_KEY[businessId] ?? businessId;
 export const GAMES_BUSINESS = "games";
 const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
-const GAME_WORD: Record<string, string> = { submitted: "ingediend", rejected: "afgewezen", ready: "klaar", testing: "in test", building: "in bouw", live: "live", basic: "Basic Launch", full: "Full Launch" };
+const GAME_WORD: Record<string, string> = { submitted: "ingediend", rejected: "afgewezen", ready: "klaar", testing: "in test", building: "in bouw", shelved: "aan de kant", live: "live", basic: "Basic Launch", full: "Full Launch" };
 const GAME_LIVE = new Set(["live", "basic", "full", "published"]);
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const MONTH_OF: Record<string, number> = { jan: 1, feb: 2, mrt: 3, maa: 3, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
@@ -120,6 +120,7 @@ function make(state: LiveState, detail: string, rest: Partial<LiveStatus> = {}):
 }
 
 function gamesSummary(games: LiveGame[]): string {
+  games = games.filter((g) => g.status !== "shelved");
   const order = ["live", "basic", "full", "published", "submitted", "testing", "ready", "rejected", "building"];
   const sorted = [...games].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const named = sorted.filter((g) => g.status !== "ready").map((g) => `${g.name} ${GAME_WORD[g.status] ?? g.status}${g.crazygamesId && g.status === "submitted" ? ` (ID ${g.crazygamesId})` : ""}`);

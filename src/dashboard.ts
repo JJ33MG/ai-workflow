@@ -1,3 +1,4 @@
+import { CURRENT_KNOWLEDGE } from "./lib/knowledge.js";
 import { STATS_KEY, type EtsyStats } from "./lib/etsyStats.js";
 import { approvalMedia, listingIdsOf } from "./lib/approvalMedia.js";
 import { agents as registry } from "./agents/index.js";
@@ -302,7 +303,7 @@ export async function buildDashboard(now = new Date()) {
   const companyIds = agents.filter((a) => a.businessId === null).map((a) => a.id);
   const overheadMonth = sum(costsMonth.filter((c) => companyIds.includes(c.agentId)));
 
-  const knowledge = await db.knowledge.findMany({ orderBy: [{ updatedAt: "desc" }], take: 100 });
+  const knowledge = await db.knowledge.findMany({ where: CURRENT_KNOWLEDGE, orderBy: [{ updatedAt: "desc" }], take: 100 });
 
   // ---- Overall verdict ----
   const errorChecks = checks.filter((c) => c.status === "error");

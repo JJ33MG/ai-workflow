@@ -4,6 +4,8 @@
 // (b.live, lib/liveStatus.ts), never from words written here. Every business gets a building: a hand-drawn one
 // (HAND_DRAWN) or, for any business added later, a generic one on a free plot (model.extra).
 
+import { archived } from "./archive.js";
+
 const LIGHT = { live: "warm", manual: "warm", test: "blue", warn: "amber", error: "red" };
 const lightOf = (state) => LIGHT[state] ?? "off";
 
@@ -47,9 +49,9 @@ export function islandModel(d) {
     ? make("warn", `${approvals} ${approvals === 1 ? "beslissing" : "beslissingen"}`, "Er wachten beslissingen op jou in Overzicht en op Telegram.")
     : make("live", `${steps.length} ${steps.length === 1 ? "stap" : "stappen"} open`, "Alles wat alleen jij kunt doen staat in Mijn to-do.");
 
-  // Every business: its derived state. Closed ones (stopped, parked, paused) are dark with a sign.
+  // Every business: its derived state. A paused one is dark with a sign; stopped and parked ones left the island (31 Dec).
   const extra = [];
-  for (const biz of d.businesses ?? []) {
+  for (const biz of (d.businesses ?? []).filter((x) => !archived(x))) {
     const k = buildingOf(biz.id);
     const lv = biz.live;
     b[k] = lv

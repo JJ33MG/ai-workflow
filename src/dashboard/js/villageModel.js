@@ -3,6 +3,7 @@
 // Brain always current: every business in the data is a building; its look comes from the server's derived status
 // (b.live, lib/liveStatus.ts), its size from what it earned, its smoke from work done today, its flag from what waits
 // on Jarne, its pulse from what failed. A business added later gets a building and a place without edits here.
+import { archived } from "./archive.js";
 import { waitingFor, wentWrong } from "./todayModel.js";
 
 /** Derived state (liveStatus.ts LiveState) → how the building is drawn. */
@@ -221,7 +222,7 @@ export function villageModel(d, { now = Date.now(), overleg = null } = {}) {
   }
   const person = (a) => ({ id: a.id, name: a.name ?? a.id, mood: moodOf(a, t), health: a.health, reason: a.reason ?? "" });
 
-  const buildings = (d?.businesses ?? []).map((b) => {
+  const buildings = (d?.businesses ?? []).filter((b) => !archived(b)).map((b) => {
     const lv = b.live ?? null;
     const look = lv ? (LOOK[lv.state] ?? "open") : "plot";
     const shut = look === "ruin" || look === "closed";

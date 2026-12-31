@@ -45,7 +45,7 @@ export function renderBusinesses(d) {
     "business-picker",
     active.map(button),
     off.length > 0 &&
-      h("details", { class: "picker-stopped", open: off.some((b) => b.id === selected) }, h("summary", {}, `Gestopt / geparkeerd (${off.length})`), h("div", { class: "picker" }, off.map(button))),
+      h("details", { class: "picker-stopped", open: off.some((b) => b.id === selected) }, h("summary", {}, `Archief: gestopt of geparkeerd (${off.length})`), h("div", { class: "picker" }, off.map(button))),
   );
   const b = d.businesses.find((x) => x.id === selected);
   if (!b) return;

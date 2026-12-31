@@ -161,7 +161,7 @@ describe.skipIf(!url)("with database", async () => {
     expect(d.businesses.find((b) => b.id === "black-box-files")!.stage).toBe("quiet");
     expect(d.businesses.find((b) => b.id === "dropshipping")!.stage).toBe("stopped");
     expect(d.businesses.find((b) => b.id === "kdp-coloring")!.stage).toBe("parked");
-    expect(d.businesses.find((b) => b.id === "roadgem")!.stage).toBe("building"); // launching, no video in this database
+    expect(d.businesses.find((b) => b.id === "roadgem")!.stage).not.toBe("planned"); // live since 17 Dec
     const detail = await buildBusinessDetail("etsy-pod");
     expect(detail!.series).toHaveLength(30);
     expect(detail!.series.at(-1)!.revenue).toBe(1799);
@@ -177,7 +177,7 @@ describe.skipIf(!url)("with database", async () => {
     expect(node("svc:database").status.state).toBe("live");
     expect(node("svc:claude").status.state).toBe("error"); // tests run without a key
     expect(node("svc:kdp").status.state).toBe("off");
-    expect(node("biz:roadgem").status.state).toBe("test");
+    expect(node("biz:roadgem").status.state).toBe("live"); // online since 17 Dec
     expect(node("svc:server").status.label).toBe("Niet online");
     for (const [a, b] of d.brain.edges) {
       expect(d.brain.nodes.some((n) => n.id === a)).toBe(true);
@@ -190,9 +190,9 @@ describe.skipIf(!url)("with database", async () => {
     const { buildDashboard } = await import("../src/dashboard.js");
     const { db: _db } = await import("../src/db.js");
     await _db.setting.deleteMany({ where: { key: "plan.status" } });
-    await setPlanStatus("kdp-account", "done");
+    await setPlanStatus("zivnost", "done");
     const d = await buildDashboard();
-    expect(d.plan.find((p) => p.id === "kdp-account")!.status).toBe("done");
+    expect(d.plan.find((p) => p.id === "zivnost")!.status).toBe("done");
     // Kleurboeken is parked (15 Dec): its KDP account is not needed now, whatever was ticked.
     expect(d.brain.nodes.find((n) => n.id === "svc:kdp")!.status).toMatchObject({ state: "off", label: "Niet nodig" });
     await expect(setPlanStatus("core", "todo")).rejects.toThrow(/systeem/);

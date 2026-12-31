@@ -45,7 +45,7 @@ export const DECISIONS: Decision[] = [
     title: "Beslis op 15 jan 2027 over 1 extra domein en 2 Google Workspace-mailboxen voor Crash Explainer (ongeveer €15 per maand; 5 min)",
     detail: "Afgesproken op 22 dec ('laten we wachten'): alleen als er dan 1 of meer antwoorden per 100 koude mails zijn, stelt de Brain dit voor (ongeveer 130 mails per dag in plaats van 50). De antwoordcijfers staan op de Crash Explainer-pagina. Geld uitgeven blijft jouw beslissing." },
   { id: "decide-youtube-channels", business: "cartoon-content", date: "2027-02-17", section: "youtube", impact: 1,
-    title: "Beslis op 17 feb 2027 welke YouTube-kanalen blijven: The Sticks, Black Box en het RoamGem-kanaal (15 min)",
+    title: "Beslis op 17 feb 2027 welke YouTube-kanalen blijven: The Sticks, History's Bad Endings en het RoamGem-kanaal (15 min)",
     detail: "Je gaf ze op 17 dec nog ongeveer twee maanden. Een kanaal stopt alleen als het dan nog zwak is, en alleen jij beslist dat. De cijfers per kanaal staan op de YouTube-pagina van de Brain; What If blijft sowieso draaien." },
 ];
 

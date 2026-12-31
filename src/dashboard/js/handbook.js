@@ -1,34 +1,32 @@
 // Handbook: how the whole company works, every part explained in plain Dutch.
+import { current } from "./archive.js";
 import { fill, h } from "./core.js";
 import { NODE_STATE, STATE_HELP } from "./brainmap.js";
 
 const TERMS = [
-  ["Agent", "Een AI-medewerker met één taak, bijvoorbeeld de Etsy-winkel runnen. Hij denkt via Claude en werkt via taken."],
-  ["Taak", "Eén klus voor een agent, zoals \"maak 5 ontwerpen\". Taken staan in een wachtrij en worden opnieuw geprobeerd als ze mislukken."],
-  ["Dry run", "Oefenstand: alles werkt, maar er gaat niets naar Etsy of Printful en er wordt niets uitgegeven. Staat aan tot jij zegt dat het live mag."],
+  ["Agent", "Een AI-medewerker met één taak, bijvoorbeeld RoamGem opvolgen of mails voor Crash Explainer klaarzetten. Hij denkt via Claude en werkt via taken."],
+  ["Taak", "Eén klus voor een agent, zoals \"zoek nieuwe kantoren\". Taken staan in een wachtrij en worden opnieuw geprobeerd als ze mislukken."],
+  ["Dry run", "Oefenstand: alles werkt, maar er gaat niets naar buiten en er wordt niets uitgegeven."],
   ["Goedkeuring", "Alles wat geld kost boven de limiet, of risico heeft, wacht op jouw ja of nee."],
-  ["Gedeeld geheugen", "Wat de agents geleerd hebben: welke niches verkopen, welke fouten opgelost zijn, jouw beslissingen. Elke agent leest het voor hij begint."],
-  ["Print-on-demand", "Een product wordt pas gemaakt als iemand het koopt. Geen voorraad, geen risico op overschot."],
-  ["Sjabloon (Printful)", "Een ontwerp dat al op een product staat in Printful, klaar om naar je winkel te sturen."],
-  ["Listing", "Een productpagina op Etsy: foto's, titel, beschrijving, tags en prijs."],
-  ["Mockup", "Een foto van het product met het ontwerp erop, gemaakt door Printful."],
-  ["KDP", "Kindle Direct Publishing: Amazons platform om zelf boeken uit te geven. Amazon drukt en verstuurt elk boek."],
+  ["Gedeeld geheugen", "Wat de agents geleerd hebben: wat werkt, welke fouten opgelost zijn, jouw beslissingen. Elke agent leest het voor hij begint."],
   ["Claude-budget", "Het maximum dat de agents per dag aan Claude mogen uitgeven. Daarboven stoppen ze tot middernacht."],
-  ["Railway", "De dienst waar het systeem online komt te staan, zodat het 24/7 draait."],
+  ["Archief", "Bedrijven die je stopte of parkeerde. Ze staan nergens meer in de weg; hun cijfers blijven te lezen onder Alle bedrijven → Archief."],
+  ["Railway", "De dienst waar het systeem online staat, zodat het 24/7 draait."],
 ];
 
 const FLOW = [
-  ["Een idee", "De agent kiest een niche of thema en leest eerst wat al werkt in het gedeelde geheugen."],
-  ["Een product", "Claude ontwerpt het; het systeem controleert het automatisch (randen, kwaliteit)."],
-  ["Online", "Jij (nu) of de agent (later) zet het product op Etsy of Amazon."],
-  ["Een verkoop", "Een klant koopt. Printful of Amazon maakt en verstuurt het product."],
-  ["Geld", "De opbrengst min de kosten komt bij jou; het dashboard telt alles op richting €10.000 per maand."],
-  ["Leren", "Wat verkoopt gaat naar het gedeelde geheugen, zodat de volgende ontwerpen beter worden."],
+  ["Gevonden worden", "Video's, reclame, zoekmachines en mails brengen iemand naar een van je sites of kanalen."],
+  ["De eerste stap", "Een bezoeker plant een trip, vraagt een voorbeeld of beantwoordt een mail."],
+  ["Betalen", "Stripe int het geld; jij krijgt meteen een bericht en ziet de klant bij Klanten."],
+  ["Leveren", "De klant krijgt de bevestiging en daarna de film, de trip of het bestand op zijn eigen adres."],
+  ["Meten", "Het blok 'Dichter bij de eerste euro?' toont per bedrijf bij welke stap bezoekers afhaken."],
+  ["Leren", "Wat werkt gaat naar het gedeelde geheugen, zodat elke agent er de volgende keer op verder bouwt."],
 ];
 
 export function renderHandbook(d) {
   if (!d?.brain) return;
-  const byKind = (kinds) => d.brain.nodes.filter((n) => kinds.includes(n.kind));
+  const { nodes } = current(d).brain;
+  const byKind = (kinds) => nodes.filter((n) => kinds.includes(n.kind));
   const article = (n) =>
     h(
       "article",

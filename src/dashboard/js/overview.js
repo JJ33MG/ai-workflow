@@ -1,3 +1,4 @@
+import { current } from "./archive.js";
 import { taskRunsChart } from "./charts.js";
 import { AGENT_LABEL, STATUS, inactive, liveStatus, notStarted, planNote, shortDay, splitBusinesses, act, ago, empty, eur, fill, h, kpi, money, openSection, statusPill } from "./core.js";
 import { openChat } from "./chat.js";
@@ -93,7 +94,7 @@ export function renderOverview(d) {
     kpi("Open problemen", String(d.problems.length), needsYou ? `${needsYou} wachten op jou` : d.problems.length ? "Worden automatisch opnieuw geprobeerd" : "Geen"),
   );
 
-  // Jarne, 15 Dec: what runs first; stopped and parked businesses folded away below, with why and since when.
+  // Jarne, 15 Dec: what runs first; 31 Dec: stopped and parked businesses are in the archive under Alle bedrijven.
   const { active, inactive: off } = splitBusinesses(d.businesses);
   // Blocks that only serve one business (data-business="…" in index.html) show only while it is active.
   for (const el of document.querySelectorAll("[data-business]")) {
@@ -103,14 +104,13 @@ export function renderOverview(d) {
   fill(
     "overview-businesses",
     active.map(businessCard),
-    off.length > 0 &&
-      h("details", { class: "biz-stopped" }, h("summary", {}, `Gestopt / geparkeerd (${off.length})`), h("div", { class: "biz-grid" }, off.map(businessCard))),
+    off.length > 0 && h("button", { class: "link-btn", onclick: () => openSection("businesses") }, `Archief: ${off.length} gestopte of geparkeerde bedrijven →`),
   );
-  // Integrations that are no longer needed (their business stopped) go last.
-  fill("checks", [...d.checks.filter((c) => !c.retired), ...d.checks.filter((c) => c.retired)].map(renderCheck));
+  // Integrations and agents of a business that stopped are in the archive (31 Dec).
+  fill("checks", current(d).checks.map(renderCheck));
   fill(
     "agent-summary",
-    d.agents.map((a) =>
+    current(d).agents.map((a) =>
       h(
         "div",
         { class: "agent-row" },

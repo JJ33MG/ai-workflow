@@ -7,6 +7,10 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
+- [ ] (31 dec, uit echte zoekcijfers, docs/claude-mogelijkheden.md) RoamGem: gratis rekenpagina "road trip cost calculator" (samen ongeveer 11.800 zoekopdrachten per maand in de VS) en kostenpagina's Split-Dubrovnik, München-Neuschwanstein, Zürich-Grindelwald.
+- [ ] (31 dec) Crash Explainer: titels en teksten op "demonstrative evidence" en "car accident animation".
+- [ ] (31 dec) De drie focussites als koper doorlopen op een trage telefoon, met onafhankelijke helpers; de grootste drempel meteen wegnemen.
+- [ ] (31 dec, Jarne) De Onderzoeker (src/agents/researcher.ts): na de eerste dagen nakijken of de vragen scherp zijn, wat een ronde kost, en elke bevinding op de Verbeterlijst (`research:`) uitvoeren of met reden weigeren.
 - [ ] FOCUS (Jarne, 30 dec): RoamGem, PlotFlight, Crash Explainer eerst. Crash Explainer stand 30 dec: 0 echte antwoorden (het ene was een afwezigheidsbericht), 14 van 117 mails kwamen terug. Voor 4 jan: nakijken hoeveel van de 82 klaarstaande mails echt mogen vertrekken (GET /api/crash-explainer, sending.queue zonder "wacht: bij deze mailprovider") en de nacht laten bijzoeken op adressen die het kantoor zelf linkt.
 - [ ] AGENTS BETER BENUTTEN (Jarne, 30 dec; live 18:20): besluiten uit het Overleg zijn nu werk. Crash Explainer loopt al (v4 met beeld uit de demo tegen v4p zonder, sinds 29 dec). Open: `overleg:` The Sticks (verhalende tegen directe hook, 2 Shorts per week, alleen nieuwe stijl). Op 31 dec: nakijken of de nachtrondes de onderzoekstesten sloten, en op 6 jan of er echte lessen zijn.
 - [ ] (30 dec, Jarne) PlotFlight YouTube/Instagram alleen met bijzondere gebouwen en percelen: twee proeven (Farnsworth House, Meteor Crater), eerst naar Jarne; gewone films mogen er ook bij (mix), start vanavond 21:00.
@@ -243,19 +247,19 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] Opruimen (pitch, akkoord Jarne 15 dec): elk bedrijf heeft nu een status in src/businesses.ts (actief / geparkeerd / gestopt, met datum en reden). Gestopt: Etsy-winkel (ook de download-agent, winkelposts op Facebook/Instagram, Etsy-SEO en -tests, Pinterest-pins), Dropshipping (nooit gestart) en eBay (al sinds 12 dec). Geparkeerd: Kleurboeken (de tekenstraat blijft voor een nieuw product). Hun agents staan bij elke start op pauze; planner, werker en chat slaan hun taken over. Uitzondering: een Etsy-bestelling wordt nog opgehaald, naar Printful gestuurd en de tracking doorgegeven, want de listings blijven op Etsy staan. Dashboard: eerst de actieve bedrijven, de rest ingeklapt onder "Gestopt / geparkeerd" met reden en datum; geen stopkandidaat-regels meer voor gestopte bedrijven; hun cijfers blijven zichtbaar. Niets gewist, niets op Etsy of Meta aangeraakt. Terugdraaien: de status weghalen en herstarten
 - [x] Kosten vs. opbrengst: een kost kan zijn bedrijf zelf dragen (Cost.businessId, 13 dec): YouTube-vertalingen per kanaal, Etsy-marketing (SEO, Pinterest, Meta, Etsy Ads), marketingreview per bedrijf, Grok van de lerende trader, imagine met businessId. Nog open: Black Box-scripts in productions/ geven businessId nog niet mee aan /api/imagine; videotekstcontrole (videoCheck) en chat blijven onder het eigen bedrijf van de agent
 
-## Wacht op Jarne
-- **15 dec:** Top Sights v0.3 pushen en publiceren (uitbetaling + prijs $0.003); Places Along a Route nog niet
-- **15 dec:** Crash Explainer: domeinnaam kiezen, postadres, CRASH_FILES_KEY in Railway, Stripe-link $390
-- **Belangrijkst (12 dec): nieuwe clipcampagnes kiezen** — alle campagnes (ook Marvel) hebben geen nieuwe momenten meer; 144 nieuwe op Telegram, kies er 2-3 en stuur de links
-- **RoamGem-video's 8-19 goedkeuren** (Video's → Naar YouTube sturen): sinds 9 dec niets meer online; de openingstest wacht daarop
-- Black Box: kies nieuwe onderwerpen (advies: Austin, dan Shetland; ook schepen/duikboten mogen nu); lijst is op. (1 per dag: gedaan 12 dec)
-- IndexNow-sleutel (INDEXNOW_KEY) in Railway van RoamGem zetten: akkoord nodig
-- Partnerprogramma's aanvragen (top 5 in dashboard → Werklijst → Partnerprogramma's); Awin kan als particulier
-- Resend staat op Failed (10 dec): screenshot van resend.com/domains nodig om het foute record te vinden
-- Reddit voor de trader: overgeslagen (Reddit vereist goedkeuring per app; Grok dekt het)
-- Juridische gegevens (naam, adres, IČO); Resend-verificatie; testers; spellen testen en indienen; video's goedkeuren
+## Wacht op Jarne (31 dec)
+- PLOTFLIGHT_STRIPE_KEY in Railway (service ai-workflow): daarna prijzen in euro voor Vlaanderen en Nederland
+- Živnost aanvragen op rzp.gov.cz (Bank iD, ongeveer 800 Kč); daarna adres van het virtueel kantoor en IČO doorgeven
+- Nordlight Rally: samen indienen op CrazyGames zodra het pakket klaar is
+- History's Bad Endings deel 1: film en thumbnail bekijken voor er iets online gaat
+- Spotify: makersnaam "jm" veranderen in "The Slow Lamplighter"; aflevering 2 plaatsen
+- Google Ads: Nederlands toevoegen onder Talen; op 6 jan een schermafdruk van de campagnes
+- Lege openbare GitHub-repository "osm-poi-index" voor de tweede data-robot
+- Anthropic-saldo invullen op de RoamGem-pagina
+- Antwoord: naam en foto op plotflight.com/about; Upwork-profiel voor PlotFlight ja of nee; welke PlotFlight-foto's onscherp waren
 
 ## Ideeën
+- (uit het RoamGem-plan gehaald op 31 dec, geen nieuwe functies tot er betaald wordt) je route als poster; knop om een vignet te kopen; onderweg-modus; vroegboekactie; makers met 5.000 tot 50.000 volgers
 - [ ] Plank to Paradise: CrazyGames nam het net niet op (15/20; terugkomen 2/5, speeltijd 3/5, klikken en meteen spelen 5/5). Voorstel aan Jarne (30 dec): één gratis verbeterronde met een reden om de dag erna terug te komen (nu is er geen), dan opnieuw indienen. Hun FAQ laat dat toe na echte verbeteringen (via zoekresultaat gelezen, pagina zelf niet te openen). Wacht op zijn ja; niet op "Remove game" klikken.
 - [x] PlotFlight zoekpagina's voor verkopers en Europa live (30 dec: 10 pagina's, /guides, /land-video/europe, /nl/gids); Jarne meldde de site aan bij Google Search Console
 - [x] PlotFlight North Carolina overgeslagen (Jarne, 30 dec): uit formulier, mails, site, advertentieplan en Fiverr-teksten; Jarne haalde de locatie zelf uit Google Ads (30 dec; na te kijken op de schermafdruk van 6 jan)

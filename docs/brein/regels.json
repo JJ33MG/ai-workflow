@@ -139,7 +139,12 @@
   "86aefd07c5965fb4": "A message for every customer, and no mail lost (Jarne, 29 Dec: \"vanaf het moment dat ik een abonnee heb op roa",
   "e5057c68703de2a4": "Dutch customers pay in euro (Jarne, 30 Dec: \"is het dan niet mogelijk om gewoon dingen ook in euro te verander",
   "2c375c89168825dd": "Nordlight Rally is the new game (Jarne, 30 Dec, after playing the proof: \"het is echt een supergoed begin, het",
-  "d7bd7d20329c41dd": "Follow CrazyGames' own guidelines (Jarne, 30 Dec: \"volg ook de guidelines van Crazy Games … zodat de kans zo h"
+  "d7bd7d20329c41dd": "Follow CrazyGames' own guidelines (Jarne, 30 Dec: \"volg ook de guidelines van Crazy Games … zodat de kans zo h",
+  "505b806b27306cdb": "Claude's only goal is a better, earning Brain (Jarne, 31 Dec: \"ik wil echt … een hard rule, dat jij het agency",
+  "10ea46141a0810f2": "Old businesses in the archive, everything current (Jarne, 31 Dec: \"het hele agency brain nog eens aanpakt en e",
+  "26cba5cd1c1644f9": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
+  "aee117153817925a": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
+  "cd516aa75ae2f79a": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da"
  },
  "vervallen": [
   {
@@ -249,6 +254,18 @@
    "regel": "Follow CrazyGames' own guidelines (Jarne, 30 Dec: \"volg ook de guidelines van Crazy Games … zodat de kans zo h",
    "datum": "2026-12-30",
    "reden": "Rally indienen zonder op een tweede speler te wachten (Jarne 31 dec)"
+  },
+  {
+   "hash": "26cba5cd1c1644f9",
+   "regel": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
+   "datum": "2026-12-31",
+   "reden": "tijdstip van de Onderzoeker verschoven"
+  },
+  {
+   "hash": "aee117153817925a",
+   "regel": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
+   "datum": "2026-12-31",
+   "reden": "tijdstip van de Onderzoeker"
   }
  ]
 }

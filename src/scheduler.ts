@@ -53,6 +53,8 @@ const BEFORE_MARKETING: ScheduleEntry[] = [
   { cron: "16,46 * * * *", agentId: "app-scout", type: "read_charts", label: "Elk half uur om :16 en :46: App Store-lijsten en klachten lezen (gratis)", staleAfterMin: 130 },
   { cron: "36 5 * * *", agentId: "app-scout", type: "think", label: "Dagelijks om 05:36: hoogstens 3 app-ideeën tegen de vijf stappen (max €0,15)", staleAfterMin: 26 * 60 },
   { cron: "22 6 * * 0", agentId: "app-scout", type: "learn", label: "Elke zondag om 06:22: leren van jouw stemmen, de criticus en wat de apps echt deden", staleAfterMin: 8 * 24 * 60 },
+  // De Onderzoeker (Jarne, 31 Dec: "constant ons agency-brein en de bedrijven erin optimaliseren"): three rounds of its own a day.
+  { cron: "36 3,10,16 * * *", agentId: "researcher", type: "improve_round", label: "3 keer per dag (03:36, 10:36, 16:36): zelf uitzoeken hoe een bedrijf of het Brain beter kan (max €1 per dag)", staleAfterMin: 26 * 60 },
   // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },

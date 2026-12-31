@@ -1,6 +1,7 @@
 // The brain map: the company as a pixel island (island.js), fed by live data (islandModel.js).
 // Click a building for what it is, its numbers and what Jarne needs to do; the list below covers
 // every agent and connection with the same explanation panel.
+import { current } from "./archive.js";
 import { act, empty, eur, fill, h, openSection, planNote, shortDay, state } from "./core.js";
 import { buildIsland } from "./island.js";
 import { islandModel } from "./islandModel.js";
@@ -243,7 +244,7 @@ function listView(d) {
         "div",
         {},
         h("h3", {}, title),
-        d.brain.nodes
+        current(d).brain.nodes
           .filter((n) => kinds.includes(n.kind) || kinds.includes(n.id))
           .map((n) => {
             const meta = NODE_STATE[n.status.state] ?? NODE_STATE.off;

@@ -198,15 +198,16 @@ describe("menu: about 8 top items, every section reachable", () => {
   });
   it("groups the video pages and the experiments", () => {
     const m = menuModel(ids);
-    expect(["videos", "youtube", "clips"].map((s) => groupOf(m, s))).toEqual(["video", "video", "video"]);
-    expect(["copytrade", "invest", "games", "apify", "ideas"].map((s) => groupOf(m, s))).toEqual(Array(5).fill("proeven"));
-    expect(["map", "overview", "businesses", "agents", "calendar", "telegram", "docs", "todo", "aivis", "handbook", "marketing", "decisions"].every((s) => groupOf(m, s) === "more")).toBe(true);
+    expect(["videos", "youtube"].map((s) => groupOf(m, s))).toEqual(["video", "video"]);
+    expect(["plotflight", "invest", "games", "apify", "ideas"].map((s) => groupOf(m, s))).toEqual(Array(5).fill("proeven"));
+    // 31 Dec: pages of stopped businesses sit under Archief in Meer
+    expect(["clips", "copytrade", "map", "overview", "businesses", "agents", "calendar", "telegram", "docs", "todo", "aivis", "handbook", "marketing", "decisions"].every((s) => groupOf(m, s) === "more")).toBe(true);
     expect(groupOf(m, "today")).toBe("today");
   });
   it("puts a section added later in Meer, with the label it is given", () => {
     const m = menuModel([...ids, "brand-new"], (id: string) => (id === "brand-new" ? "Brand New" : undefined));
     const more = m.find((g: { id: string }) => g.id === "more");
-    expect(more.items.at(-1)).toMatchObject({ section: "brand-new", label: "Brand New" });
+    expect(more.items).toContainEqual({ section: "brand-new", label: "Brand New" });
   });
   it("keeps the Telegram #hash links working", () => {
     for (const s of ["decisions", "todo", "problems", "videos", "clips", "crash", "routify", "copytrade"]) expect(ids, s).toContain(s);

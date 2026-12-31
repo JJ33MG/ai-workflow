@@ -167,7 +167,10 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
   // 30 Dec: what the agents agreed on in the Overleg becomes work, so it is carried out and only then measured.
   const talks = await safe("overleg", async () => outcomeFindings(await (await import("../lib/overleg.js")).openOutcomes(now), now), []);
 
-  const findings = [...topics, ...talks, ...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  // 31 Dec: what the Onderzoeker found becomes work too.
+  const studied = await safe("onderzoek", async () => (await import("../lib/researcher.js")).researchFindings((await (await import("./researcher.js")).researchView(now)).items), []);
+
+  const findings = [...topics, ...talks, ...studied, ...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
   return { findings, errors };
 }
 
@@ -336,6 +339,7 @@ export async function setItemStatus(id: string, status: string, note: string, by
   if (status === "done" || status === "dropped") {
     const ref = it.key.slice(it.key.indexOf(":") + 1);
     if (it.key.startsWith("overleg:")) await (await import("../lib/overleg.js")).carryOutOutcome(ref, status === "done", text, now);
+    if (it.key.startsWith("research:")) await (await import("./researcher.js")).closeResearch(ref, status === "done", text, now);
     if (it.key.startsWith("lever:")) {
       const loop = await import("../lib/learningLoop.js"), e = await db.learnExperiment.findUnique({ where: { id: ref }, select: { status: true } });
       if (e?.status === "running") await (status === "done" ? loop.markApplied(ref, text, now) : loop.closeUnapplied(ref, text, now));

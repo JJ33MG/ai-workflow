@@ -1,8 +1,11 @@
+import { current } from "./archive.js";
 import { AGENT_LABEL, act, ago, eur, fill, h, openSection, statusPill, table, until } from "./core.js";
 import { openChat } from "./chat.js";
 
 export function renderAgents(d) {
-  fill("agents", d.agents.map(agentCard));
+  const here = current(d).agents, ids = new Set(here.map((a) => a.id));
+  const old = d.agents.filter((a) => !ids.has(a.id));
+  fill("agents", here.map(agentCard), old.length > 0 && h("details", { class: "biz-stopped" }, h("summary", {}, `Archief: agents van gestopte bedrijven (${old.length})`), old.map(agentCard)));
 }
 
 function agentCard(a) {

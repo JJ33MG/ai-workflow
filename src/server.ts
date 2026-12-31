@@ -26,6 +26,7 @@ import { learningRoutes } from "./learningRoutes.js";
 import { marketingRoutes } from "./marketingRoutes.js";
 import { overlegRoutes } from "./overlegRoutes.js";
 import { ceoTalkRoutes } from "./ceoTalkRoutes.js";
+import { archiveKnowledge } from "./lib/knowledge.js";
 import { breinRoutes } from "./breinRoutes.js";
 import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
@@ -161,6 +162,7 @@ app.use(errorAnswer(isAdmin));
 async function main() {
   if (!config.adminToken) console.warn("ADMIN_TOKEN is not set: the /api routes will refuse every request.");
   await syncAgents();
+  await archiveKnowledge();
   const cut = await requeueInterrupted();
   if (cut.requeued) console.log(`Requeued ${cut.requeued} task(s) cut off by the last restart`);
   if (cut.failed) console.log(`${cut.failed} task(s) that may run only once were cut off by the restart: marked failed, not run again`);

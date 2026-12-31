@@ -34,3 +34,7 @@
 #brein-about-title:focus { outline: none; }
 /* Eight items in the phone's bar since this page: a little less air, so "Meer" stays in view. */
 @media (max-width: 430px) { .nav .nav-top { padding-inline: 3px; font-size: 11.5px; letter-spacing: -0.01em; } }
+/* De Onderzoeker (31 Dec) */
+.brein-research > summary { color: var(--text) !important; font-size: 15px; }
+.brein-research .is-bevestigd { border-left-color: var(--good); }
+.brein-research .is-tegengesproken { border-left-color: var(--critical); }

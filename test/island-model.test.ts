@@ -35,9 +35,9 @@ describe("island model from the derived status", () => {
     expect(m.buildings.copy).toMatchObject({ label: "Draait", light: "warm" });
   });
 
-  it("shows stopped and paused businesses dark and closed", () => {
+  it("leaves a stopped business out and shows a paused one dark and closed", () => {
     const m = islandModel(base());
-    expect(m.buildings.etsy).toMatchObject({ light: "off", closed: "Gesloten", label: "Gestopt" });
+    expect(m.buildings.etsy).toBeUndefined();
     expect(m.buildings.blackbox).toMatchObject({ light: "off", closed: "Gepauzeerd", label: "Gepauzeerd" });
     expect(m.idlers).not.toContain("blackbox");
   });
@@ -54,7 +54,8 @@ describe("island model from the derived status", () => {
     expect(new Set(plots).size).toBe(3);
     // a hand-drawn building of a business that no longer exists is not drawn
     expect(fp.depot).toBeUndefined();
-    expect(fp.etsy).toEqual(FOOTPRINT.etsy);
+    expect(fp.etsy).toBeUndefined();
+    expect(fp.blackbox).toEqual(FOOTPRINT.blackbox);
   });
 
   it("free plots never overlap a hand-drawn building, the pond or the runway, or each other", () => {
@@ -76,7 +77,7 @@ describe("island model from the derived status", () => {
   it("puts every name tag where it overlaps no other tag", () => {
     const m = islandModel(base());
     const L = layoutIsland(m);
-    expect(Object.keys(L.anchors)).toEqual(expect.arrayContaining(["biz:apify-store", "biz:crash-explainer", "lab", "etsy", "blackbox"]));
+    expect(Object.keys(L.anchors)).toEqual(expect.arrayContaining(["biz:apify-store", "biz:crash-explainer", "lab", "blackbox"]));
     const boxes: number[][] = L.boxes;
     expect(boxes.length).toBe(Object.keys(L.anchors).length);
     const hit = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];

@@ -5,7 +5,7 @@ import { dayNl, fromNl, targetFromHash, tidy, todosOf } from "./breinModel.js";
 import { attachDictation } from "./dictate.js";
 import { openDoc } from "./docs.js";
 
-const local = { data: null, built: false, open: null, seq: 0, asked: "" };
+const local = { data: null, built: false, open: null, seq: 0, asked: "", research: "", researchTimer: 0, openResearch: new Set() };
 
 const failed = (err) => { if (err.message !== "unauthorized") toast(`Mislukt: ${err.message}`); };
 const btn = (label, onclick, cls = "") => h("button", { type: "button", class: `btn ${cls}`, onclick }, label);
@@ -93,6 +93,44 @@ async function askNow(q) {
   fill("brein-answers", h("div", { class: "actions" }, sum, h("span", { class: "muted" }, "in een paar zinnen (kost minder dan een cent)")), out, answers.map(answer));
 }
 
+// ---------- a question for the web: de Onderzoeker (31 Dec) ----------
+
+const STATE = { bevestigd: "✓ Bevestigd", onbevestigd: "? Niet bevestigd", tegengesproken: "✕ Klopt niet" };
+const source = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, x.hostname.replace(/^www\./, "")) : null; } catch { return null; } };
+
+function research(r) {
+  const card = h("details", { class: "brein-thought brein-research", "data-id": r.id, open: local.openResearch.has(r.id), ontoggle: (e) => local.openResearch[e.currentTarget.open ? "add" : "delete"](r.id) },
+    h("summary", {}, h("strong", {}, r.q), h("span", { class: "muted" }, ` · ${r.auto ? `${local.data?.choices?.find((b) => b.id === r.businessId)?.name ?? "het Brain"} · ` : "jouw vraag · "}${dayNl(r.at)} · ${r.status === "bezig" ? "bezig met zoeken…" : r.status}`)));
+  if (r.status === "bezig") card.append(h("p", { class: "muted flush" }, "Dit duurt een paar minuten. Je mag deze pagina sluiten."));
+  if (r.error) card.append(h("p", { class: "flush" }, r.error));
+  if (r.why) card.append(h("p", { class: "muted flush" }, `Waarom: ${r.why}`));
+  if (r.answer) card.append(h("p", { class: "brein-summary" }, r.answer));
+  if (r.options?.length) card.append(h("ul", { class: "brein-list" }, r.options.map((o) => h("li", {}, h("strong", {}, o.name, o.price ? ` · ${o.price}` : ""), h("p", { class: "flush" }, `Goed: ${o.good}`), h("p", { class: "flush" }, `Minder: ${o.bad}`)))));
+  if (r.points?.length) card.append(h("h3", {}, "Feiten en bronnen"), h("ul", { class: "brein-list" }, r.points.map((p) => {
+    const links = [p.url, p.url2].filter(Boolean).map(source).filter(Boolean);
+    return h("li", { class: `is-${p.state}` }, h("p", { class: "flush brein-from" }, h("strong", {}, STATE[p.state])), h("p", { class: "flush" }, p.claim), p.note && p.state !== "bevestigd" ? h("p", { class: "flush muted" }, p.note) : null,
+      links.length ? h("p", { class: "flush muted" }, ...links.flatMap((a, i) => (i ? [" · ", a] : [a]))) : null);
+  })));
+  if (r.missing?.length) card.append(h("h3", {}, "Nog niet zeker"), h("ul", {}, r.missing.map((m) => h("li", {}, m))));
+  if (r.improvement) card.append(h("h3", {}, "Wat we ermee doen"), h("p", { class: "flush" }, h("strong", {}, r.improvement.title), `: ${r.improvement.how}`),
+    h("p", { class: "flush muted" }, r.outcome ? `${r.outcome.status === "done" ? "Uitgevoerd" : "Niet gedaan"}: ${r.outcome.note}` : `Staat op de Verbeterlijst. We meten: ${r.improvement.metric}.`));
+  if (r.next) card.append(h("p", { class: "flush" }, h("strong", {}, "Mijn advies: "), r.next));
+  if (r.status !== "bezig") card.append(h("div", { class: "actions brein-actions" }, r.costCents ? h("span", { class: "muted" }, `kostte ${Math.max(1, Math.round(r.costCents))} cent`) : null, btn("Wis", async () => { try { await api(`/api/brein/research/${r.id}`, { method: "DELETE" }); card.remove(); } catch (err) { failed(err); } }, "btn-sm")));
+  return card;
+}
+
+async function refreshResearch() {
+  clearTimeout(local.researchTimer);
+  try {
+    const d = await api("/api/brein/research");
+    const same = JSON.stringify(d.items);
+    // Redrawn only when something changed: a link he is about to tap stays where it is.
+    if (same !== local.research) { local.research = same; fill("brein-research", ...(d.items.length ? d.items.map(research) : [empty("Nog niets uitgezocht.")])); }
+    if (d.items.some((i) => i.status === "bezig")) local.researchTimer = setTimeout(() => { if (document.visibilityState === "visible" && !$("section-brein").hidden) refreshResearch(); }, 10_000);
+    $("brein-research-sum").textContent = d.items.length ? `${d.items.filter((i) => i.status === "klaar").length} onderzoeken klaar, ${d.items.filter((i) => i.outcome?.status === "done").length} verbeteringen uitgevoerd, ${d.items.filter((i) => i.improvement && !i.outcome).length} op de lijst.` : "";
+  } catch (err) { if (err.message !== "unauthorized") fill("brein-research", empty(`Laden mislukt: ${err.message}`)); }
+}
+
 // ---------- c. what belongs together ----------
 
 function tiles() {
@@ -175,6 +213,11 @@ function build() {
       h("section", { class: "panel" }, ...box({ id: "brein-ask", label: "Vraag het", hint: "Bijvoorbeeld: hoeveel mails per dag?", rows: "2", button: "Zoek", send: askNow }),
         h("p", { class: "muted flush" }, "Zoekt in je eigen regels, beslissingen en wat de agents leerden. Gratis."),
         h("div", { id: "brein-answers", "aria-live": "polite" }))),
+    h("section", { class: "panel" }, ...box({ id: "brein-web", label: "Onderzoeker: stel zelf een vraag", hint: "Bijvoorbeeld: hoe krijgen kleine reis-apps hun eerste betalende klanten?", rows: "2", button: "Zoek het uit",
+      send: async (value, text) => { const r = await api("/api/brein/research", { method: "POST", body: JSON.stringify({ q: value }) }); text.value = ""; local.openResearch.add(r.id); await refreshResearch(); } }),
+      h("p", { class: "muted flush" }, "Zijn enige doel: onze bedrijven en het Brain beter maken. Hij kiest zelf 3 keer per dag waar het vastloopt, zoekt uit wat elders werkt, kijkt elk feit na op een tweede site en zet de verbetering op de Verbeterlijst. Hoogstens €2 per dag, jouw vragen inbegrepen."),
+      h("p", { class: "flush", id: "brein-research-sum" }),
+      h("div", { id: "brein-research", "aria-live": "polite" })),
     h("section", { class: "panel" }, h("h2", {}, "Wat hoort hierbij"), h("p", { class: "muted flush" }, "Tik op een bedrijf of onderwerp en zie alles samen."), h("div", { id: "brein-places" }, h("p", { class: "muted flush" }, "Laden…")), h("div", { id: "brein-about" })));
   local.built = true;
 }
@@ -183,6 +226,7 @@ export async function renderBrein() {
   if (!$("brein-body")) return;
   if (!local.built) build();
   const target = targetFromHash(globalThis.location?.hash);
+  refreshResearch();
   await refresh();
   if (target && target !== local.open) show(target);
 }

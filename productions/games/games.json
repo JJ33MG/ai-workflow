@@ -22,7 +22,7 @@
     "slug": "dewlines",
     "name": "Dewlines",
     "kind": "Denkspel: leidingen draaien, 56 levels",
-    "status": "ready",
+    "status": "shelved",
     "added": "2026-12-10",
     "videos": [
       {
@@ -39,7 +39,7 @@
     "slug": "chirpy-swings",
     "name": "Chirpy Swings",
     "kind": "Reflexspel met één knop, eindeloos",
-    "status": "ready",
+    "status": "shelved",
     "added": "2026-12-10",
     "videos": [
       {
@@ -56,7 +56,7 @@
     "slug": "fruit-plunk",
     "name": "Fruit Plunk",
     "kind": "Boogschieten: schiet het fruit van het hoofd, 22 levels",
-    "status": "ready",
+    "status": "shelved",
     "added": "2026-12-10",
     "videos": [
       {
@@ -73,7 +73,7 @@
     "slug": "plank-to-paradise",
     "name": "Plank to Paradise",
     "kind": "Overleven op zee: vlot bouwen, vissen, haai, storm (eerste 10-15 minuten)",
-    "status": "testing",
+    "status": "shelved",
     "added": "2026-12-12",
     "note": "Proefversie: oceaan"
   },
@@ -100,7 +100,7 @@
     "slug": "sticks-tiny-town",
     "name": "The Sticks: Tiny Town",
     "kind": "Idle-spel onderaan je scherm: de Sticks-familie bouwt een stadje terwijl jij werkt (prototype)",
-    "status": "testing",
+    "status": "shelved",
     "added": "2026-12-15",
     "note": "Prototype voor de pc (Steam-idee, geen CrazyGames-spel). Speel het; zet in de instellingen Clip mode aan (of open de link met ?clip=1) voor een video van 30 seconden: strook onder een nep-bureaublad, veel grappige momenten."
   },

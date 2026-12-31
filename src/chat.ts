@@ -7,6 +7,7 @@ import { BUSINESSES, businessById, isActiveBusiness, statusLine } from "./busine
 import { buildDashboard } from "./dashboard.js";
 import { db, getSetting } from "./db.js";
 import { eurosForModel } from "./lib/adSpendCosts.js";
+import { CURRENT_KNOWLEDGE } from "./lib/knowledge.js";
 import { breinText } from "./lib/breinData.js";
 import { dayOf, recentChanges, type CalendarEntry } from "./lib/calendar.js";
 import { chatWithTools, isClaudeConfigured, type ChatTool } from "./lib/claude.js";
@@ -169,7 +170,7 @@ async function snapshot(agentId: string) {
   const companyWide = agents.get(agentId)?.businessId === null;
   const me = d.agents.find((a) => a.id === agentId);
   const mine = <T extends { agentId: string }>(rows: T[]) => (companyWide ? rows : rows.filter((r) => r.agentId === agentId));
-  const knowledge = await db.knowledge.findMany({ orderBy: [{ score: "desc" }, { updatedAt: "desc" }], take: 12 });
+  const knowledge = await db.knowledge.findMany({ where: CURRENT_KNOWLEDGE, orderBy: [{ score: "desc" }, { updatedAt: "desc" }], take: 12 });
 
   // 24 Dec (Jarne: "de agents moeten up-to-date blijven met alles wat er dagelijks gebeurt, wat wij veranderen, en zich daaraan aanpassen").
   const changes = recentChanges((await getSetting<CalendarEntry[]>("calendar.entries")) ?? [], dayOf(new Date()), { business: companyWide ? null : agents.get(agentId)?.businessId ?? null });

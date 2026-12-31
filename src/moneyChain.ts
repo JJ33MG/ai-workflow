@@ -78,8 +78,12 @@ export async function readChains(now = new Date()): Promise<Chain[]> {
       fix: { "*": "nieuwe campagnes kiezen: het materiaal is op" } },
     { businessId: "games", name: "Browsergames", source: "CrazyGames", landing: "de spelpagina", next: "spelen", euro: "deel van de advertentie-inkomsten",
       steps: [{ key: "live", label: "spellen live", value: games.filter((g) => g.status === "live").length }, { key: "paid", label: "uitbetalingen (7 dagen)", value: sold("games") }],
-      fix: { live: "drie spellen staan klaar om in te dienen", "*": "wachten op spelers" } },
-    ytChain("whatif", "What If", ["whatif"]), ytChain("cartoon-content", "The Sticks", ["cartoon-content", "the-sticks"]), ytChain("black-box-files", "Black Box", ["black-box-files", "black-box"]),
+      fix: { live: "Nordlight Rally indienen op CrazyGames zodra covers en video's klaar zijn", "*": "wachten op spelers" } },
+    ytChain("whatif", "What If", ["whatif"]), ytChain("cartoon-content", "The Sticks", ["cartoon-content", "the-sticks"]), ytChain("black-box-files", "History's Bad Endings", ["black-box-files", "black-box"]),
+    // 31 Dec: no figures by API; episodes and listeners are read by hand until a monthly look on Spotify
+    { businessId: "slow-lamplighter", name: "The Slow Lamplighter", source: "zoeken op Spotify", landing: "de podcastpagina", next: "blijven luisteren", euro: "betaalde abonnementen op Spotify (vanaf 3 afleveringen, 100 luisteraars en 100 uur in 30 dagen)",
+      steps: [{ key: "paid", label: "betaalde abonnementen (7 dagen)", value: sold("slow-lamplighter") }],
+      fix: { "*": "aflevering 2 en 3 online; op 28 februari 2027 beslissen of ze blijft" } },
     { businessId: "beleggen", name: "Beleggingsradar", source: "", landing: "", next: "", euro: "", steps: [], fix: {}, noEuro: "verdient bewust niets: oefent op papier tot jij beslist over echt geld" },
   ];
   return inputs.filter((i) => isActiveBusiness(i.businessId)).map(buildChain);

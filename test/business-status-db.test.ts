@@ -94,8 +94,10 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     expect(d.brain.nodes.find((n) => n.id === "biz:kdp-coloring")!.status).toMatchObject({ state: "parked", label: "Geparkeerd" });
     // Jarne's open shop steps are no longer to do; finished ones stay finished.
     const plan = Object.fromEntries(d.plan.map((p) => [p.id, p.status]));
-    expect(plan).toMatchObject({ "etsy-sale": "parked", "ebay-bank": "parked", "first-book": "parked", dropshipping: "parked", "etsy-seo": "done", cartoon: "done" });
-    expect(d.routify.items.find((i) => i.id === "j-etsy-offers")!.stopped).toMatch(/^Gestopt sinds 15 dec/);
+    // 31 Dec: the plan no longer holds steps of stopped businesses
+    expect(plan).toMatchObject({ core: "done", "rg-first": "doing" });
+    expect(plan["etsy-sale"]).toBeUndefined();
+    expect(d.routify.items.find((i) => i.id === "j-etsyads")!.stopped).toMatch(/^Gestopt sinds 15 dec/);
     expect(d.routify.items.filter((i) => i.business === "roamgem").every((i) => !i.stopped)).toBe(true);
 
     const brief = await collectBriefingData();

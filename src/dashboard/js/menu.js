@@ -53,8 +53,8 @@ const GROUPS = [
   { id: "brein", label: "Tweede brein", short: "Brein", pages: ["brein"] },
   { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
   { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
-  { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube", "clips"] },
-  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["copytrade", { label: "Swing", section: "copytrade", target: "fold-swing" }, "invest", { label: "Rustige belegger", section: "invest", target: "fold-robo" }, "games", "apify", "plotflight", "ideas"] },
+  { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube"] },
+  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["plotflight", "games", "apify", "invest", { label: "Rustige belegger", section: "invest", target: "fold-robo" }, "ideas"] },
   {
     id: "more",
     label: "Meer",
@@ -67,6 +67,8 @@ const GROUPS = [
       { heading: "Uitleg" }, "handbook", "guide", "plan",
     ],
     rest: true,
+    // 31 Dec: pages of businesses Jarne stopped or parked, after everything else.
+    archive: ["clips", "copytrade"],
   },
 ];
 export const TOP = GROUPS.length;
@@ -89,13 +91,15 @@ export function menuModel(sectionIds, labelOf = () => undefined) {
       } else if (p.heading) items.push({ heading: p.heading });
       else if (exists.has(p.section)) items.push({ ...p });
     }
-    return { id: g.id, label: g.label, short: g.short, items, rest: Boolean(g.rest) };
+    return { id: g.id, label: g.label, short: g.short, items, rest: Boolean(g.rest), archive: g.archive ?? [] };
   });
   const more = model.find((g) => g.rest);
-  for (const id of sectionIds) if (!named.has(id)) more.items.push({ section: id, label: label(id) });
+  const old = more.archive.filter((id) => exists.has(id));
+  for (const id of sectionIds) if (!named.has(id) && !old.includes(id)) more.items.push({ section: id, label: label(id) });
+  if (old.length) more.items.push({ heading: "Archief" }, ...old.map((id) => ({ section: id, label: label(id) })));
   // drop headings with nothing under them
   for (const g of model) g.items = g.items.filter((it, i, all) => !it.heading || (all[i + 1] && !all[i + 1].heading));
-  return model.map(({ rest, ...g }) => g);
+  return model.map(({ rest, archive, ...g }) => g);
 }
 
 /** The top item a page belongs to. */
