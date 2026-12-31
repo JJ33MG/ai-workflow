@@ -25,12 +25,11 @@ describe("the demo page", () => {
     expect(top.match(/<a class="btn"/g)).toHaveLength(1);
     expect(top).toContain("Get a free still of your crash");
   });
-  it("asks only what a preview request needs, through the existing order route", async () => {
+  it("asks only a work e-mail, a few lines and one confirmation (31 Dec: no files, no payment), through the preview route", async () => {
     const h = (await page())!, f = /<form[\s\S]*<\/form>/.exec(h)![0];
-    expect(f).toContain('action="/crash-explainer/order"');
-    expect(f).toMatch(/type="hidden" name="wantPreview" value="on"/);
-    expect(f).toMatch(/type="hidden" name="package" value="single"/);
-    expect([...f.matchAll(/name="(\w+)"/g)].map((m) => m[1]).sort()).toEqual(["caseSummary", "confirmAuthorised", "confirmMinimised", "confirmTerms", "country", "email", "filesLink", "firmName", "package", "wantPreview", "website"]);
+    expect(f).toContain('action="/crash-explainer/preview"');
+    expect(f.replace(/class="\w+"/g, "")).not.toMatch(/\bpay|payment|order/i);
+    expect([...f.matchAll(/name="(\w+)"/g)].map((m) => m[1]).sort()).toEqual(["caseSummary", "confirmPreview", "email", "website"]);
   });
   it("is noindex, not in the sitemap, loads nothing from elsewhere, and reads as American", async () => {
     const h = (await page())!;

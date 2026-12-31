@@ -231,7 +231,7 @@ describe("the examples gallery on the built site", () => {
     for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
-    expect(new Set(media.filter((u) => u.endsWith(".mp4"))).size).toBe(11 * 2 + 1); // wide + tall per flyover, each its own file; the house film's tall one is on its own page
+    expect(new Set(media.filter((u) => u.endsWith(".mp4") && !u.startsWith("/film/"))).size).toBe(11 * 2 + 1); // wide + tall per flyover, each its own file; the house film's tall one is on its own page
     expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(11 - 2); // one sheet per parcel; the two homes have none (their address)
     for (const u of media) {
       if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
@@ -327,7 +327,8 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   it("/free-preview promises what a preview order gives: one watermarked still, free, no facts, the server's daily limit", async () => {
     const { PREVIEWS_PER_DAY } = await import("../src/plotflightHost.js");
     const main = mainOf(pages["/free-preview"]);
-    expect(main.match(/href="\/order\?package=preview"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(main).toContain('<form id="still-form"');                         // the form itself, no detour over the order form (31 Dec)
+    expect(main.match(/href="\/free-preview#ask"/g)!.length).toBeGreaterThanOrEqual(2);
     expect(main).toContain(`up to ${PREVIEWS_PER_DAY} free stills a day`);
     expect(main).toContain("The still has no facts on it and comes without a fact sheet");
     expect(main).toContain("not a survey");

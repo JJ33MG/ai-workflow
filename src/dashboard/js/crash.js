@@ -309,35 +309,38 @@ function filesBlock(c, keyOk) {
     keyOk ? null : h("p", { class: "muted flush" }, "Downloaden en opladen staan uit: CRASH_FILES_KEY ontbreekt (zie boven)."));
 }
 
-function caseBlock(c, keyOk) {
+function caseBlock(c, keyOk, still) {
   return h("div", { class: "panel" },
     h("p", { class: "flush" }, h("strong", {}, `Zaak ${c.n}`), ` · ${ORDER[c.status] ?? c.status} · binnengekomen ${stamp(c.createdAt)}`,
-      c.dueAt ? ` · leveren vóór ${stamp(c.dueAt)} (72 uur na Aanvaard)` : c.status === "new" ? " · 72 uur starten bij Aanvaard (na betaling)" : "",
+      still ? "" : c.dueAt ? ` · leveren vóór ${stamp(c.dueAt)} (72 uur na Aanvaard)` : c.status === "new" ? " · 72 uur starten bij Aanvaard (na betaling)" : "",
       c.deliveredAt ? ` · geleverd ${stamp(c.deliveredAt)}` : ""),
     h("pre", { class: "game-submit" }, c.summary),
     c.filesLink ? h("p", {}, "Link van het kantoor: ", h("a", { href: c.filesLink, target: "_blank", rel: "noopener noreferrer" }, c.filesLink)) : null,
-    filesBlock(c, keyOk),
+    still ? null : filesBlock(c, keyOk),
     h("div", { class: "actions" }, ...["accepted", "delivered", "cancelled"].filter((s) => s !== c.status).map((s) =>
       h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/cases/${encodeURIComponent(c.id)}`, { status: s }) }, ORDER[s]))));
 }
 
 function orderRow(o, keyOk) {
   const cr = o.creditsInfo ?? { total: 1, used: (o.cases ?? []).length, left: 0 };
+  // 31 Dec: the short preview form: only an e-mail and a few lines, no terms, so no order to work on yet.
+  const still = o.previewRequested && !o.confirmTerms;
   return h("div", { class: "panel" },
     h("p", { class: "flush" }, h("strong", {}, o.firmName), ` · ${o.email} · ${o.country ?? ""} · ${ORDER[o.status] ?? o.status} · ${stamp(o.createdAt)}`),
-    h("p", { class: "flush" }, h("strong", {}, o.packageName ?? o.package), ` · zaken gebruikt ${cr.used} van ${cr.total} · nog ${cr.left}`,
+    still ? h("p", { class: "flush" }, h("strong", {}, "🎁 Gratis beeld gevraagd (kort formulier)"), " · geen bestelling, geen bestanden: mail binnen 24 uur een still. Wil het kantoor daarna de animatie, dan bestelt het met het gewone formulier.",
+      h("span", { class: "muted" }, ` · nummer: ${o.id}`)) : h("p", { class: "flush" }, h("strong", {}, o.packageName ?? o.package), ` · zaken gebruikt ${cr.used} van ${cr.total} · nog ${cr.left}`,
       cr.total > 1 && o.creditsExpireAt ? (cr.expired ? ` · verlopen op ${stamp(o.creditsExpireAt)}` : ` · in te sturen tot ${stamp(o.creditsExpireAt)}`) : ""),
-    h("p", { class: "flush" },
+    still ? null : h("p", { class: "flush" },
       o.paidAt ? `💳 Betaald (aangeduid op ${stamp(o.paidAt)})` : "💳 Nog niet betaald",
       o.previewRequested ? " · 🎁 Gratis preview gevraagd (eerste bestelling): stuur binnen 24 uur een still uit hun zaak met de betaallink" : "",
       h("span", { class: "muted" }, ` · Stripe-referentie (client_reference_id): ${o.id}`)),
     o.addUrl && cr.left > 0 ? h("p", { class: "muted flush" }, "Link om zaken toe te voegen (zet hem in je antwoord): ", h("a", { href: o.addUrl, target: "_blank", rel: "noopener noreferrer" }, o.addUrl)) : null,
-    h("p", { class: "muted flush" },
+    still ? h("p", { class: "muted flush" }, "Bevestigd: werkt voor een advocatenkantoor in een land dat we bedienen, en liet namen en medische gegevens weg.") : h("p", { class: "muted flush" },
       `Bevestigd: ${yes(o.confirmAuthorised)} mag delen · ${yes(o.confirmMinimised)} medisch + onnodige gegevens verwijderd · ${yes(o.confirmTerms)} voorwaarden`,
       ` · versie ${o.termsVersion ?? "— (oud formulier)"}${o.termsAcceptedAt ? ` op ${stamp(o.termsAcceptedAt)}` : ""}`),
-    h("div", { class: "stack" }, ...(o.cases ?? []).map((c) => caseBlock(c, keyOk))),
+    h("div", { class: "stack" }, ...(o.cases ?? []).map((c) => caseBlock(c, keyOk, still))),
     h("div", { class: "actions" },
-      o.paidAt
+      still ? null : o.paidAt
         ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}/paid`, { paid: false }, "Deze bestelling terug op 'niet betaald' zetten?") }, "Niet betaald")
         : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}/paid`, { paid: true }, "Staat de betaling van deze bestelling in Stripe (zelfde client_reference_id)?") }, "💳 Betaald"),
       ...["delivered", "cancelled"].filter((s) => s !== o.status).map((s) =>
@@ -415,7 +418,7 @@ export async function renderCrash() {
       kpi("Te controleren", String(review), "conceptmails"),
       kpi("Bestellingen", String(v.orders.length), (() => {
         const n = v.orders.flatMap((o) => o.cases ?? []).filter((c) => c.status === "new").length;
-        const unpaid = v.orders.filter((o) => !o.paidAt && o.status !== "cancelled").length;
+        const unpaid = v.orders.filter((o) => !o.paidAt && !(o.previewRequested && !o.confirmTerms) && o.status !== "cancelled").length;
         const previews = v.orders.filter((o) => o.previewRequested && !o.paidAt && o.status !== "cancelled").length;
         return [n ? `${n} nieuwe zaak/zaken wachten` : "", unpaid ? `${unpaid} niet betaald` : "", previews ? `${previews} preview(s) te sturen` : ""].filter(Boolean).join(" · ");
       })()),

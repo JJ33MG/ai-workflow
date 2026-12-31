@@ -17,8 +17,8 @@ const commonUS = [
 export const STATES = [
   {
     slug: 'texas', name: 'Texas',
-    desc: 'Drone-free 3D flyover video of Texas land from official parcel maps, sharp public aerial photos and USGS lidar, with a sourced fact sheet. Within 24 hours.',
-    h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
+    desc: 'Drone-free 3D flyover video of Texas land from official parcel maps, sharp public aerial photos and USGS lidar, with a sourced fact sheet.',
+    h1: 'Texas land, <i>from above</i>.',
     lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
     // `art` = the example whose picture opens the page, `final` = the closing one (a landscape that could be that state,
     // never e.g. a desert canyon under "Your Florida land"), `example` = an example from that state, shown with its film
@@ -112,15 +112,15 @@ export const STATES = [
 export const LANDINGS = [
   {
     slug: 'land-listing-video', nav: 'Land listing video', pkg: 'land',
-    title: 'Land listing video in 24 hours, no drone needed — PlotFlight',
-    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a sourced fact sheet. By email within 24 hours, ' + money(LAND.price) + ' per parcel.',
+    title: 'Land listing video, no drone needed — PlotFlight',
+    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a sourced fact sheet. By email within 24 hours of payment, ' + money(LAND.price) + ' per parcel.',
     serviceName: 'Land listing video',
     eyebrow: 'Land listing video', h1: 'A land listing that <i>shows the land</i>.',
     lede: 'Photos of vacant land all look the same: grass, a fence, some trees. A flyover shows what a buyer actually wants to know: where the lot is, where its lines run and how the ground lies.',
     art: 'blanco',
     body: `<h2>Why vacant land is hard to list</h2>
 <p>A house has rooms to photograph. A parcel has a boundary nobody can see on the ground, a slope that flattens in photos and a location that only makes sense from above. That is why a land listing with only ground photos leaves questions open, and why a buyer may ask for a drone video before making the drive.</p>
-<p>A drone shoot usually takes days or weeks to schedule: weather, pilot travel and in some places airspace permission. We make the aerial view from official map data instead, so you can have it in your listing within 24 hours.</p>
+<p>A drone shoot usually takes days or weeks to schedule: weather, pilot travel and in some places airspace permission. We make the aerial view from official map data instead, so you can have it in your listing within 24 hours of payment.</p>
 <h2>What goes in the video</h2>
 <ul>
 <li><strong>The region first</strong>: the nearest town and main roads, so the buyer knows where they are</li>
@@ -133,22 +133,22 @@ export const LANDINGS = [
 <h2>Where to use it</h2>
 <p>The widescreen version (1920×1080) fits listing sites that accept video, your website and YouTube. The vertical version (1080×1920) is made for Reels, Shorts and TikTok, for buyers who browse on their phone.</p>`,
     faq: [
-      ['Is a land listing video worth it for a cheap lot?', `At ${money(LAND.price)} it answers the questions that otherwise cost you calls and wasted showings, and it is ready within 24 hours. For agents with many lots, bundles bring it to ${lowPer}–${highPer} per property.`],
+      ['Is a land listing video worth it for a cheap lot?', `At ${money(LAND.price)} it answers the questions that otherwise cost you calls and wasted showings, and it is ready within 24 hours of payment. For agents with many lots, bundles bring it to ${lowPer}–${highPer} per property.`],
       ['Can I put the video on any listing site?', 'Yes, wherever the site accepts a video file or a link. You own the right to use it for marketing that property.'],
     ],
   },
   {
     slug: 'drone-video-alternative', nav: 'Drone video alternative', pkg: 'land',
     title: 'Drone video alternative for land and homes — PlotFlight',
-    desc: 'No drone pilot free? PlotFlight makes a 3D flyover of your property from official map data and emails it within 24 hours. With an honest comparison.',
+    desc: 'No drone pilot free? PlotFlight makes a 3D flyover of your property from official map data, emailed within 24 hours of payment. With an honest comparison.',
     serviceName: 'Drone-free aerial property video',
     eyebrow: 'Drone video alternative', h1: 'The aerial view, <i>without the wait</i>.',
-    lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours.',
+    lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours of payment, once we have checked the parcel.',
     art: 'gillespie',
     body: `<h2>Why drone shoots take time</h2>
 <p>A drone video needs a pilot on site, so it depends on the pilot's calendar and travel time, especially for rural land. It needs suitable weather: wind and rain move the date. And in some places it needs permission: in the US commercial drone pilots need an FAA Part 107 certificate and some airspace (near airports, for example) needs authorization; in Europe the EASA drone rules and local restrictions apply. None of that is unreasonable, but together it usually means days or weeks before you have footage.</p>
 <h2>How a flyover is different</h2>
-<p>We do not fly anything. The video is rendered in 3D from public data: the official parcel boundary, lidar or national elevation models and official aerial photos. That is why it can be ready within 24 hours, works in any weather and needs nobody on site.</p>
+<p>We do not fly anything. The video is rendered in 3D from public data: the official parcel boundary, lidar or national elevation models and official aerial photos. That is why it can be ready within 24 hours of payment, works in any weather and needs nobody on site.</p>
 <h2>When a drone is still the better choice</h2>
 <p>Honestly: when the building itself is the selling point. A drone shows current, real footage with three-dimensional trees and houses, and can fly close to a facade. Our aerial photo is the newest public one (often one to four years old) and trees and buildings are part of that photo, so it looks like a smooth Google Earth style flight. For land, where the boundary, the slope and the location matter most, a flyover often shows more than drone footage, because it can draw the official lines and put the facts on screen.</p>
 <h2>Or use both</h2>
@@ -161,7 +161,7 @@ export const LANDINGS = [
   {
     slug: 'vacant-land-marketing-video', nav: 'Vacant land marketing',
     title: 'Vacant land marketing video for investors and agents — PlotFlight',
-    desc: 'Market vacant land to out-of-state buyers: a 3D flyover video and a sourced fact sheet for every lot. Bundles of 10 and 25 with your logo. Within 24 hours.',
+    desc: 'Market vacant land to out-of-state buyers: a 3D flyover video and a sourced fact sheet for every lot. Bundles of 10 and 25 with your logo.',
     serviceName: 'Vacant land marketing video',
     eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
     lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
@@ -183,7 +183,7 @@ export const LANDINGS = [
   {
     slug: 'real-estate-flyover-video', nav: 'Real estate flyover', pkg: 'home',
     title: 'Real estate flyover video for home listings — PlotFlight',
-    desc: 'A 3D neighborhood flyover for a home listing: the house in its street and the key facts, from official map data. ' + money(HOME.price) + ' per home, by email within 24 hours.',
+    desc: 'A 3D neighborhood flyover for a home listing: the house in its street and the key facts, from official map data. ' + money(HOME.price) + ' per home, by email within 24 hours of payment.',
     serviceName: 'Real estate neighborhood flyover video',
     eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
     lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in under a minute.',

@@ -68,8 +68,9 @@ describe.skipIf(!url)("crash explainer pay first (DB)", async () => {
     expect(p.status).toBe(200);
     expect(p.headers.get("x-robots-tag")).toBe("noindex");
     const names = new Set([...(/<form[\s\S]*<\/form>/.exec(html)![0]).matchAll(/name="(\w+)"/g)].map((m) => m[1]));
-    const body = Object.fromEntries(Object.entries({ ...order, package: "single", wantPreview: "on", website: "" }).filter(([k]) => names.has(k)));
-    expect(await (await post(body)).text()).toContain("we'll send you a free preview");
+    const body = Object.fromEntries(Object.entries({ ...order, confirmPreview: "on", website: "" }).filter(([k]) => names.has(k)));
+    expect(Object.keys(body)).toHaveLength(4);
+    expect(await (await fetch(`${base}/crash-explainer/preview`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body).toString() })).text()).toContain("we'll send you a free still");
     expect(await db.crashOrder.findFirstOrThrow()).toMatchObject({ previewRequested: true, package: "single", paidAt: null });
     await setSetting(ce.SETTINGS_KEY, {});
     expect((await fetch(`${base}/crash-explainer/demo`, { redirect: "manual" })).headers.get("location")).toBe("/crash-explainer#demos");

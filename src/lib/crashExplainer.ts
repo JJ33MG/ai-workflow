@@ -40,7 +40,9 @@ export const ADDRESS_PLACEHOLDER = "[BUSINESS POSTAL ADDRESS - Jarne fills this 
 export const AGENT_ID = "crash-explainer";
 export const BUSINESS_ID = "crash-explainer";
 /** The version of /crash-explainer/terms, /confidentiality and /privacy; stored on each order with the time accepted. */
-export const TERMS_VERSION = "2026-12-16";   // 16 Dec: pay when you order (Jarne), free preview for a first order
+// 16 Dec: pay when you order (Jarne), free preview for a first order. 31 Dec: the privacy notice covers the short preview
+// form and the terms name it; nothing else changed.
+export const TERMS_VERSION = "2026-12-31";
 export const SITE_ADDRESS_PLACEHOLDER = "[BUSINESS ADDRESS - to be filled in]";
 
 /** A demo film: its title, the mp4 on the video server and its poster (a file in site-v2/media, e.g. demo-left-turn.webp). */
@@ -1116,6 +1118,65 @@ export function payOrigins(s: CrashSettings): string[] {
   return [...out];
 }
 
+// ------------------------------------------------------------------ the short free-preview request (31 Dec)
+// A buyer walk found that the free still asked everything a paid order asks (files link, three confirmations). This
+// request takes a work e-mail and a few lines. It is no order: no files, no terms accepted, nothing to pay. Who wants
+// the animation afterwards orders with the normal form. Same table, message, mail and visitor limit as an order.
+/** Preview requests a day, inside the 50 orders a day, so a bot on the easy form cannot shut out a paying firm. */
+export const PREVIEWS_PER_DAY = 20;
+export const PREVIEW_ONLY_REPEAT = "The free preview is for a firm's first case, and we already have a request or an order from your firm. Reply to our e-mail, or order an animation on our home page.";
+/** A request from the short form: no terms were accepted, so it can never be worked on as an order. */
+export const isPreviewOnly = (o: { previewRequested: boolean; confirmTerms?: boolean }) => o.previewRequested && o.confirmTerms === false;
+
+export function validatePreview(b: Record<string, unknown>): { ok: true; email: string; summary: string } | { ok: false; error: string } {
+  if (str(b.website)) return { ok: false, error: "Please leave the last field empty." };          // honeypot
+  const email = str(b.email, 200).toLowerCase(), summary = str(b.caseSummary, 2000);
+  if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid e-mail address." };
+  if (summary.length < 30) return { ok: false, error: "Please describe the crash in a few lines (at least 30 characters)." };
+  if (!ticked(b.confirmPreview)) return { ok: false, error: `Please confirm that you work for a law firm in ${servedSentence()}, and that you left out names, medical details and other personal data.` };
+  return { ok: true, email, summary };
+}
+
+/** Stores a short preview request next to the orders (one case, no files link) and tells Jarne like an order does. */
+export async function createPreviewRequest(b: Record<string, unknown>, notify: (text: string) => Promise<void>, now = new Date()): Promise<{ ok: true; id: string; firmName: string; email: string } | { ok: false; error: string }> {
+  const v = validatePreview(b);
+  if (!v.ok) return v;
+  const today = { createdAt: { gte: new Date(now.getTime() - 24 * 3600_000) } };
+  if ((await db.crashOrder.count({ where: today })) >= 50 || (await db.crashOrder.count({ where: { ...today, previewRequested: true, confirmTerms: false } })) >= PREVIEWS_PER_DAY) {
+    return { ok: false, error: "Today's free previews are taken. Please try again tomorrow." };
+  }
+  if (await isRepeatFirm(v.email)) return { ok: false, error: PREVIEW_ONLY_REPEAT };
+  // The form does not ask the firm's name: its own domain says it; at a free mail provider only the address is known.
+  const k = firmKey(v.email), firmName = "domain" in k ? k.domain : v.email;
+  const o = await db.crashOrder.create({ data: {
+    // The lines live in the case only, which the purge job wipes 30 days after the still went out (lib/crashFiles.ts).
+    firmName, email: v.email, caseSummary: "", filesLink: "", note: `Preview form: confirmed a law firm in ${servedSentence()}`,
+    package: "single", credits: 1, previewRequested: true, confirmMinimised: true,
+    cases: { create: [{ n: 1, summary: v.summary, filesLink: "" }] },
+  } });
+  await formNotify(notify, `🎁 Crash Explainer: gratis beeld gevraagd door ${firmName} (${v.email}). Nog geen bestelling, geen bestanden: binnen 24 uur een still mailen; zie het dashboard.`);
+  return { ok: true, id: o.id, firmName, email: v.email };
+}
+
+/** The short form, one text for the home page and /demo. */
+export function previewForm(): string {
+  return `<form class="order" method="post" action="/crash-explainer/preview" data-preview-form>
+      <label>Work e-mail <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
+      <label>What happened? <span class="hint">A few lines: vehicles, directions, signals, speeds. Please do not send names or case files yet, and nothing about injuries; "Vehicle 1" and "Driver A" are enough.</span>
+        <textarea name="caseSummary" required minlength="30" maxlength="2000" style="min-height:110px"></textarea></label>
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="check"><input type="checkbox" name="confirmPreview" required> <span>I work for a law firm in ${esc(servedSentence())}, and I left out names, medical details and other personal data.</span></label>
+      <button class="btn" type="submit">Send me a free still</button>
+      <p class="hint">Free, for your firm's first case. The still is an illustration of the facts you give us, not an expert reconstruction. How we handle your details: <a href="/crash-explainer/privacy#preview" target="_blank" rel="noopener">Privacy Notice</a>.</p>
+    </form>`;
+}
+
+// ------------------------------------------------------------------ what the terms say about time and refund (31 Dec)
+// The pages said "within 72 hours" and "full refund before the first draft"; the terms also say that the time is a target
+// and that half may be kept later. One text in the terms' own meaning, on every page that sells ({{TIME_REFUND}}).
+export const TIME_IS_TARGET = `The ${DELIVERY_HOURS} hours are our target, not a fixed deadline. If we are going to be late we tell you, and you may cancel for a full refund.`;
+export const REFUND_RULE = "If you cancel before we send the first draft, you get the full amount back; after the first draft we may keep half for the work done.";
+
 export const PREVIEW_REPEAT_ERROR = "The free preview is for a firm's first order, and your firm has ordered before. You can order on our home page: leave \"Send me a free preview first\" unticked to continue to payment.";
 
 type OrderResult =
@@ -1288,6 +1349,7 @@ export function countryOptions(): string {
 /** Fills the offer page. `assets` is the versioned base of the site v2 files (lib/crashSite.ts), for {{ASSETS}}. */
 /** The three pricing cards (Jarne, 15 Dec), from the settings. "Order now" always goes to the form with that package
  *  chosen (?package= works without the page's script); the form then leads to payment (Jarne, 16 Dec: pay first). */
+const REFUND_POINT = "Full refund until we send the first draft; after it we may keep half";
 export function packageCards(s: CrashSettings, base = ""): string {
   const single = s.packages[0];
   return s.packages.map((p) => {
@@ -1296,8 +1358,8 @@ export function packageCards(s: CrashSettings, base = ""): string {
     // The firm needs the form (case facts, files link, the three confirmations) before it pays, so every card goes there.
     const href = `${base}?package=${p.id}#order`;
     const points = p.cases === 1
-      ? ["One animation of one crash", `First draft within ${DELIVERY_HOURS} hours of payment`, "One round of fact corrections"]
-      : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each draft within ${DELIVERY_HOURS} hours of payment, or of a later case reaching us`, "One round of fact corrections per case"];
+      ? ["One animation of one crash", `First draft within ${DELIVERY_HOURS} hours of payment`, "One round of fact corrections", REFUND_POINT]
+      : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each draft within ${DELIVERY_HOURS} hours of payment, or of a later case reaching us`, "One round of fact corrections per case", `${REFUND_POINT}, per case`];
     return `<article class="pack" data-package="${p.id}">
         <h3 class="pack-name">${esc(p.name)}</h3>
         <p class="pack-price">${esc(usd(p.priceUsdCents))}</p>
@@ -1359,6 +1421,7 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
   const pfLink = o.productFailure ? ` · <a href="${esc(`${o.root ?? ""}/product-failure-exhibits`)}">Product failure exhibits</a>` : "";
   return template
     .replaceAll("{{PF_LINK}}", pfLink)
+    .replaceAll("{{PREVIEW_FORM}}", previewForm())
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
@@ -1368,6 +1431,8 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{PACKAGE_OPTIONS}}", packageOptions(s, o.package))
     .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
     .replaceAll("{{DEMOS}}", demos)
+    .replaceAll("{{TIME_REFUND}}", esc(`${TIME_IS_TARGET} ${REFUND_RULE}`))
+    .replaceAll("{{TIME_IS_TARGET}}", esc(TIME_IS_TARGET))
     .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
     .replaceAll("{{PAY}}", s.paymentLinkSingle ? esc(s.paymentLinkSingle) : "#order")
     .replaceAll("{{SERVED}}", esc(servedSentence()))
@@ -1383,21 +1448,22 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
 export const DEMO_PATH = "/demo";
 /** The film's title card fills its first 3 seconds; the page starts where the cars move ("Play with sound" shows it all). */
 const DEMO_START = 3;
-/** Fills the demo page; null when the left-turn demo is not in the settings. The form posts to the normal order route
- *  as a preview request (package single, wantPreview), with the order form's own required fields. */
+/** Fills the demo page; null when the left-turn demo is not in the settings. The form is the short preview
+ *  request (previewForm): a work e-mail and a few lines. */
 export function renderDemoPage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string | null {
   const d = s.demos.find((x) => /left-turn/i.test(x.title));
   if (!d) return null;
   // Our own storage is served on this host too: no second host for the visitor's browser.
   const film = d.url.replace(/^https:\/\/[^/]+(?=\/files\/videos\/)/, "");
-  const countries = servedCountries().map((c) => `<option value="${esc(c.code)}"${c.code === "US" ? " selected" : ""}>${esc(c.name)}</option>`).join("");
   return template
+    .replaceAll("{{PREVIEW_FORM}}", previewForm())
     .replaceAll("{{HOME}}", esc(o.root || "/"))
     .replaceAll("{{FILM}}", esc(`${film}#t=${DEMO_START}`))
     .replaceAll("{{POSTER}}", esc(`${o.assets ?? ""}/media/${posterOf(d)}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
+    .replaceAll("{{TIME_REFUND}}", esc(`${TIME_IS_TARGET} ${REFUND_RULE}`))
+    .replaceAll("{{TIME_IS_TARGET}}", esc(TIME_IS_TARGET))
     .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
-    .replaceAll("{{COUNTRIES}}", countries)
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
@@ -1427,7 +1493,7 @@ export function guideFaq(s: CrashSettings): { q: string; a: string }[] {
     { q: "Can I use it before trial?",
       a: "Yes. Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their own client. The same video can later be offered at trial if the court allows it." },
     { q: "What does it cost and how fast is it?",
-      a: `${single} for one animation of one crash${packs ? `, or a pack (${packs} cases)` : ""}. You get the first draft within ${DELIVERY_HOURS} hours of payment, with one round of fact corrections included.` },
+      a: `${single} for one animation of one crash${packs ? `, or a pack (${packs} cases)` : ""}. You get the first draft within ${DELIVERY_HOURS} hours of payment, with one round of fact corrections included. ${TIME_IS_TARGET}` },
   ];
 }
 
@@ -1476,6 +1542,8 @@ export function renderGuidePage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
     .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
     .replaceAll("{{DEMOS}}", demoFigures(s, o.assets ?? ""))
+    .replaceAll("{{TIME_REFUND}}", esc(`${TIME_IS_TARGET} ${REFUND_RULE}`))
+    .replaceAll("{{TIME_IS_TARGET}}", esc(TIME_IS_TARGET))
     .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
@@ -1507,7 +1575,7 @@ export function processFaq(s: CrashSettings): { q: string; a: string }[] {
     { q: "What if something in the draft is wrong?",
       a: "Tell us what to correct. One round of fact corrections is included; later changes are quoted before we make them." },
     { q: "Can I see something from my own case before I pay?",
-      a: "Yes, for your firm's first order. Tick \"Send me a free preview first\" in the order form: within 24 hours we e-mail you a still from your own case with the payment link, and you pay only if you want us to go ahead." },
+      a: "Yes, for your firm's first case. Send your work e-mail and a few lines about the crash through the free preview form on our home page: within 24 hours we e-mail you a still made from them. No case files needed, and nothing to pay." },
     { q: "What happens to the files we share?",
       a: "They stay in your own share link. If we must copy them to work on them, they are stored encrypted, seen only by the person making your animation, never sent to an AI model or used for training, and deleted 30 days after delivery, or sooner if you ask." },
     { q: "How much does one animation cost?",
@@ -1560,6 +1628,8 @@ export function renderProcessPage(template: string, s: CrashSettings, o: { asset
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
     .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
     .replaceAll("{{DEMOS}}", demoFigures(s, o.assets ?? ""))
+    .replaceAll("{{TIME_REFUND}}", esc(`${TIME_IS_TARGET} ${REFUND_RULE}`))
+    .replaceAll("{{TIME_IS_TARGET}}", esc(TIME_IS_TARGET))
     .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
@@ -1633,6 +1703,8 @@ export function renderTruckPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
     .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
     .replaceAll("{{DEMOS}}", demoFigures({ ...s, demos }, o.assets ?? ""))
+    .replaceAll("{{TIME_REFUND}}", esc(`${TIME_IS_TARGET} ${REFUND_RULE}`))
+    .replaceAll("{{TIME_IS_TARGET}}", esc(TIME_IS_TARGET))
     .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))

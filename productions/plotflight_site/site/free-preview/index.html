@@ -46,6 +46,21 @@
 </div>
 <section style="padding-top:30px">
   <div class="wrap two">
+    <div>
+      <div id="ask" class="ask">
+      <h2>Get your free still</h2>
+      <div id="still-status" class="status" role="status" aria-live="polite" hidden></div>
+      <form id="still-form" class="form" novalidate data-api="/api/plotflight/orders" data-email="hello@plotflight.com">
+        <div class="full"><label for="s-email">Your email</label><input id="s-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+        <div class="full"><label for="s-address">Address or parcel number</label><input id="s-address" name="address" required maxlength="300" placeholder="e.g. 123 Ranch Rd, or APN 12-345-678"></div>
+        <div class="full"><label for="s-country">Country</label><select id="s-country" name="country" required><option>United States</option><option>Belgium</option><option>Netherlands</option><option>France</option><option>Spain</option><option>Denmark</option><option>Austria</option><option>Other</option></select></div>
+        <div data-us><label for="s-county">County</label><input id="s-county" name="county" required maxlength="80" placeholder="e.g. Blanco County"></div>
+        <div data-us><label for="s-state">State</label><select id="s-state" name="state" required><option value="">Choose…</option><option>Alabama</option><option>Alaska</option><option>Arizona</option><option>Arkansas</option><option>California</option><option>Colorado</option><option>Connecticut</option><option>Delaware</option><option>Florida</option><option>Georgia</option><option>Hawaii</option><option>Idaho</option><option>Illinois</option><option>Indiana</option><option>Iowa</option><option>Kansas</option><option>Kentucky</option><option>Louisiana</option><option>Maine</option><option>Maryland</option><option>Massachusetts</option><option>Michigan</option><option>Minnesota</option><option>Mississippi</option><option>Missouri</option><option>Montana</option><option>Nebraska</option><option>Nevada</option><option>New Hampshire</option><option>New Jersey</option><option>New Mexico</option><option>New York</option><option>North Carolina</option><option>North Dakota</option><option>Ohio</option><option>Oklahoma</option><option>Oregon</option><option>Pennsylvania</option><option>Rhode Island</option><option>South Carolina</option><option>South Dakota</option><option>Tennessee</option><option>Texas</option><option>Utah</option><option>Vermont</option><option>Virginia</option><option>Washington</option><option>West Virginia</option><option>Wisconsin</option><option>Wyoming</option></select></div>
+        <div class="hp" aria-hidden="true"><label for="s-web">Leave empty</label><input id="s-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="full submitrow"><button class="btn" type="submit" id="s-submit">Send my free still</button><span class="total">Free · by email within 24 hours</span></div>
+        <div class="full"><p class="hint">We use your email and address only for this request; see the <a href="/privacy">privacy notice</a>. Problems with the form? Email <span style="user-select:all;color:var(--sand)">hello@plotflight.com</span>.</p></div>
+      </form>
+      </div>
     <div class="prose">
       <figure style="margin:0 0 34px">
         <img src="/img/free-preview-1280.jpg" srcset="/img/free-preview-780.jpg 780w, /img/free-preview-1280.jpg 1280w, /img/free-preview-1920.jpg 1920w" sizes="(max-width: 900px) 92vw, 760px" width="1920" height="1080" style="width:100%;height:auto;display:block" alt="Example of a free preview still: wooded land in Blanco County, Texas, with its outline and a watermark">
@@ -57,20 +72,21 @@
         <li><strong>The outline of the property</strong> from the county or national parcel map</li>
         <li><strong>A "PlotFlight preview" watermark</strong>, so it is for your eyes and not for a listing</li>
       </ul>
-      <div class="btns"><a class="btn" href="/order?package=preview">Get my free still</a></div>
+      <div class="btns"><a class="btn" href="/free-preview#ask">Get my free still</a></div>
       <h2>What it does not show</h2>
       <p>The still has no facts on it and comes without a fact sheet. For a home it shows the roof and the land around it, not the house up close and not the inside. The outline is the official mapped one, not a survey, and the aerial photo is the newest public one, which can be a few years old.</p>
       <p>The full video adds the flight, the key facts one at a time and a one-page sheet that names the source of every fact. See it in <a href="/examples">the examples</a>, or compare <a href="/pricing">the prices</a>.</p>
       <h2>How to ask for it</h2>
       <ol>
-        <li>Open the form. "Free preview still" is already chosen.</li>
-        <li>Fill in the address or parcel number and your email. In the US, add the county.</li>
+        <li>Fill in the form on this page: your email and the address or parcel number. In the US, add the county and the state.</li>
+        <li>We look up the public map data of your property.</li>
         <li>We email you the still within 24 hours. If the public data for your property is missing, we tell you.</li>
       </ol>
       <p>We make up to 10 free stills a day. When a day is full, the form says so and you can try again the next day.</p>
-      <div class="btns"><a class="btn" href="/order?package=preview">Get my free still</a></div>
+      <div class="btns"><a class="btn" href="/free-preview#ask">Get my free still</a></div>
       <h2>Questions</h2>
       <h3>Is it really free?</h3><p>Yes. There is no payment, no account and no obligation to order.</p><h3>Does the still show facts about my property?</h3><p>No. It shows the property from above and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.</p><h3>Does it work for a home?</h3><p>Yes. You see the home from above, on its land, with the outline of the property. Roofs and trees are part of the aerial photo, and the still does not show the inside.</p><h3>Can I put the free still in my listing?</h3><p>No, it carries a watermark and is only for judging whether you want to order. Clean stills come with the Listing kit.</p><h3>What if my property is outside Texas, Flanders and the Netherlands?</h3><p>Send it anyway. We look at the public data for your county or country first, and we email you if we cannot make the still.</p><h3>What happens to my address and email?</h3><p>We use them for this request only. The <a href="/privacy">privacy notice</a> says how long we keep them.</p>
+    </div>
     </div>
     <aside class="aside">
       <h3>The short version</h3>
@@ -80,7 +96,7 @@
         <li><b>One still</b> · from above, with the outline of your property and a watermark</li>
         <li><b>No obligation</b> · order the video only if you like what you see</li>
       </ul>
-      <div class="btns"><a class="btn" href="/order?package=preview">Get my free still</a></div>
+      <div class="btns"><a class="btn" href="/free-preview#ask">Get my free still</a></div>
       <p>Already sure? <a href="/order?package=land">Order the land video</a> for $99 or <a href="/order?package=home">the home video</a> for $49.</p>
     </aside>
   </div>
@@ -105,7 +121,7 @@
 <footer><div class="wrap">
   <div class="fgrid">
     <div><a class="logo" href="/"><i></i><span>PlotFlight</span></a>
-      <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours. Homes also inside, from your own photos.</p>
+      <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. We check your parcel first; then by email within 24 hours of payment. Homes also inside, from your own photos.</p>
       <p style="margin-top:14px"><a href="mailto:hello@plotflight.com">hello@plotflight.com</a></p></div>
     <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/free-preview">Free preview</a></li><li><a href="/faq">FAQ</a></li><li><a href="/about">About us</a></li></ul></div>
     <div><h4>Uses</h4><ul><li><a href="/land-listing-video">Land listing video</a></li><li><a href="/drone-video-alternative">Drone video alternative</a></li><li><a href="/vacant-land-marketing-video">Vacant land marketing</a></li><li><a href="/real-estate-flyover-video">Real estate flyover</a></li></ul></div>
@@ -117,6 +133,6 @@
 </div></footer>
 <script src="/js/source.js" defer></script>
 <script src="/js/count.js" defer></script>
-
+<script src="/js/still.js" defer></script>
 </body>
 </html>

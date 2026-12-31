@@ -39,6 +39,12 @@
   // Preselect the package from ?package=
   var q = new URLSearchParams(location.search);
   var pkg = q.get('package');
+  // The free still has its own short form (31 Dec); older links to this page still name the package. Labels go along.
+  if (pkg === 'preview' && !nl) {
+    q.delete('package');
+    location.replace(location.pathname.replace(/\/order\/?$/, '/free-preview') + (String(q) ? '?' + q : '') + '#ask');
+    return;
+  }
   // The labels of the ad or link this visit came from (source.js carries them here); sent with the form, stored nowhere.
   var source = {};
   ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { if (q.get(k)) source[k] = q.get(k); });
@@ -67,6 +73,7 @@
     if (!kitOk) kit.checked = false;
     if (house) { house.hidden = !isHouse(); form.elements.photoRights.disabled = !isHouse(); }
     prevNote.hidden = !isPreview();
+    document.querySelectorAll('[data-paid]').forEach(function (el) { el.hidden = isPreview(); });
     payNote.textContent = isHouse() ? hd.note : isPreview() ? T.notePreview : T.noteOrder;
     if (!btn.disabled) btn.textContent = btnText();
     var price = opt.getAttribute('data-price');

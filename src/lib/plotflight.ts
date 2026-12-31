@@ -15,6 +15,7 @@ export const ROLES = ["private", "agent", "investor", "notary", "other"] as cons
 export type Package = (typeof PACKAGES)[number];
 
 export interface PlotOrder {
+  /** "" on the short request for a free still: that form asks no name, and the mails then greet "Hi there". */
   name: string; email: string; role: string; country: string; address: string; package: Package;
   county?: string; listing?: string; notes?: string; kit?: boolean; source?: OrderSource;
   /** Only on an order from the Dutch pages (/nl): its mails are Dutch. Same dollar prices and pay links (Jarne, 29 Dec). */
@@ -45,8 +46,8 @@ export function orderSource(raw: unknown): OrderSource | undefined {
 
 // What the server says when a field is wrong, in the language of the form.
 const WRONG = {
-  en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", state: "Sorry, we do not make videos of parcels in North Carolina at the moment.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order.", photoRights: "Please tick the box that we may use your photos and that the seller agrees." },
-  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", state: "We maken op dit moment geen video's van percelen in North Carolina.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
+  en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", state: "Sorry, we do not make videos of parcels in North Carolina at the moment.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order.", place: "Please enter the county and choose the state: they tell us where the parcel map is.", photoRights: "Please tick the box that we may use your photos and that the seller agrees." },
+  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", state: "We maken op dit moment geen video's van percelen in North Carolina.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", place: "Vul de county en de staat in.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
 };
 /** The Dutch form says `site: "nl"`; the browser's own language (`lang`) never makes an English order Dutch. */
 export const isDutchForm = (body: unknown): boolean => (body as { site?: unknown } | null | undefined)?.site === "nl";
@@ -64,19 +65,24 @@ export function validateOrder(body: unknown, houseLive = HOUSE.live): OrderCheck
   // The site's own names (agency10, private_seller, listingUrl) are accepted beside ours (review 24 Dec).
   const rawPkg = str(b.package, 20);
   const pkg = (({ agency10: "bundle10", agency25: "bundle25" } as Record<string, string>)[rawPkg] ?? rawPkg) as Package;
-  if (!name) return { ok: false, error: wrong.name };
+  // The short form for a free still (31 Dec) asks only an email and where the property is: no name, and no tick, because
+  // asking us to mail the still is itself the request. The Dutch form still asks both.
+  const short = pkg === "preview" && !nl, state = short ? str(b.state, 30) : "";
+  const county = [str(b.county, 120 - (state ? state.length + 2 : 0)), state].filter(Boolean).join(", ");
+  if (!name && !short) return { ok: false, error: wrong.name };
   if (!EMAIL.test(email)) return { ok: false, error: wrong.email };
   if (!address) return { ok: false, error: wrong.address };
   if (!country) return { ok: false, error: wrong.country };
-  if (closedState(country, address, str(b.county, 120))) return { ok: false, error: wrong.state };
+  if (closedState(country, address, county)) return { ok: false, error: wrong.state };
   if (!PACKAGES.includes(pkg) || (pkg === HOUSE_PACKAGE && !houseLive)) return { ok: false, error: wrong.package };
+  if (short && country === "United States" && "state" in b && (!state || !str(b.county, 120))) return { ok: false, error: wrong.place };
   const ticked = (v: unknown) => v === true || v === "true" || v === "on";
-  if (!ticked(b.consent)) return { ok: false, error: wrong.consent };
+  if (!short && !ticked(b.consent)) return { ok: false, error: wrong.consent };
   if (pkg === HOUSE_PACKAGE && !ticked(b.photoRights)) return { ok: false, error: wrong.photoRights };
   const rawRole = str(b.role, 20) === "private_seller" ? "private" : str(b.role, 20);
   const role = (ROLES as readonly string[]).includes(rawRole) ? rawRole : "other";
   const order: PlotOrder = { name, email, role, country, address, package: pkg };
-  const county = str(b.county, 120), listing = str(b.listing, 500) || str(b.listingUrl, 500), notes = str(b.notes, 2000);
+  const listing = str(b.listing, 500) || str(b.listingUrl, 500), notes = str(b.notes, 2000);
   if (county) order.county = county;
   if (/^https?:\/\//i.test(listing)) order.listing = listing;
   if (notes) order.notes = notes;

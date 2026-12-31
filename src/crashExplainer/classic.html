@@ -132,7 +132,7 @@
     <div class="grid3">
       <div class="card"><div class="step-n">1</div><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></div>
       <div class="card"><div class="step-n">2</div><h3>Pay, and we start</h3><p>The form takes you to a secure Stripe page to pay by card. We start right after payment; if a fact is unclear, we e-mail you before we show it. New firms can ask for a free preview still from their own case first.</p></div>
-      <div class="card"><div class="step-n">3</div><h3>Review and receive</h3><p>Within {{DELIVERY_HOURS}} hours of payment you get a draft to check. One round of fact corrections is included; then the final MP4.</p></div>
+      <div class="card"><div class="step-n">3</div><h3>Review and receive</h3><p>Within {{DELIVERY_HOURS}} hours of payment you get a draft to check. {{TIME_IS_TARGET}} One round of fact corrections is included; then the final MP4.</p></div>
     </div>
   </div>
 </section>
@@ -187,7 +187,7 @@
     <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
     <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
     <details><summary>Can I see a preview from my own case first?</summary><p>Yes, for your firm's first order. Tick "Send me a free preview first" in the form: within 24 hours we e-mail you a still from your own case with the payment link, and you pay only if you want us to go ahead.</p></details>
-    <details><summary>Do you offer a refund?</summary><p>You pay when you order. If we cannot deliver the agreed animation, or you cancel before we send the first draft, you get your money back in full.</p></details>
+    <details><summary>Do you offer a refund?</summary><p>You pay when you order. If we cannot deliver the agreed animation, or you cancel before we send the first draft, you get your money back in full. After the first draft we may keep half for the work done. With a pack this counts per case.</p></details>
   </div>
 </section>
 
@@ -220,7 +220,7 @@
         <label class="check"><input type="checkbox" name="wantPreview" data-preview> Send me a free preview first (first order only): a still from my own case within 24 hours, with the payment link. I pay only if I want you to go ahead.</label>
       </fieldset>
       </div>
-      <p class="hint" style="margin:0" data-pay-note>Next: a secure Stripe page to pay by card. We start right after payment; the first draft follows within {{DELIVERY_HOURS}} hours. How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
+      <p class="hint" style="margin:0" data-pay-note>Next: a secure Stripe page to pay by card. We start right after payment; the first draft follows within {{DELIVERY_HOURS}} hours. {{TIME_REFUND}} How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
       <button class="btn" type="submit">Continue to payment</button>
     </form>
     <script src="/crash-explainer/order.js" defer></script>
