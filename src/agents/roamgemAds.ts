@@ -15,7 +15,8 @@ import {
   ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsSplit, type AdsState, SPLITS, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
   adsSettings, digestLine, accountFinding, accountDetailOf, accountOf, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
 } from "../lib/roamgemAds.js";
-import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
+import { ADS_SETUP_KEY, DEFAULT_PIXEL_ID, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
+import { type LeadNumbers, leadCampaignName, parsePixelStats, type PixelEvents } from "../lib/roamgemLead.js";
 import { agentLogger } from "../lib/logger.js";
 import { type AdsSetup, pauseObject, realManagerDeps, verifyDueToday } from "./roamgemAdsManager.js";
 import { retargetDue } from "./roamgemRetarget.js";
@@ -165,22 +166,50 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       const parts = await Promise.all(["name", "balance", "disable_reason", "is_prepay_account", "business", "funding_source_details"].map((fields) => graph<Parameters<typeof accountDetailOf>[0]>(deps, token, account!, { fields }).catch(() => ({}))));
       return accountDetailOf(Object.assign({ id: account }, ...parts, { id: account }));
     });
-    const [adRows, dayRows, adList] = await Promise.all([
-      all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
+    // 31 Dec: what Meta really received on the pixel in 7 days, per side; a failed read keeps the last good one.
+    const pixelId = (raw as { pixelId?: string } | null)?.pixelId?.trim() || DEFAULT_PIXEL_ID;
+    const pixelSide = async (event_source: string) => {
+      const end = Math.floor(deps.now.getTime() / 1000);
+      const body = await graph<{ paging?: { next?: string } }>(deps, token, `${pixelId}/stats`, { aggregation: "event", event_source, start_time: String(end - 7 * 86_400), end_time: String(end), limit: "1000" });
+      const n = body.paging?.next ? null : parsePixelStats(body); // half an answer is no answer
+      if (!n) throw new Error("pixelcijfers niet leesbaar");
+      return n;
+    };
+    const pixelRead: Promise<PixelEvents | undefined> = Promise.all([pixelSide("WEB_ONLY"), pixelSide("SERVER_ONLY")]).then(([web, server]) => ({ at: deps.now.toISOString(), web, server })).catch(() => prev?.pixel);
+    const [allRows, dayRowsPer, adList] = await Promise.all([
+      all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
       all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend,inline_link_clicks", time_increment: "1", filtering, time_range }),
-      all<{ id: string; effective_status?: string }>(deps, token, `${account}/ads`, { fields: "id,name,effective_status", filtering }).catch(() => []),
+      all<{ id: string; effective_status?: string; campaign?: { name?: string } }>(deps, token, `${account}/ads`, { fields: "id,name,effective_status,campaign{name}", filtering }).catch(() => []),
     ]);
-    if (!adRows.length && !dayRows.length) {
+    // The name filter reads both campaigns (31 Dec): one total per day, the rules of the first campaign on its own ads.
+    const leadName = leadCampaignName(settings.campaign ?? "");
+    const adRows = allRows.filter((r) => r.campaign_name !== leadName), leadRows = allRows.filter((r) => r.campaign_name === leadName);
+    const perDay = new Map<string, { date_start?: string; spend: number; clicks: number }>();
+    for (const d of dayRowsPer) {
+      const t = perDay.get(d.date_start ?? "?") ?? { date_start: d.date_start, spend: 0, clicks: 0 };
+      perDay.set(d.date_start ?? "?", { ...t, spend: t.spend + (parseFloat(d.spend ?? "0") || 0), clicks: t.clicks + (parseInt(d.inline_link_clicks ?? "0", 10) || 0) });
+    }
+    const dayRows: MetaDayRow[] = [...perDay.values()].map((d) => ({ date_start: d.date_start, spend: String(d.spend), inline_link_clicks: String(d.clicks) }));
+    if (!allRows.length && !dayRows.length) {
       return save(emptyState(settings, deps.now, prev, { status: "no_campaign", note: `nog geen uitgaven in campagne ${settings.campaign}` }));
     }
     const statuses = Object.fromEntries(adList.filter((a) => a.effective_status).map((a) => [a.id, a.effective_status!]));
-    const joined = joinAds(adRows, resultsByContent(await deps.campaignRows(), settings.campaign), statuses);
+    const rows = await deps.campaignRows();
+    const joined = joinAds(adRows, resultsByContent(rows, settings.campaign), statuses);
+    const leadResults = resultsByContent(rows, leadName);
+    const leadJoined = joinAds(leadRows, leadResults, statuses);
+    const leadSum = summarize(leadJoined.ads);
+    const leadTrips = [...leadResults.values()].reduce((n, r) => n + r.trips, 0);
+    const lead: LeadNumbers | undefined = leadRows[0]?.campaign_id
+      ? { campaignId: leadRows[0].campaign_id, spendEur: leadSum.spendEur, impressions: leadSum.impressions, linkClicks: leadSum.linkClicks, ctrPct: leadSum.ctrPct, trips: leadTrips, costPerTripEur: leadTrips ? Math.round((leadSum.spendEur / leadTrips) * 100) / 100 : null }
+      : undefined;
     // linkClicks per day (22 Dec): only for the dashboard's day chart; the stop rules do not read it.
     const days = dayRows.map((d) => ({ date: d.date_start ?? "?", spendEur: Math.round(parseFloat(d.spend ?? "0") * 100) / 100, linkClicks: parseInt(d.inline_link_clicks ?? "0", 10) || 0 })).sort((a, b) => a.date.localeCompare(b.date));
     const start = settings.start ?? days.find((d) => d.spendEur > 0)?.date ?? null;
     const day = testDay(start, today);
-    const allOff = adList.length > 0 && adList.every((a) => a.effective_status && a.effective_status !== "ACTIVE");
-    const findings = evaluateRules({ ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
+    const firstAds = adList.filter((a) => a.campaign?.name !== leadName);
+    const allOff = firstAds.length > 0 && firstAds.every((a) => a.effective_status && a.effective_status !== "ACTIVE");
+    const findings = evaluateRules({ otherSpendEur: lead?.spendEur, ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
     const detail = await detailRead, read1 = await accountRead;
     const acct = read1 && { status: read1.status, spentEur: read1.spentEur, capEur: read1.capEur, ...(detail ? { detail } : {}) };
     const stopped = accountFinding(acct);
@@ -213,11 +242,13 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       status: "ok",
       settings: { ...settings, adAccountId: account },
       day,
-      ...summarize(joined.ads),
+      ...summarize([...joined.ads, ...leadJoined.ads]),
       todayEur: days.find((d) => d.date === today)?.spendEur ?? 0,
-      ads: joined.ads,
-      adsets: joined.adsets,
+      ads: [...joined.ads, ...leadJoined.ads],
+      adsets: [...joined.adsets, ...leadJoined.adsets],
       days,
+      ...(lead ? { lead } : {}),
+      pixel: await pixelRead,
       split: await splitting,
       ...(acct ? { account: acct } : {}),
       findings,

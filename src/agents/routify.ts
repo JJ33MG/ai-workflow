@@ -2,7 +2,7 @@
 // morning briefing show users, trips, Plus members and affiliate clicks next to the shops.
 import { z } from "zod";
 import { config } from "../config.js";
-import { getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { runPrizeRound } from "./routifyPrize.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
@@ -14,7 +14,9 @@ import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchP
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
 import { runAdsWatch } from "./roamgemAds.js";
 import { runPlannerWatch } from "./plannerWatch.js";
-import { addMissingAds, onlyTheseAds, pauseAdsTest, retryPendingPause, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
+import { addMissingAds, adsSetupView, onlyTheseAds, pauseAdsTest, retryPendingPause, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
+import { LEAD_APPROVAL_KIND } from "../lib/roamgemLead.js";
+import { buildLead, enforceLeadStop, leadSetupView, pauseLeadIfRunning, switchOnLead, verifyLead } from "./roamgemLead.js";
 import { buildRetargeting } from "./roamgemRetarget.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -130,12 +132,26 @@ export const routifyAgent: AgentDefinition = {
     ads_read: (_p, ctx) => runAdsWatch(ctx, undefined, "read"),
     // 22 Dec (Jarne: set Meta up once, then the Brain runs it): build + start the test, or pause it (dashboard buttons).
     ads_start: (p, ctx) => startAdsTest(ctx, undefined, { requestedAt: typeof p.requestedAt === "string" ? p.requestedAt : undefined }),
-    ads_pause: (p, ctx) => pauseAdsTest(ctx, undefined, typeof p.reason === "string" && p.reason ? p.reason : undefined),
+    ads_pause: async (p, ctx) => {
+      const reason = typeof p.reason === "string" && p.reason ? p.reason : undefined;
+      const was = await pauseLeadIfRunning(reason ?? "gepauzeerd met de knop op het dashboard", ctx);
+      // The first campaign keeps its own reason when the test ran and it was off already.
+      if (was && (await adsSetupView()).status === "paused") return leadSetupView();
+      return pauseAdsTest(ctx, undefined, reason);
+    },
+    // 31 Dec: the campaign that asks for planned trips. Build = PAUSED; start only with Jarne's approval (payload id).
+    ads_lead_build: (_p, ctx) => buildLead(ctx),
+    ads_lead_start: (p, ctx) => switchOnLead(ctx, String(p.approvalId ?? "geen")),
+    ads_lead_resume: (_p, ctx) => switchOnLead(ctx, null),
     // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): the planner/credit watch (agents/plannerWatch.ts). No Claude.
-    planner_watch: async (_p, ctx) => { await retryPendingPause(ctx); return runPlannerWatch(ctx); },
+    planner_watch: async (_p, ctx) => { await retryPendingPause(ctx); await enforceLeadStop(ctx); return runPlannerWatch(ctx); },
     // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta, check it against what Jarne approved,
     // pause what differs. After every start, once a day from the watcher, and from the dashboard.
-    ads_verify: (_p, ctx) => verifyAdsLive(ctx),
+    ads_verify: async (_p, ctx) => {
+      const [first, lead] = [await verifyAdsLive(ctx).catch((e: Error) => e), await verifyLead(ctx).catch((e: Error) => e)];
+      for (const r of [first, lead]) if (r instanceof Error) throw r;
+      return { first, lead };
+    },
     // 23 Dec (Jarne: "puntje 1 moet je aanpassen"): the running ads land on the planner with their video's route.
     ads_links: (_p, ctx) => updateAdLinks(ctx),
     // 24 Dec (Jarne: "Ja, dat is goed. Doe maar."): RoamGem 48-50 join the running test, same €8/day and €168.
@@ -157,6 +173,9 @@ export const routifyAgent: AgentDefinition = {
     ads_watch: "3× per dag: de reclametest (€8 per dag, 21 dagen, €168): uitgaven en klikken bij Meta naast trips, aanmeldingen en aankopen bij RoamGem; past de stopregels zelf toe (zet een verliezende advertentie uit; verhoogt nooit budget of limiet)",
     ads_read: "Elke 30 minuten en als je kijkt: dezelfde reclamecijfers bij Meta ophalen voor het dashboard (alleen lezen: zet niets uit, stuurt niets, geen regel in het overzicht)",
     ads_start: "Start de reclametest (knop op het dashboard): campagne roamgem-test-jan met €8 per dag en een harde limiet van €168, één advertentie per mixvideo (RoamGem 39-43), daarna aan",
+    ads_lead_build: "Bouwt de tweede campagne (doel: een geplande reis) met de goedgekeurde video story-split-sorted, gepauzeerd. Zet niets aan.",
+    ads_lead_start: "Start de test op geplande reizen, alleen na jouw ja bij Beslissingen: eerst de oude campagne uit, samen nooit boven €168 en €8 per dag, 7 dagen",
+    ads_lead_resume: "Zet de test op geplande reizen weer aan na een storing van de planner (zelfde goedkeuring, zelfde einddatum)",
     ads_pause: "Pauzeert de hele reclametest (knop op het dashboard, of de planner-wacht als het Anthropic-tegoed op is)",
     planner_watch: "Elke 5 minuten en na elke cijferronde: plant RoamGem nog trips en heeft Claude tegoed? Bij een storing 1 dringend bericht, reclame zelf op pauze, en na herstel weer aan (alleen als deze wacht ze pauzeerde); waarschuwt ook als het geschatte tegoed onder 3 dagen zakt",
     ads_links: "Geeft de lopende advertenties hun eigen link: de kant-en-klare trip uit hun video (/trips/<id>?from_ad=<naam>, 24 dec), anders de planner met de route van hun video ingevuld (nieuwe creative per gewijzigde advertentie, Meta keurt opnieuw); zet niets aan of uit, raakt budget en doelgroep niet",
@@ -169,10 +188,17 @@ export const routifyAgent: AgentDefinition = {
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
   chatTasks: ["sync_stats", "ads_watch", "viral_research", "video_plans"],
-  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3, ads_add: 3, ads_only: 3, ads_retarget: 3 },
+  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_lead_build: 3, ads_lead_start: 3, ads_lead_resume: 3, ads_pause: 3, ads_verify: 2, ads_links: 3, ads_add: 3, ads_only: 3, ads_retarget: 3 },
 };
 
 /** An approved script is kept for making; the finished video comes back to Jarne on its own, with sound, to approve. */
+registerApprovalExecutor(LEAD_APPROVAL_KIND, async () => {
+  const a = await db.approval.findFirst({ where: { kind: LEAD_APPROVAL_KIND, status: "approved" }, orderBy: { decidedAt: "desc" } });
+  if (!a) throw new Error("goedkeuring niet gevonden");
+  await enqueueOnce("routify", "ads_lead_start", { approvalId: a.id }, { maxAttempts: 3 });
+  return "De oude campagne gaat uit en de test op geplande reizen begint om middernacht; de Brain kijkt alles na bij Meta.";
+});
+
 registerApprovalExecutor("routify_video", async (p) => {
   const list = (await getSetting<unknown[]>("routify.approvedScripts")) ?? [];
   await setSetting("routify.approvedScripts", [...list, { ...(p.plan as object), approvedAt: new Date().toISOString() }]);

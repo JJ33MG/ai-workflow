@@ -10,6 +10,8 @@
 // Jarne sets in Ads Manager. Pausing needs ads_management, which the Brain does not have: until then the watcher only
 // tells Jarne which ad to pause (src/agents/roamgemAds.ts).
 
+import type { LeadNumbers, PixelEvents } from "./roamgemLead.js";
+
 export const ADS_SETTINGS_KEY = "roamgem.ads";
 export const ADS_STATE_KEY = "roamgem.ads.state";
 export const ADS_CAMPAIGN = "roamgem-test-jan";
@@ -57,6 +59,7 @@ export interface MetaAdRow {
   ad_name?: string;
   adset_id?: string;
   adset_name?: string;
+  campaign_id?: string;
   campaign_name?: string;
   spend?: string;
   impressions?: string;
@@ -223,7 +226,7 @@ export function testDay(start: string | null, today: string): number | null {
 }
 
 /** The stop rules, on the numbers of the whole test so far. */
-export function evaluateRules(i: { ads: AdLine[]; adsets: AdsetLine[]; days: MetaDayRow[]; settings: AdsSettings; day: number | null; campaignOff?: boolean }): Finding[] {
+export function evaluateRules(i: { /** Spend of the other campaign (31 Dec), only for the total budget. */ otherSpendEur?: number; ads: AdLine[]; adsets: AdsetLine[]; days: MetaDayRow[]; settings: AdsSettings; day: number | null; campaignOff?: boolean }): Finding[] {
   const out: Finding[] = [];
   // The trip rules on the running round only (29 Dec); the daily and total spend always count every ad.
   const round = i.settings.round;
@@ -244,7 +247,7 @@ export function evaluateRules(i: { ads: AdLine[]; adsets: AdsetLine[]; days: Met
       out.push({ key: `adset_no_trips:${s.id}`, rule: "adset_no_trips", urgent: true, action: `Zet advertentieset "${s.name}" uit: ${eur(s.spendEur)} uitgegeven en 0 trips.` });
     }
   }
-  const spend = round2(i.ads.reduce((n, a) => n + a.spendEur, 0));
+  const spend = round2(i.ads.reduce((n, a) => n + a.spendEur, i.otherSpendEur ?? 0));
   const trips = now.reduce((n, a) => n + a.trips, 0);
   const cost = round2(now.reduce((n, a) => n + a.spendEur, 0));
   if (!i.campaignOff && day !== null && day >= RULES.testDay && cost > 0 && (trips === 0 || cost / trips > RULES.maxCostPerTripEur)) {
@@ -288,6 +291,10 @@ export interface AdsState {
   split?: AdsSplit;
   /** (27 Dec) The ad account itself at Meta: the ads can be "active" while the account is stopped. */
   account?: { status: number | null; spentEur: number | null; capEur: number | null; detail?: AccountDetail | null };
+  /** 31 Dec: the campaign that asks Meta for planned trips; its numbers are part of the totals above. */
+  lead?: LeadNumbers;
+  /** 31 Dec: the events Meta really received on the pixel in the last 7 days; the last good reading. */
+  pixel?: PixelEvents;
   findings: Finding[];
   /** Keys already sent with urgent(), so each goes out once. */
   alerted: string[];
@@ -352,5 +359,5 @@ export function summarize(ads: AdLine[]): Pick<AdsState, "spendEur" | "impressio
 export function digestLine(s: AdsState): string {
   if (s.status !== "ok") return `RoamGem-reclame: ${s.status === "waiting" ? `wacht op ${s.waitingFor?.join(" en ") ?? "Jarne"}` : s.note ?? s.status}`;
   const open = s.findings.filter((f) => f.urgent).length;
-  return `RoamGem-reclame dag ${s.day ?? "?"}: ${eur(s.spendEur)} van ${eur(s.totalBudgetEur)}, ${s.results.trips} trips${s.costPerTripEur !== null ? ` (${eur(s.costPerTripEur)}/trip)` : ""}, ${s.results.signups} aanmeldingen, ${s.results.purchases} aankopen${open ? `, ${open} stopregel(s) open` : ""}`;
+  return `RoamGem-reclame dag ${s.day ?? "?"}: ${eur(s.spendEur)} van ${eur(s.totalBudgetEur)}, ${s.results.trips} trips${s.costPerTripEur !== null ? ` (${eur(s.costPerTripEur)}/trip)` : ""}, ${s.results.signups} aanmeldingen, ${s.results.purchases} aankopen${s.lead ? `; waarvan test op geplande reizen ${eur(s.lead.spendEur)}, ${s.lead.trips} trips` : ""}${open ? `, ${open} stopregel(s) open` : ""}`;
 }

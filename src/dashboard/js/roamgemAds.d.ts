@@ -53,3 +53,13 @@ export declare function retargetModel(setup: Record<string, any> | null | undefi
   canBuild: boolean;
 } | null;
 export declare function splitModel(s: Record<string, any> | null | undefined): { title: string; rows: string[][] }[] | null;
+export declare function leadModel(s: Record<string, any> | null | undefined): {
+  status: string;
+  text: string;
+  result: string | null;
+  rule: string;
+  canBuild: boolean;
+  canAsk: boolean;
+  canPause: boolean;
+  pixel: { at: string; rows: { event: string; web: number; server: number }[]; text: string } | null;
+};

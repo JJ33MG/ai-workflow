@@ -8,8 +8,9 @@ import type { ManagerSettings } from "../lib/roamgemAdsPlan.js";
 import { buildAdsPreview } from "../lib/roamgemAdsPreview.js";
 import { adsView } from "./roamgemAds.js";
 import { adsSetupView } from "./roamgemAdsManager.js";
+import { leadSetupView } from "./roamgemLead.js";
 
 export async function adsFullView(now = new Date()) {
-  const [state, setup, settings, library] = await Promise.all([adsView(now), adsSetupView(), getSetting<Partial<ManagerSettings>>(ADS_SETTINGS_KEY), videoLibrary()]);
-  return { ...state, setup, preview: buildAdsPreview({ settings, library, setup }) };
+  const [state, setup, settings, library, leadSetup] = await Promise.all([adsView(now), adsSetupView(), getSetting<Partial<ManagerSettings>>(ADS_SETTINGS_KEY), videoLibrary(), leadSetupView()]);
+  return { ...state, setup, leadSetup, preview: buildAdsPreview({ settings, library, setup }) };
 }

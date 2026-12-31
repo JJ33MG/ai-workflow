@@ -261,8 +261,13 @@ export const adNamesAreSlugs = () => AD_VIDEOS.every((v) => adSlug(v.name) === v
 // in Meta); a mismatch on something already off is only reported. Meta's own review (PENDING_REVIEW) is no mismatch;
 // a rejection (DISAPPROVED, WITH_ISSUES) is reported with Meta's feedback (nothing runs, so nothing to pause).
 
+/** Where a campaign variant differs from the first one (31 Dec: lib/roamgemLead.ts asks for a planned trip). */
+export interface LiveVariant { adsetName: string; objective: string; optimizationGoal: string; urlTags: string; /** The pixel event it optimises for. */ event?: string }
+const TRAFFIC: LiveVariant = { adsetName: ADSET_NAME, objective: "OUTCOME_TRAFFIC", optimizationGoal: "LANDING_PAGE_VIEWS", urlTags: URL_TAGS };
+
 /** What Jarne approved, as the read-back expects it. */
 export interface ExpectedLive {
+  variant?: LiveVariant;
   status: "ACTIVE" | "PAUSED";
   dailyCents: number;
   capCents: number;
@@ -295,7 +300,7 @@ export function expectedLive(input: {
 }
 
 export interface LiveCampaign { id: string; status?: string; effective_status?: string; objective?: string; daily_budget?: string | number | null; spend_cap?: string | number | null }
-export interface LiveAdset { id: string; status?: string; effective_status?: string; optimization_goal?: string; targeting?: unknown; dsa_beneficiary?: string; dsa_payor?: string }
+export interface LiveAdset { id: string; status?: string; effective_status?: string; optimization_goal?: string; targeting?: unknown; dsa_beneficiary?: string; dsa_payor?: string; promoted_object?: unknown; end_time?: string }
 export interface LiveAd {
   id: string;
   name: string;
@@ -318,6 +323,9 @@ export interface Mismatch {
   /** True when it can spend wrongly now: pause the ad (ad level) or the campaign (campaign/ad set level). */
   pause: boolean;
 }
+
+/** The result of a read-back (agents/roamgemAdsManager.ts VerifyResult), as stored. */
+export interface VerifyLike { at: string; ok: boolean; mismatches: Mismatch[]; review: ReviewLine[]; paused?: string[]; note?: string }
 
 export interface ReviewLine { id: string; name: string; effectiveStatus: string; notes: string[] }
 
@@ -345,6 +353,7 @@ const REJECTED = new Set(["DISAPPROVED", "WITH_ISSUES"]);
 
 export function compareLive(expected: ExpectedLive, live: LiveTree): Mismatch[] {
   const out: Mismatch[] = [];
+  const want = expected.variant ?? TRAFFIC;
   const c = live.campaign;
   const campaignOn = c?.status === "ACTIVE";
   const add = (level: Mismatch["level"], id: string | null, name: string, field: string, exp: unknown, act: unknown, pause: boolean) =>
@@ -353,7 +362,7 @@ export function compareLive(expected: ExpectedLive, live: LiveTree): Mismatch[] 
   if (!c) add("campaign", null, "campagne", "ontbreekt", "de campagne", "niet gevonden in Meta", false);
   else {
     if (c.status !== expected.status) add("campaign", c.id, "campagne", "status", expected.status, c.status, false);
-    if (c.objective !== "OUTCOME_TRAFFIC") add("campaign", c.id, "campagne", "objective", "OUTCOME_TRAFFIC", c.objective, campaignOn);
+    if (c.objective !== want.objective) add("campaign", c.id, "campagne", "objective", want.objective, c.objective, campaignOn);
     // Lower than approved is fine (Jarne may lower it); higher, missing or zero is not.
     const daily = num(c.daily_budget);
     if (daily === null || !(daily > 0) || daily > expected.dailyCents) add("campaign", c.id, "campagne", "daily_budget", `≤ ${expected.dailyCents}`, c.daily_budget, campaignOn);
@@ -362,20 +371,22 @@ export function compareLive(expected: ExpectedLive, live: LiveTree): Mismatch[] 
   }
 
   const s = live.adset;
-  if (!s) add("adset", null, ADSET_NAME, "ontbreekt", "de advertentieset", "niet gevonden in Meta", false);
+  if (!s) add("adset", null, want.adsetName, "ontbreekt", "de advertentieset", "niet gevonden in Meta", false);
   else {
-    const n = ADSET_NAME;
+    const n = want.adsetName;
     const ruledOff = expected.pausedIds.includes(s.id);
     if (ruledOff && s.status === "ACTIVE") add("adset", s.id, n, "status", "PAUSED", s.status, campaignOn);
     else if (!ruledOff && expected.status === "ACTIVE" && s.status !== "ACTIVE") add("adset", s.id, n, "status", "ACTIVE", s.status, false);
-    if (s.optimization_goal !== "LANDING_PAGE_VIEWS") add("adset", s.id, n, "optimization_goal", "LANDING_PAGE_VIEWS", s.optimization_goal, campaignOn);
+    if (s.optimization_goal !== want.optimizationGoal) add("adset", s.id, n, "optimization_goal", want.optimizationGoal, s.optimization_goal, campaignOn);
+    const po = obj(s.promoted_object);
+    if (want.event && (String(po.pixel_id) !== expected.pixelId || po.custom_event_type !== want.event)) add("adset", s.id, n, "promoted_object", `${want.event} op pixel ${expected.pixelId}`, s.promoted_object, campaignOn);
     const t = obj(s.targeting);
     const countries = obj(t.geo_locations).countries;
     if (!sameSet(countries, COUNTRIES)) add("adset", s.id, n, "countries", COUNTRIES.join(","), arr(countries).join(","), campaignOn);
     if (num(t.age_min) !== 25) add("adset", s.id, n, "age_min", 25, t.age_min, campaignOn);
     if (num(t.age_max) !== 65) add("adset", s.id, n, "age_max", 65, t.age_max, campaignOn);
-    const want: [string, readonly string[]][] = [["publisher_platforms", ["instagram", "facebook"]], ["instagram_positions", ["reels", "story"]], ["facebook_positions", ["facebook_reels", "story"]]];
-    for (const [k, v] of want) if (!sameSet(t[k], v)) add("adset", s.id, n, k, v.join(","), arr(t[k]).join(","), campaignOn);
+    const places: [string, readonly string[]][] = [["publisher_platforms", ["instagram", "facebook"]], ["instagram_positions", ["reels", "story"]], ["facebook_positions", ["facebook_reels", "story"]]];
+    for (const [k, v] of places) if (!sameSet(t[k], v)) add("adset", s.id, n, k, v.join(","), arr(t[k]).join(","), campaignOn);
     if (s.dsa_beneficiary !== expected.dsaBeneficiary) add("adset", s.id, n, "dsa_beneficiary", expected.dsaBeneficiary, s.dsa_beneficiary, campaignOn);
     if (s.dsa_payor !== expected.dsaPayor) add("adset", s.id, n, "dsa_payor", expected.dsaPayor, s.dsa_payor, campaignOn);
   }
@@ -402,7 +413,7 @@ export function compareLive(expected: ExpectedLive, live: LiveTree): Mismatch[] 
     // fixed by the link update (updateAdLinks), never paused; any other link can spend wrongly and pauses the ad.
     const link = obj(cta.value).link;
     if (link !== e.link) add("ad", a.id, a.name, "link", e.link, link, on && !isOwnLanding(link));
-    if (a.creative?.url_tags !== URL_TAGS) add("ad", a.id, a.name, "url_tags", URL_TAGS, a.creative?.url_tags, on);
+    if (a.creative?.url_tags !== want.urlTags) add("ad", a.id, a.name, "url_tags", want.urlTags, a.creative?.url_tags, on);
     const pixel = arr(a.tracking_specs).some((t) => arr(obj(t).fb_pixel).map(String).includes(expected.pixelId));
     if (!pixel) add("ad", a.id, a.name, "pixel", expected.pixelId, arr(a.tracking_specs).length ? "andere pixel" : "geen", on);
   }
