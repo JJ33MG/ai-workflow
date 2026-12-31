@@ -37,7 +37,7 @@ export function firstMail(lead: Lead, s: CrashSettings): Mail {
     `${lists}When fault is disputed, words and a police sketch leave the adjuster to picture the crash. An animation shows it.`,
     `Our 43-second demo (invented scenario): ${DEMO_LINK}`,
     `We make yours from the police report, diagram and photos: ${price(s)}, first draft within 72 hours of payment. It is marked as an illustration, not an expert reconstruction.`,
-    "For your first case, we send a free still of your crash within 24 hours, before you pay. Ask on that page or reply.",
+    "For your first case, we send a free still of your crash within 24 hours, before you pay. Want one? A yes is enough.",
   ].join("\n\n") };
 }
 

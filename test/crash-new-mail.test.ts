@@ -22,6 +22,9 @@ describe("the new first mail (text)", () => {
       expect(complianceIssues(finishEmail(m, s), s)).toEqual([]);
       expect(m.body).toContain("invented scenario");
       expect(m.body).toContain(DEMO_LINK);
+      // 1 Jan: 0 replies on 45 mails, and the mail ended on a statement. It ends on one question a "yes" answers.
+      expect(m.body.match(/\?/g)).toHaveLength(1);
+      expect(m.body).toMatch(/\? A yes is enough\.$/);
     }
     expect(firstMail(lead, s).body).toMatch(/^Hi Doan team,\n\nYour website lists truck accident cases\. /);
     expect(firstMail({ ...lead, focus: null }, s).body).not.toContain("Your website");
