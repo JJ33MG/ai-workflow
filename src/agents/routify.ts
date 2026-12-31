@@ -144,7 +144,7 @@ export const routifyAgent: AgentDefinition = {
     ads_lead_start: (p, ctx) => switchOnLead(ctx, String(p.approvalId ?? "geen")),
     ads_lead_resume: (_p, ctx) => switchOnLead(ctx, null),
     // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): the planner/credit watch (agents/plannerWatch.ts). No Claude.
-    planner_watch: async (_p, ctx) => { await retryPendingPause(ctx); await enforceLeadStop(ctx); return runPlannerWatch(ctx); },
+    planner_watch: async (_p, ctx) => { await retryPendingPause(ctx); await enforceLeadStop(ctx).catch((e: Error) => ctx.log.warn(`RoamGem-test: stopregels niet nagekeken (${e.message.slice(0, 160)})`, undefined, ctx.taskId)); return runPlannerWatch(ctx); },
     // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta, check it against what Jarne approved,
     // pause what differs. After every start, once a day from the watcher, and from the dashboard.
     ads_verify: async (_p, ctx) => {

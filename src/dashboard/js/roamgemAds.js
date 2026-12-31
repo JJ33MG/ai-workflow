@@ -161,7 +161,7 @@ function leadBlock(m, now) {
     m.result ? h("p", {}, h("strong", {}, m.result)) : null,
     h("p", { class: "muted flush" }, m.rule),
     h("div", { class: "actions" },
-      m.canBuild ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/lead/build") }, "Klaarzetten bij Meta (gepauzeerd)") : null,
+      m.canBuild ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/lead/build") }, "Klaarzetten bij Meta (zet niets aan)") : null,
       m.canAsk ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/lead/start") }, "Start vragen (komt bij Beslissingen)") : null,
       m.canPause ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/pause", null, "De test op geplande reizen pauzeren?") }, "Pauzeer") : null),
     m.pixel
