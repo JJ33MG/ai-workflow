@@ -26,7 +26,7 @@ Sources
 First Emperor: Sima Qian, Records of the Grand Historian; Wikipedia (Qin Shi Huang, Li Si, Zhao Gao, Xu Fu, Fusu, Mausoleum of the First Qin Emperor); World History Encyclopedia; Scientific Reports 2020 (mercury above the tomb)
 Barbarossa: History of the Expedition of the Emperor Frederick; Wikipedia (Frederick Barbarossa, Battle of Iconium, Third Crusade, Cathedral of the Holy Cross in Tyre, Kyffhäuser); BBC History Magazine; Goethe-Institut
 Charles II: his own account of his escape, told to Samuel Pepys; Wikipedia (Charles II, Escape of Charles II, John Huddleston, Edmund King, Nell Gwyn); Hektoen International; Royal College of Physicians; Centre for Evidence-Based Medicine, Oxford
-William: Orderic Vitalis, Ecclesiastical History; William of Malmesbury; Wikipedia (William the Conqueror, Henry I, Abbey of Saint-Étienne in Caen); Smithsonian Magazine
+William: Orderic Vitalis, Ecclesiastical History; William of Malmesbury; Wikipedia (William the Conqueror, Henry I, Abbey of Saint-Étienne in Caen); Smithsonian Magazine and Medievalists.net (the opening planned for 2027)
 
 The pictures were made with AI and animated by us. The voice is a computer voice.
 
@@ -34,8 +34,12 @@ The pictures were made with AI and animated by us. The voice is a computer voice
 
 **(copy until here)**
 
+**Tags:** history, dark history, kings, bad endings, William the Conqueror, Qin Shi Huang, first emperor of China, Frederick Barbarossa, Charles II of England, medieval history, history animation, funny history, animated history, royal history, history documentary
+
+**Captions:** episode1.srt (English, exactly the spoken words)
+
 ## Notes for the upload
 - The first chapter must stay at 0:00; times come from the film's own line list (timeline).
-- The narrator says "now, in twenty twenty-seven": publish it in 2027, not on 31 December. The opening of William's tomb is planned for March 2027; if it is moved, only the comment needs a correction.
+- The line about 2027 ("And in twenty twenty-seven, scientists want to open it again") is true on the day of upload; the opening is planned for March 2027 (Smithsonian, Le Monde, The Guardian, Medievalists.net, December 2026). Once it has happened, a pinned comment can say what they found.
 - Nothing in the title, thumbnail or description gives away the winner.
 - Sources: most Wikipedia pages were opened and read; the other names were seen as search excerpts only (see FACTS.md).

@@ -380,7 +380,7 @@ plain|.35|Forty years after that, a mob broke in.|W-TOMB,SOL|Hammers' shadows, s
 punch|.45|His bones were scattered and lost.|W-TOMB|Bones fly out like birds
 plain|.35|All except one. A single thigh bone.|PROP-BONE|One bone on a cushion
 dry|.65|England's great conqueror. Now fits in a drawer.|PROP-BONE|Drawer closes
-build|.45|And now, in twenty twenty-seven, they want to open it again.|EXPED,W-TOMB|People in white coats kneel at the slab
+build|.45|And in twenty twenty-seven, scientists want to open it again.|EXPED,W-TOMB|People in white coats kneel at the slab
 dry|.65|Be kind. He has only half a leg to stand on.|PROP-BONE|One thigh bone tries to stand up, wobbles
 plain|.25|Time for his cards.|L-STAGE,W-FACE|His portrait lights up; frame creaks
 plain|.35|Silly. Five out of ten.|PROP-CARDS|Jester card: 5

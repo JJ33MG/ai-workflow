@@ -394,7 +394,7 @@ Script of episode 1. Time = place in the narration. Every spoken line has its ow
 - `19:50` His bones were scattered and lost.
 - `19:53` All except one. A single thigh bone.
 - `19:57` England's great conqueror. Now fits in a drawer. *(dry)*
-- `20:01` And now, in twenty twenty-seven, they want to open it again.
+- `20:01` And in twenty twenty-seven, scientists want to open it again.
 - `20:05` Be kind. He has only half a leg to stand on. *(dry)*
 - `20:09` Time for his cards.
 - `20:11` Silly. Five out of ten.

@@ -89,3 +89,6 @@ Every scene that rests on ONE old chronicle says so in the narration at least on
 - "The horses walked a bit faster"; ministers whistling; doctors' ideas; the germs with forks; the winking fish; Saladin putting his soldiers back.
 - William "too heavy to steal"; the empty drawer; every score out of ten (our opinion).
 - "The cure may have been helping the illness": our reading of the modern kidney explanation, not a finding.
+
+## Change of 31 Dec
+The line on the new opening of William's tomb now says "And in twenty twenty-seven, scientists want to open it again" (it said "now", which was wrong before 1 January). Checked again on 31 Dec by search: The Guardian and Le Monde (11 Dec 2026), Smithsonian, Medievalists.net, France 24: planned for March 2027, one thigh bone expected.
