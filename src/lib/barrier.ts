@@ -14,8 +14,9 @@ export const LOOKS = {
 export type Look = keyof typeof LOOKS;
 
 /** Our own pages as a buyer meets them, in order. PlotFlight and Crash Explainer sell in the US first. */
-export const SHOPS: { businessId: string; buyer: string; pages: string[] }[] = [
-  { businessId: "roadgem", buyer: "someone in Europe planning a car trip on a phone, who can also use free planners", pages: ["https://roamgem.com/", "https://roamgem.com/plan", "https://roamgem.com/pricing"] },
+export const SHOPS: { businessId: string; buyer: string; pages: string[]; /** What a script draws, so no page text holds it (looked at 1 Jan). */ also?: string }[] = [
+  { businessId: "roadgem", buyer: "someone in Europe planning a car trip on a phone, who can also use free planners", pages: ["https://roamgem.com/", "https://roamgem.com/plan", "https://roamgem.com/pricing"],
+    also: "The trip page, right after planning and where one pays: the whole route per day with its costs and one gem a day; then a dark block '11 more gems are waiting on this route' with a locked card per gem (kind, day, rating), one big yellow button 'Trip pass for this trip, €4.99' and under it a quiet button 'See Plus'. Payment by Stripe, no account needed." },
   { businessId: "plotflight", buyer: "a US land agent or owner who wants to sell a parcel and has never heard of this company", pages: ["https://plotflight.com/", "https://plotflight.com/order"] },
   { businessId: "crash-explainer", buyer: "a lawyer at a small US injury firm with a car crash case", pages: ["https://crashexplainer.com/"] },
 ];
@@ -53,6 +54,11 @@ export function nextLook(past: { businessId: string; look: string; at: string }[
 
 export const barrierProblem = (b: { title: string; how: string; costEur: number }): string | null =>
   !b.title.trim() || !b.how.trim() ? "niet concreet" : b.costEur > 20 ? "kost meer dan €20: dat beslist Jarne" : personalAccountWhy(`${b.title}. ${b.how}`);
+
+/** What the check found already standing on a page; only words that are really there count (1 Jan: of six barriers
+ *  that day four asked for something the page had, because the step that names the remedy never saw the pages). */
+export const alreadyThere = (c: { there: boolean; quote: string; page: string }, texts: Map<string, string>): string | null =>
+  c.there && texts.has(c.page) && onPage(c.quote, texts.get(c.page)!) ? `Staat er al op ${c.page}: "${c.quote.trim().slice(0, 200)}"` : null;
 
 const WEIGHT = { high: 3, medium: 2, low: 1 };
 /** Per shop at most two open at a time: the ones it keeps coming back to first. */

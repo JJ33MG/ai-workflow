@@ -118,6 +118,26 @@ describe.skipIf(!url)("in the database", async () => {
     expect(s.looks).toHaveLength(4);
     expect(prompts.filter((p) => p.purpose === "barrier_weigh").some((p) => p.prompt.includes("Staat nu naast de prijs"))).toBe(true);
   });
+  it("drops a remedy the page already has, but only on words that really stand there", async () => {
+    const page = `<p>${"A 3D film of your land with its boundary. ".repeat(8)}</p><p>Open the fact sheet of this parcel.</p>`;
+    const texts = await checkPages((async () => new Response(page)) as unknown as typeof fetch);
+    const seen: { purpose: string; prompt: string }[] = [];
+    const deps = (quote: string) => ({ get: fetch, json: (async (o: { purpose: string; prompt: string }) => {
+      seen.push(o);
+      const at = [...texts.keys()].find((p) => o.prompt.includes(p));
+      return o.purpose === "barrier_look" ? { stops: [{ what: "Geen voorbeeld", quote: "A 3D film of your land", page: at, weight: "high" }] }
+        : o.purpose === "barrier_check" ? { there: true, quote, page: at }
+        : { sameAs: "", n: 1, title: "Toon een voorbeeld", why: "w", how: "Zet het feitenblad op de pagina", metric: "aanvragen", impact: "high", effort: 1, costEur: 0 };
+    }) as never });
+    expect(await barrierRound(texts, {}, deps("Open the fact sheet of this parcel"))).toMatchObject({ found: 0, problem: expect.stringContaining("Staat er al op") });
+    expect((await barrierState()).items[0].outcome).toMatchObject({ status: "dropped" });
+    expect(await barrierRound(texts, {}, deps("Words nobody wrote"))).toMatchObject({ found: 1 });
+    expect((await barrierState()).items[0].outcome).toBeUndefined();
+    // The remedy is judged with the pages in hand, and RoamGem's trip page (drawn by a script) is described.
+    const checks = seen.filter((p) => p.purpose === "barrier_check");
+    expect(checks.every((p) => p.prompt.includes("Open the fact sheet of this parcel"))).toBe(true);
+    expect(checks.some((p) => p.prompt.includes("Trip pass for this trip, €4.99"))).toBe(true);
+  });
   it("what they found is open at once, and the outcome goes back to them", async () => {
     const { openFound, settleFound } = await import("../src/agents/found.js");
     await setSetting(BARRIER_KEY, { looks: [], pages: [], items: [{ id: "b1", businessId: "roadgem", look: "price", at: "a", lastAt: "a", seen: 1, title: "Zeg wat je krijgt", why: "w", quote: "q", page: "p", how: "h", metric: "m", impact: "high", effort: 1 }] });
