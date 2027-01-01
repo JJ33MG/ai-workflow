@@ -1,0 +1,267 @@
+{
+ "gross_tax": [
+  "EE",
+  "LV",
+  "LT",
+  "IS",
+  "PL"
+ ],
+ "rent_regulation": {
+  "AL": [
+   1,
+   "Geen grens gevonden, maar dat is geen bewijs dat ze er niet is."
+  ],
+  "AT": [
+   3,
+   "Wettelijke huur in oude gebouwen en een jaarlijks plafond."
+  ],
+  "BA": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "BE": [
+   1,
+   "Alleen Brussel toetst aan een rooster; jaarlijkse index."
+  ],
+  "BG": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "CH": [
+   2,
+   "Huur gekoppeld aan rente en kosten."
+  ],
+  "CY": [
+   1,
+   "Plafond voor oude beschermde huur; wetsvoorstel voor alle huur."
+  ],
+  "CZ": [
+   1,
+   "Nieuwe huur vrij; verhoging tijdens het contract begrensd."
+  ],
+  "DE": [
+   3,
+   "Huurrem bij nieuwe verhuur in drukke steden tot eind 2029."
+  ],
+  "DK": [
+   2,
+   "Gereguleerde huur in oudere woningen."
+  ],
+  "EE": [
+   0,
+   "Geen grens gevonden."
+  ],
+  "ES": [
+   2,
+   "Verhoging hoogstens 2% tot eind 2027; drukke gebieden strenger."
+  ],
+  "FI": [
+   0,
+   "Huur vrij, index toegestaan."
+  ],
+  "FR": [
+   3,
+   "Huurplafond in ongeveer 70 steden; label F en G bevroren."
+  ],
+  "GB": [
+   1,
+   "Een verhoging per jaar, geen algemeen plafond."
+  ],
+  "GR": [
+   0,
+   "Geen plafond; minimum 3 jaar."
+  ],
+  "HR": [
+   1,
+   "Nieuwe huurwet in het parlement."
+  ],
+  "HU": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "IE": [
+   3,
+   "Landelijk plafond van inflatie, hoogstens 2%."
+  ],
+  "IS": [
+   1,
+   "Huur vast in het eerste jaar."
+  ],
+  "IT": [
+   1,
+   "Vrije huur met contract van 4+4 jaar."
+  ],
+  "LT": [
+   0,
+   "Geen plafond gevonden."
+  ],
+  "LU": [
+   2,
+   "Hoogstens 5% van het ingelegde geld, zwak gecontroleerd."
+  ],
+  "LV": [
+   0,
+   "Verhuurdersvriendelijke wet van 2021."
+  ],
+  "MD": [
+   0,
+   "Geen plafond gevonden."
+  ],
+  "ME": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "MK": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "MT": [
+   1,
+   "Hoogstens 5% stijging per jaar."
+  ],
+  "NL": [
+   3,
+   "Puntenstelsel begrenst de meeste huren; contracten voor onbepaalde tijd."
+  ],
+  "NO": [
+   1,
+   "Index, na tweeënhalf jaar marktprijs."
+  ],
+  "PL": [
+   0,
+   "Huur grotendeels vrij."
+  ],
+  "PT": [
+   1,
+   "Bestaande huur volgt een vast percentage."
+  ],
+  "RO": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "RS": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "SE": [
+   3,
+   "Gebruikswaarde en toestemming van de vereniging."
+  ],
+  "SI": [
+   1,
+   "Lichte bescherming van de huurder."
+  ],
+  "SK": [
+   0,
+   "Huur vrij af te spreken."
+  ],
+  "TR": [
+   2,
+   "Verhoging volgt hoogstens de inflatie."
+  ],
+  "XK": [
+   1,
+   "Geen regels gevonden, niet bevestigd."
+  ]
+ },
+ "flags": {
+  "UA": [
+   {
+    "kind": "stop",
+    "text": "Oorlog: veiligheid, verzekering, leningen en het terughalen van geld zijn niet in orde.",
+    "url": "https://aljazeera.com/news/2026/12/11/kushner-says-considerable-work-left-to-end-ukraine-war"
+   }
+  ],
+  "CH": [
+   {
+    "kind": "stop",
+    "text": "Wie in het buitenland woont, krijgt geen vergunning om een woning te kopen om te verhuren (Lex Koller).",
+    "url": "https://www.bj.admin.ch/dam/de/sd-web/4c4DJ25jQFCr/faq-lex-koller-d.pdf"
+   }
+  ],
+  "DK": [
+   {
+    "kind": "stop",
+    "text": "Wie niet in Denemarken woont, heeft toestemming nodig, en de EU-uitzondering geldt alleen voor een woning waar je zelf woont.",
+    "url": "https://www.eng.civilstyrelsen.dk/acquisition-of-real-property/faq"
+   }
+  ],
+  "SE": [
+   {
+    "kind": "stop",
+    "text": "Bijna elk appartement hoort bij een vereniging die verhuren moet toestaan; huurinkomsten willen is geen geldige reden.",
+    "url": "https://www.rsm.global/sweden/sv/news/ny-lag-om-andrahandsuthyrning-av-bostadsratt"
+   }
+  ],
+  "MT": [
+   {
+    "kind": "stop",
+    "text": "Zonder vijf jaar verblijf mag je een tweede woning niet verhuren, behalve in enkele dure aangewezen zones.",
+    "url": "https://mtca.gov.mt/personal-tax/property-taxes/acquisition-of-immovable-property-in-malta-by-non-residents/acquisition-of-immovable-property---faq"
+   }
+  ],
+  "IS": [
+   {
+    "kind": "warn",
+    "text": "Bronnen zijn het niet eens of je zonder er te wonen een woning mag kopen alleen om te verhuren. Eerst laten bevestigen.",
+    "url": "https://www.stjornarradid.is/page/bd5933c4-4691-45f8-ab32-7f392f5a08bf"
+   }
+  ],
+  "NL": [
+   {
+    "kind": "warn",
+    "text": "Veel gemeenten verbieden vier jaar lang verhuur van een goedkope of middeldure woning die je nu koopt. Een tweede zoekronde vond geen bank die aan een niet-inwoner leent.",
+    "url": "https://www.denhaag.nl/nl/wonen-en-bouwen/opkoopbescherming/"
+   }
+  ],
+  "TR": [
+   {
+    "kind": "warn",
+    "text": "Niet bevestigd dat België op de lijst staat van landen waarvan inwoners mogen kopen. De munt verloor bijna al haar waarde tegenover de euro.",
+    "url": "https://www.tkgm.gov.tr/sites/default/files/2020-12/procedures_guide_1.pdf"
+   }
+  ],
+  "RS": [
+   {
+    "kind": "warn",
+    "text": "Kopen mag alleen als je eigen land Serviërs hetzelfde toestaat. Voor België alleen bevestigd door een gids, niet door het ministerie.",
+    "url": "https://www.jarniascyril.com/company-formation-abroad/creation-company-serbia-guide-procedures-taxation-benefits/foreign-ownership-regulations-serbia-buying-guide/"
+   }
+  ],
+  "GR": [
+   {
+    "kind": "warn",
+    "text": "De belasting op winst is maar tot eind 2027 uitgesteld. Bij verkoop na zes jaar kan het 15% zijn.",
+    "url": "https://elxis.com/capital-gains-tax-in-greece-what-buyers-and-sellers-should-know"
+   }
+  ],
+  "CY": [
+   {
+    "kind": "warn",
+    "text": "Twee bronnen zijn het oneens over de belasting op huur voor niet-inwoners: 2,65% of 30%. De 30% komt van een blog, maar wij rekenen er voorzichtig mee.",
+    "url": "https://dev.to/miriam_a_292ea/rental-income-tax-in-cyprus-2026-rates-sdc-and-the-non-dom-advantage-k3i"
+   }
+  ],
+  "SK": [
+   {
+    "kind": "warn",
+    "text": "De aankoopkosten zijn zonder makelaar. Betaalt de koper die, dan komt er 3 tot 6% bij.",
+    "url": "https://investropa.com/blogs/news/bratislava-property-taxes-fees"
+   }
+  ],
+  "PT": [
+   {
+    "kind": "warn",
+    "text": "Niet-inwoners betalen sinds 2026 vast 7,5% aankoopbelasting. Je kunt die terugkrijgen als je snel aan een gematigde huur verhuurt.",
+    "url": "https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/codigos_tributarios/CIMT/Pages/cimt17.aspx"
+   }
+  ],
+  "LT": [
+   {
+    "kind": "warn",
+    "text": "Onzeker of een appartement na vijf jaar vrij is van belasting op winst: twee grote kantoren schrijven het anders.",
+    "url": "https://taxsummaries.pwc.com/lithuania/individual/income-determination"
+   }
+  ]
+ }
+}

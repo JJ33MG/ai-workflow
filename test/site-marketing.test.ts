@@ -258,8 +258,8 @@ describe("agents and night schedule", () => {
   });
 
   it("no strategist's job starts at the same minute as ANY other scheduled job, also with many more sites", () => {
-    // The two in the steady lane (31 Dec) hold up nobody: not counted.
-    const others = SCHEDULE.filter((x) => !x.agentId.startsWith("mkt-") && !["researcher", "barrier"].includes(x.agentId));
+    // Those in the steady lane (31 Dec, 1 Jan) hold up nobody: not counted.
+    const others = SCHEDULE.filter((x) => !x.agentId.startsWith("mkt-") && !["researcher", "barrier"].includes(x.agentId) && x.type !== "learn_round");
     const extra = (n: number): BusinessDefinition[] => Array.from({ length: n }, (_, i) => ({ id: `shop-${i}`, name: `Shop ${i}`, kind: "Shop", description: "x", phase: 5, channels: [], targetCents: [0, 0] as [number, number], plan: "", site: { kind: "website" as const, url: `https://shop${i}.example` } }));
     for (const n of [0, 1, 2, 5]) {
       // new businesses first in the list: the existing ones must not move, and nobody may clash

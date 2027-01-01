@@ -38,6 +38,7 @@ import { renderOverleg } from "./js/overleg.js";
 import { renderVillage } from "./js/village.js";
 import { renderCeoTalk, renderCeoToday } from "./js/ceoTalk.js";
 import { renderBrein } from "./js/brein.js";
+import { renderEstate } from "./js/estate.js";
 
 const TOKEN_KEY = "agency-brain-token";
 const REFRESH_MS = 30_000;
@@ -83,6 +84,7 @@ function render() {
   renderRoutify(d);
   // Copy-trade loads a lot (its blocks fetch their own data): only while its page is open, not while Jarne types in it.
   if (active === "copytrade" && !document.getElementById("copytrade-body")?.contains(document.activeElement)) renderCopyTrade();
+  if (active === "estate") renderEstate();
   renderVideos();
   renderYoutube();
   renderClips();
@@ -165,6 +167,7 @@ window.addEventListener("section", (e) => {
   if (active === "today") { loadToday(); renderCeoToday("today-ceo"); }
   if (active === "ceo") renderCeoTalk();
   if (active === "brein") renderBrein();
+  if (active === "estate") renderEstate();
   // Back from the CEO page (no refresh ran there): fresh numbers at once.
   if (active !== "ceo" && state.data && Date.now() - Date.parse(state.data.generatedAt) > REFRESH_MS) load();
   if (active === "copytrade") renderCopyTrade();

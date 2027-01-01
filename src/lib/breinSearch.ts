@@ -113,6 +113,8 @@ export function searchDocs<T extends JarneDoc>(question: string, docs: T[], o: {
   const tf = (c: Map<string, number>, m: string[]) => m.reduce((s, w, i) => s + (c.get(w) ?? 0) * (i ? 0.8 : 1), 0);
   const idf = q.map((m) => { const n = counts.filter((c) => m.some((w) => c.m.has(w))).length; return Math.log(1 + (docs.length - n + 0.5) / (n + 0.5)); });
   const wantsNumber = HOW_MANY.test(question);
+  // "Wanneer …", "hoe laat …": a passage that names an hour answers it, one that only talks about the subject does not.
+  const wantsTime = /\b(wanneer|hoe laat)\b/i.test(question);
   const need = q.length > 1 ? 2 : 1;
   const all = docs.map((doc, i) => {
     let score = 0, hits = 0;
@@ -123,7 +125,7 @@ export function searchDocs<T extends JarneDoc>(question: string, docs: T[], o: {
       score += (idf[j] * f * 2.2) / (f + 1.2 * (0.25 + (0.75 * counts[i].len) / avg));
     });
     // Two words of the question together say more than one rare word twice.
-    return { doc, hits, score: score * (0.5 + (0.5 * hits) / q.length) * (wantsNumber && hasNumber(doc.quote) ? 1.3 : 1) * (o.boost?.(doc) ?? 1) };
+    return { doc, hits, score: score * (0.5 + (0.5 * hits) / q.length) * (wantsNumber && hasNumber(doc.quote) ? 1.3 : 1) * (wantsTime && /\b([01]?\d|2[0-3]):[0-5]\d\b/.test(doc.quote) ? 1.3 : 1) * (o.boost?.(doc) ?? 1) };
   });
   // A short question of which only one word is known still gets an answer; a longer one then has none.
   const enough = all.some((x) => x.hits >= need) ? need : q.length <= 3 ? 1 : need;

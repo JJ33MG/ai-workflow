@@ -86,7 +86,7 @@ describe.skipIf(!url)("in the database", async () => {
     expect((await readBeats()).barrier.nextAt).toBeTruthy();
   });
   it("the guard restarts a silent one and tells Jarne once a day", async () => {
-    await setSetting(STEADY_KEY, { researcher: { tickAt: T.toISOString(), okAt: T.toISOString(), fails: 0 }, barrier: { tickAt: min(95).toISOString(), okAt: min(95).toISOString(), fails: 0 } });
+    await setSetting(STEADY_KEY, { researcher: { tickAt: T.toISOString(), okAt: T.toISOString(), fails: 0 }, barrier: { tickAt: min(95).toISOString(), okAt: min(95).toISOString(), fails: 0 }, vastgoed: { tickAt: min(95).toISOString(), okAt: min(95).toISOString(), fails: 0 } });
     const told: string[] = [];
     const tell = async (l: string) => { told.push(l); };
     expect((await watchSteady(tell, min(100))).map((q) => q.agentId)).toEqual(["researcher"]);

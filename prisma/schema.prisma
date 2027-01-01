@@ -1631,3 +1631,29 @@ model PlotInbound {
 
   @@index([kind, createdAt])
 }
+
+/// European Real Estate Intelligence (Jarne, 1 Jan: "zijn eigen data ook bijhoudt"): every number and text it ever held, with
+/// its source. Only added to, never changed or removed: the newest row per place and field counts, the rest is its history.
+model EstateFact {
+  id        String   @id @default(cuid())
+  /// ISO country code; later "PL:warsaw" for a city
+  place     String
+  /// a number field (gross_yield_pct), "text:<field>", "flag:<n>" or "news"
+  field     String
+  /// the whole fact (lib/vastgoed.ts Fact, TextFact or Flag), or null when a number was withdrawn
+  data      Json?
+  /// onderzoek | officieel | agent | claude
+  by        String
+  createdAt DateTime @default(now())
+
+  @@index([place, field, createdAt])
+  @@index([field, createdAt])
+}
+
+/// The ranking as it stood on a day, and why countries moved since the one before.
+model EstateSnapshot {
+  id        String   @id @default(cuid())
+  day       String   @unique
+  body      Json
+  createdAt DateTime @default(now())
+}

@@ -16,6 +16,8 @@ export const TICK_MIN = 20;
 export const STEADY = [
   { agentId: "researcher", type: "improve_round", name: "Onderzoeker", capCents: 100, quietHours: 16 },
   { agentId: "barrier", type: "barrier_round", name: "Drempelzoeker", capCents: 50, quietHours: 8 },
+  // Jarne, 1 Jan: "iets dat constant moet aan het lopen zijn, constant zichzelf slimmer maakt". Small and for years.
+  { agentId: "vastgoed", type: "learn_round", name: "Vastgoedagent", capCents: 30, quietHours: 48 },
 ] as const;
 export type SteadyId = (typeof STEADY)[number]["agentId"];
 

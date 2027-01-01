@@ -1,0 +1,14 @@
+/* Vastgoed (Jarne, 1 Jan): phone first, on the dashboard's own custom properties. */
+.estate { overflow-wrap: anywhere; }
+.estate h3 { margin: 18px 0 4px; }
+.estate .panel > .btn { min-height: 44px; margin-top: 12px; }
+.estate-land > summary { min-height: 44px; }
+.estate-land .fold-body > p { margin: 6px 0; }
+.estate-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 12px 0; align-items: end; }
+.estate-field { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.estate-field input { width: 100%; min-height: 44px; font-size: 16px; }
+.estate-form .btn { min-height: 44px; }
+.estate .panel > h1, .estate .panel > h2 { margin-bottom: 8px; }
+.estate .panel > p { margin: 0 0 10px; }
+.estate .kpis { margin-bottom: 4px; }
+.estate-land { margin-top: 8px; }

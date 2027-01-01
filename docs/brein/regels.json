@@ -153,7 +153,10 @@
   "4a62fd3c790529a1": "The Meta ads must earn their money (Jarne, 31 Dec: \"ik vind wel voorlopig voor de meta-reclames niet waar[d] w",
   "690b79c97bb68a1e": "Current Meta ads paused until the new campaign is ready (Jarne, 31 Dec: \"zet de huidige op pauze totdat de nie",
   "b75f650ddf580c30": "The Sticks new style approved (Jarne, 29 Dec, on the proof \"Mum shouted at me. About a spoon.\": \"dit is de sti",
-  "a33f124a58971a84": "New Meta campaign stays off for now; find other ways (Jarne, 1 Jan, after Claude's advice: \"Oké, nee, houd voo"
+  "a33f124a58971a84": "New Meta campaign stays off for now; find other ways (Jarne, 1 Jan, after Claude's advice: \"Oké, nee, houd voo",
+  "d9e2c908a0f609e1": "Real estate agent, the assignment (Jarne, 1 Jan, two long texts kept word for word in `docs/vastgoed/opdracht-",
+  "745f5d54f6e91f86": "Always running, for a decision later (Jarne, 1 Jan: \"dan maak ik gewoon een nieuw blad voor deze agent. Het is",
+  "724bc90b34849649": "Consistent production and uploads for both story channels (Jarne, 29 Dec: \"dan moeten we dit gewoon consistent"
  },
  "vervallen": [
   {
@@ -287,6 +290,12 @@
    "regel": "The Sticks new style approved (Jarne, 29 Dec, on the proof \"Mum shouted at me. About a spoon.\": \"dit is de sti",
    "datum": "2027-01-01",
    "reden": "Sticks: uitzondering voor de oude stijl geschrapt (Jarne, 1 jan)"
+  },
+  {
+   "hash": "9f7a7d735093fa98",
+   "regel": "Consistent production and uploads for both story channels (Jarne, 29 Dec: \"dan moeten we dit gewoon consistent",
+   "datum": "2027-01-01",
+   "reden": "zelfde regel, het uur van The Sticks staat nu vooraan"
   }
  ]
 }

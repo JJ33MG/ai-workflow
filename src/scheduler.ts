@@ -57,6 +57,9 @@ const BEFORE_MARKETING: ScheduleEntry[] = [
   // next round once their own budget of the day has room (lib/steady.ts).
   { cron: "9,29,49 * * * *", agentId: "researcher", type: "improve_round", label: "Dag en nacht, elke 20 minuten kijken of de volgende ronde kan: uitzoeken hoe een bedrijf of het Brain beter kan (max €1 per dag)", staleAfterMin: 90 },
   { cron: "3,24,44 * * * *", agentId: "barrier", type: "barrier_round", label: "Dag en nacht, elke 20 minuten: werken de verkooppagina's, en wat houdt een betaling tegen (max €0,50 per dag)", staleAfterMin: 90 },
+  // European Real Estate Intelligence (Jarne, 1 Jan): always learning, for the day he decides; the official tables are free.
+  { cron: "13,33,53 * * * *", agentId: "vastgoed", type: "learn_round", label: "Dag en nacht, elke 20 minuten kijken of de volgende ronde kan: het zwakste cijfer over een land opzoeken en dubbel nakijken (max €0,30 per dag)", staleAfterMin: 90 },
+  { cron: "27 5 * * 6", agentId: "vastgoed", type: "official_refresh", label: "Elke zaterdag om 05:27: alle officiële cijfers van 40 landen opnieuw lezen, rangschikken en zeggen wat verschoof (gratis)", staleAfterMin: 8 * 24 * 60 },
   // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },
