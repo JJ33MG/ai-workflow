@@ -248,6 +248,11 @@ describe("what the home page promises, and the sitemap's dates (proposals ~48d78
     expect(html).not.toMatch(/delivered in \d+ hours/i);
     expect(await readFile("src/crashExplainer/terms.html", "utf8")).toContain(`draft within ${DELIVERY_HOURS} hours of payment`);
   });
+  it("says who answers and how to ask something before ordering", async () => {
+    const html = renderOfferPage(await offer(), settings, { assets: "/a/1" });
+    expect(html).toContain("Who will I be dealing with?");
+    expect(html.match(/mailto:jarne@crashexplainer\.com/g)?.length).toBe(2); // the question and the foot of the page
+  });
   it("gives every page in the sitemap the day its text changed, never a day in the future", () => {
     const pages = [...SITEMAP_PATHS, "/product-failure-exhibits"];
     const xml = crashSitemap("crashexplainer.com", pages);

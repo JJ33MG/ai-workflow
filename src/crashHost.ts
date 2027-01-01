@@ -29,7 +29,7 @@ export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation",
  * when a page changes, never to "today" on every request: search engines ignore a lastmod that is not true.
  */
 export const PAGE_CHANGED: Record<string, string> = {
-  "/": "2026-12-31",
+  "/": "2027-01-01",
   "/demonstrative-evidence-accident-animation": "2026-12-31",
   "/how-it-works": "2026-12-31",
   "/product-failure-exhibits": "2026-12-29",
