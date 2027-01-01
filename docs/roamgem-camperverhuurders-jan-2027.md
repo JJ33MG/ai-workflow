@@ -12,7 +12,7 @@ Een kant-en-klare reis van 7 dagen met de camper, vanaf hun eigen stad, met kost
 - Particuliere eigenaars op Goboony of Quirky Campers: niet doen (personen).
 
 ## Wat nog ontbreekt
-1. Een mailbox die namens roamgem.com mag versturen. hello@roamgem.com loopt via Cloudflare en stuurt alleen door; Resend verbiedt koude mail. Kandidaat: roamgem.com als extra domein in de bestaande Google Workspace. Eerst uitzoeken of dat gratis is en wat het doet met de limiet van de andere mailboxen; dan een nagekeken lijst voor Jarne.
+1. Een mailbox die namens roamgem.com mag versturen. hello@roamgem.com loopt via Cloudflare en stuurt alleen door; Resend verbiedt koude mail. Kandidaat: roamgem.com als extra domein in de bestaande Google Workspace. Als aliasdomein kost het niets extra (Google Workspace Help, "Add a user alias domain or secondary domain", 1 jan via zoekresultaten). Nog na te kijken: de mails tellen dan waarschijnlijk mee in de daglimiet van de mailbox eronder, en de post van hello@ moet blijven aankomen (nu Cloudflare). Dan een nagekeken lijst voor Jarne.
 2. 20 adressen: kleine verhuurders (vennootschap) in Belgie en het VK die het buitenland toestaan. Grote ketens (Roadsurfer, Indie Campers) hebben eigen routes en zijn geen doel.
 3. Meten: bezoeken met utm_medium=partner, trips en betalingen; einde 31 jan: minstens 3 van 20 zetten de link, anders stoppen.
 
