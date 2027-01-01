@@ -143,7 +143,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
   <div class="copy"><div class="wrap">
     <h1>Uw grond of woning<br>van boven.<br><i>Per mail, 24&nbsp;uur na&nbsp;betaling.</i></h1>
     <div class="side"><span class="fast">Geen drone · geen plaatsbezoek</span>Een foto vanaf de straat toont gras. Onze 3D-video toont waar de grens loopt, hoe het terrein ligt en welke weg erlangs gaat. Met een feitenfiche waarop bij elk feit de bron staat.
-      <div class="btns">${landBtn}${previewBtn}</div>
+      <div class="btns"><a class="btn" href="/nl/gratis-beeld">Eerst uw eigen perceel zien · gratis</a><a class="btn ghost" href="${order('land')}">Bestel een video · ${money(LAND)}</a></div>
       <p class="sub">Vlaanderen en Nederland · u betaalt pas na onze controle · prijs in Amerikaanse dollar${IF(`<br>Verkoopt u een huis? <a href="${HOUSE_PAGES.nl}">Wij tonen het ook van binnen</a>, met uw foto's`)}</p></div>
   </div></div>
 </div>

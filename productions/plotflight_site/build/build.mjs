@@ -305,7 +305,7 @@ page('/', {
   <div class="copy"><div class="wrap">
     <h1>Your land or home<br>from above.<br><i>In your inbox within 24&nbsp;hours of&nbsp;payment.</i></h1>
     <div class="side"><span class="fast">No drone · no site visit</span>A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We make a cinematic 3D flyover of your land or home from official map data, with the fact sheet a buyer asks for: every fact with its source. We check your parcel first; you pay after that.
-      <div class="btns"><a class="btn" href="/order?package=land">Order a land video · ${money(LAND.price)}</a>${previewBtn}</div>
+      <div class="btns"><a class="btn" href="${previewHref}">See your own property first · free</a><a class="btn ghost" href="/order?package=land">Order a land video · ${money(LAND.price)}</a></div>
       <p class="sub"><a href="/examples">Watch the examples</a> · ${COVERAGE.texas.replace(/:.*/, '')}; elsewhere on request${IF(`<br>Selling a house? <a href="${HOUSE_PAGES.en}">We also film it inside</a>, from your photos`)}</p></div>
   </div></div>
 </div>

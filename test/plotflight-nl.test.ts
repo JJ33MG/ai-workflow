@@ -45,6 +45,16 @@ describe("the order pages show what you get (31 Dec)", () => {
   });
 });
 
+describe("the first screen asks for nothing that costs money (1 Jan: 32 visits, 0 requests)", () => {
+  it.each([["", "/free-preview#ask", "/order?package=land"], ["nl", "/nl/gratis-beeld", "/nl/bestellen"]])("home /%s: the free still is the main button, ordering the second", (page, free, order) => {
+    const html = readFileSync(resolve("productions/plotflight_site/site", page, "index.html"), "utf8");
+    const btns = html.slice(html.indexOf('class="btns"'), html.indexOf("</div>", html.indexOf('class="btns"')));
+    const links = [...btns.matchAll(/<a class="([^"]+)" href="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    expect(links[0][0]).toBe("btn"); expect(links[0][1]).toContain(free);
+    expect(links[1][0]).toBe("btn ghost"); expect(links[1][1]).toContain(order);
+  });
+});
+
 describe("a Dutch order: the language on the order, Dutch messages", () => {
   it("stores nl only for an order from the Dutch form; an English order is stored exactly as before", () => {
     expect(order()).toMatchObject({ lang: "nl", country: "Belgium", package: "land" });
