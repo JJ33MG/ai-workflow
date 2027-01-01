@@ -151,7 +151,8 @@
   "1f24368468290e06": "The Onderzoeker also hunts the holes in the Brain itself (Jarne, 31 Dec: \"dan moet de onderzoeker ook … consta",
   "0f298da10f0b59b9": "Old videos off, episode 1 online today (Jarne, 31 Dec: \"ik wil dat je ten eerste de oude video's eraf haalt. V",
   "4a62fd3c790529a1": "The Meta ads must earn their money (Jarne, 31 Dec: \"ik vind wel voorlopig voor de meta-reclames niet waar[d] w",
-  "690b79c97bb68a1e": "Current Meta ads paused until the new campaign is ready (Jarne, 31 Dec: \"zet de huidige op pauze totdat de nie"
+  "690b79c97bb68a1e": "Current Meta ads paused until the new campaign is ready (Jarne, 31 Dec: \"zet de huidige op pauze totdat de nie",
+  "b75f650ddf580c30": "The Sticks new style approved (Jarne, 29 Dec, on the proof \"Mum shouted at me. About a spoon.\": \"dit is de sti"
  },
  "vervallen": [
   {
@@ -279,6 +280,12 @@
    "regel": "De Onderzoeker (Jarne, 31 Dec, on a video about a research bot: \"kunnen we een … research bot maken\"; \"zorg da",
    "datum": "2026-12-31",
    "reden": "31 dec: Onderzoeker en Drempelzoeker staan nooit stil"
+  },
+  {
+   "hash": "b2c40ab81b4b4974",
+   "regel": "The Sticks new style approved (Jarne, 29 Dec, on the proof \"Mum shouted at me. About a spoon.\": \"dit is de sti",
+   "datum": "2027-01-01",
+   "reden": "Sticks: uitzondering voor de oude stijl geschrapt (Jarne, 1 jan)"
   }
  ]
 }
