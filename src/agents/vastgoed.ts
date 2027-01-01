@@ -100,7 +100,7 @@ const Found = z.object({ found: z.boolean(), value: z.number(), period: z.string
 type FoundFact = z.infer<typeof Found>;
 
 /** One search for one number. It is never told what we hold or what the other search found. */
-async function search(iso: string, field: string, n: 1 | 2, deps: EstateDeps, now: Date): Promise<FoundFact | null> {
+async function search(iso: string, field: string, n: 1 | 2, deps: EstateDeps, now: Date, why: string[] = []): Promise<FoundFact | null> {
   const l = LOOKUPS[field], name = COUNTRIES[iso], base = { agentId: VASTGOED, model: config.models.mid };
   const notes = await deps.web({ ...base, purpose: `estate_search_${n}`, effort: "low", maxTokens: 4000, maxSearches: 3,
     system: `You look up one figure about residential property for a private investor: an EU citizen who does not live in the country and buys as a person. ${n === 1 ? "Prefer the government, tax authority, central bank, statistics office or notaries." : "Prefer independent specialists: international tax guides, property research firms, banks, large portals with a method."} Never guess. ${DATA}`,
@@ -110,7 +110,9 @@ async function search(iso: string, field: string, n: 1 | 2, deps: EstateDeps, no
     system: `You copy one figure out of search notes. ${DATA}`,
     prompt: `FIGURE: ${l.what}, in ${name}. UNIT: ${l.unit}\n\nNOTES:\n${notes.text}\n\nPAGES FOUND:\n${[...urls].map((u) => `- ${u}`).join("\n") || "none"}\n\nfound: true only when the notes give this figure with a page from PAGES FOUND; otherwise false with value 0 and empty texts. Parts may be added up when the notes give every part; say so in note. period: the year or quarter the figure is about. url: copied exactly. note: at most 20 Dutch words, what it covers or leaves out.` });
   const fact: Fact = { ...f, unit: l.unit, accessed: now.toISOString().slice(0, 10), kind: "verified" };
-  return f.found && urls.has(f.url) && !factProblem(field, fact) ? f : null;
+  const problem = !f.found ? `niet gevonden op ${urls.size} pagina's` : !urls.has(f.url) ? "de genoemde pagina zat niet bij de gevonden pagina's" : factProblem(field, fact);
+  if (problem) why.push(`zoektocht ${n}: ${problem}`);
+  return problem ? null : f;
 }
 
 /** The weakest number, looked up twice. */
@@ -120,12 +122,13 @@ export async function lookupRound(ctx: Partial<TaskContext> = {}, deps: EstateDe
   const gap = nextGap(countries, order, state.attempts, now);
   if (!gap) return { rests: "alles is twee keer nagekeken en vers" };
   const { iso, field } = gap, l = LOOKUPS[field], old = countries.find((c) => c.iso === iso)!.facts[field];
-  const [a, b] = await Promise.all([search(iso, field, 1, deps, now), search(iso, field, 2, deps, now)]);
+  const why: string[] = [];
+  const [a, b] = await Promise.all([search(iso, field, 1, deps, now, why), search(iso, field, 2, deps, now, why)]);
   // Written down after the searches: a round that breaks off is tried again.
   await change((s) => ({ ...s, attempts: [{ iso, field, at }, ...s.attempts].slice(0, KEEP) }));
   const verdict = agree(a, b, l.unit), make = (x: FoundFact, over: Partial<Fact>): Fact => ({ value: x.value, unit: l.unit, period: x.period, publisher: x.publisher, url: x.url, accessed: at.slice(0, 10), kind: "verified", basis: x.basis, note: x.note, ...over });
   const label = `${COUNTRIES[iso]}, ${field}`;
-  if (verdict === "nothing") { await ctx.log?.info(`${label}: niets gevonden waar hij achter kan staan`, undefined, ctx.taskId); return { iso, field, verdict }; }
+  if (verdict === "nothing") { await ctx.log?.info(`${label}: niets gevonden waar hij achter kan staan (${why.join("; ")})`, undefined, ctx.taskId); return { iso, field, verdict }; }
   if (verdict === "contradiction") {
     const conflict: Conflict = { field, a: { value: a!.value, url: a!.url }, b: { value: b!.value, url: b!.url }, unit: l.unit };
     await db.estateFact.create({ data: { place: iso, field: `conflict:${field}`, data: conflict as object, by: "agent" } });
@@ -172,7 +175,9 @@ export async function newsRound(ctx: Partial<TaskContext> = {}, deps: EstateDeps
 export const NEWS_EVERY = 5;
 export async function learnRound(ctx: Partial<TaskContext> = {}, deps: EstateDeps = real, now = new Date()) {
   // The free official numbers come first: without them there is no ranking to learn for.
-  if ((await seed()) || !(await estateState()).official) await officialRefresh(undefined, now).catch((e: Error) => ctx.log?.warn(`Officiële cijfers lezen mislukte: ${e.message}`, undefined, ctx.taskId));
+  // A source that failed is asked again after three hours, not only next Saturday.
+  const o = (await seed()) ? undefined : (await estateState()).official;
+  if (!o || (o.failed.length && now.getTime() - Date.parse(o.at) > 3 * 3_600_000)) await officialRefresh(undefined, now).catch((e: Error) => ctx.log?.warn(`Officiële cijfers lezen mislukte: ${e.message}`, undefined, ctx.taskId));
   const { rounds } = await estateState();
   const first = rounds % NEWS_EVERY === NEWS_EVERY - 1 ? newsRound : lookupRound;
   let r: object = await first(ctx, deps, now);

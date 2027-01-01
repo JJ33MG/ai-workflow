@@ -60,6 +60,15 @@ describe("official statistics", () => {
   });
 });
 
+describe("een deel van een bron dat weigert", () => {
+  it("kost alleen zijn eigen landen, en wordt genoemd", async () => {
+    const get = (async (u: string) => !String(u).includes("oecd") ? new Response("x", { status: 503 }) : String(u).includes("GBR") ? new Response("REF_AREA,TIME_PERIOD,OBS_VALUE\nGBR,2025,120\n") : new Response("nee", { status: 500 })) as unknown as typeof fetch;
+    const r = await fetchOfficial(get, 0);
+    expect(r.tables.oecdHpi).toEqual({ GB: { "2025": 120 } });
+    expect(r.failed.find((f) => f.startsWith("oecdHpi"))).toMatch(/4 van de 5 delen, HTTP 500/);
+  });
+});
+
 describe("een sprong in één maand is geen huurgroei", () => {
   const series = (jump: number) => { const s: Record<string, number> = {}; let v = 100; for (let i = 0; i <= 36; i++) { const d = new Date(Date.UTC(2023, 10 + i, 1)); if (i) v *= i === 20 ? 1 + jump / 100 : 1.003; s[d.toISOString().slice(0, 7)] = v; } return s; };
   it("Kroatië +35% in een maand telt niet mee en wordt genoemd", () => {

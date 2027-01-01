@@ -69,7 +69,7 @@ async function calm(u: string, get: typeof fetch, mayBeEmpty: boolean, pauseMs: 
   for (let n = 1; ; n++) {
     const problem = await get(u, { signal: AbortSignal.timeout(60_000) }).then(async (r) => (r.ok ? { text: await r.text() } : r.status === 404 && mayBeEmpty ? { text: "" } : { error: `HTTP ${r.status}` }), (e: Error) => ({ error: e.message }));
     if ("text" in problem) return problem.text!;
-    if (n === 3) throw new Error(problem.error);
+    if (n === 5) throw new Error(problem.error);
     await new Promise((ok) => setTimeout(ok, n * pauseMs));
   }
 }
@@ -81,11 +81,14 @@ export async function fetchOfficial(get: typeof fetch = fetch, pauseMs = 3000): 
     for (let x = todo.shift(); x; x = todo.shift()) {
       const [k, s] = x;
       try {
-        // One after the other, with a second and third try: the OECD answers a burst with errors.
-        const bodies: string[] = [];
-        for (const u of s.urls) bodies.push(await calm(u, get, s.urls.length > 1, pauseMs));
+        // One after the other, with up to five tries: the OECD answers a burst with errors.
+        // A part that keeps failing costs only its own countries (2 Jan: one refused group took Great Britain off the list).
+        const bodies: string[] = [], lost: string[] = [];
+        for (const u of s.urls) await calm(u, get, s.urls.length > 1, pauseMs).then((b) => bodies.push(b), (e: Error) => lost.push(e.message));
+        if (!bodies.length) throw new Error(lost[0]);
         const t = s.parse(bodies);
         if (!Object.keys(t).length) throw new Error("leeg");
+        if (lost.length) failed.push(`${k} (${s.publisher}): ${lost.length} van de ${s.urls.length} delen, ${lost[0]}`);
         tables[k] = t;
       } catch (e) { failed.push(`${k} (${s.publisher}): ${e instanceof Error ? e.message : String(e)}`); }
     }
