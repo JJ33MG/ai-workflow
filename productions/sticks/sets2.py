@@ -603,3 +603,51 @@ def handbag(c, x, y, k=1.0, front=False, col=(206, 118, 88)):
     if not front: shape(c, oval(0, -70, 74, 17), (92, 50, 48))
     else: p = curve([(-74, -70), (-86, 10), (-70, 52), (0, 60), (70, 52), (86, 10), (74, -70), (0, -54)], True); shape(c, p, col); c.drawPath(curve([(-74, -46), (0, -30), (74, -46)]), pen(4, dark(col, .45))); shape(c, oval(0, -18, 12, 12), (240, 206, 120), ol=4.5)
     c.restore()
+
+# ---------- snakes and ladders ----------
+SNAKE = (112, 168, 96)
+def sq(n): r, q = divmod(n - 1, 6); return 100 + 160 * (q if r % 2 == 0 else 5 - q), 900 - 160 * r      # middle of square n on a board of 1000 x 1000
+def snake_at(u): return 420 + 160 * u + 88 * math.sin(u * math.pi * 3), 104 + 790 * u                 # the big snake: 0 = its head (square 34), 1 = its tail (square 4)
+def _board(c):
+    c.drawPath(rrect(-16, -16, 1016, 1016, 26), soft((40, 20, 50), 130, 16)); shape(c, rrect(-14, -14, 1014, 1014, 22), WOOD, ol=9); cols = ((255, 244, 220), (250, 214, 150), (190, 222, 214), (246, 190, 168))
+    for n in range(1, 37):
+        x, y = sq(n); c.drawRect(skia.Rect.MakeLTRB(x - 80, y - 80, x + 80, y + 80), fill((255, 226, 110) if n == 36 else cols[(n * 3 + (n - 1) // 6) % 4])); c.drawRect(skia.Rect.MakeLTRB(x - 80, y - 80, x + 80, y + 80), pen(4, (150, 112, 96)))
+        star(c, x, y + 4, 58, ol=6) if n == 36 else text(c, str(n), x - 46, y - 32, 44, (120, 92, 100))
+    for x, y0, y1 in ((740, 260, 740), (100, 420, 740)):
+        for w, col in ((24, INK), (13, (206, 140, 78))):
+            for i in range(int((y1 - y0) / 62)): c.drawLine(x - 30, y0 + 34 + i * 62, x + 30, y0 + 34 + i * 62, pen(w - 3, col))
+            for s in (-1, 1): c.drawLine(x + s * 32, y0 - 24, x + s * 32, y1 + 24, pen(w, col))
+    small = curve([(900, 250), (936, 330), (866, 420), (926, 510), (892, 590)]); big = curve([snake_at(i / 24) for i in range(25)])
+    for p, w, col in ((small, 34, (176, 120, 190)), (big, 58, SNAKE)):
+        c.drawPath(p, pen(w + 14)); c.drawPath(p, pen(w, col)); d = skia.Paint(pen(w * .30, dark(col, .30))); d.setPathEffect(skia.DashPathEffect.Make([3, w * .95], 0)); c.drawPath(p, d)
+    for x, y, r, col in ((900, 246, 27, (176, 120, 190)), (*snake_at(0), 46, SNAKE)):
+        c.drawLine(x, y - r, x, y - r * 1.55, pen(6, (214, 70, 60))); shape(c, oval(x, y, r, r * .92), col, ol=6)
+        for s in (-1, 1): c.drawCircle(x + s * r * .42, y - r * .25, r * .28, fill((255, 255, 255))); c.drawCircle(x + s * r * .42, y - r * .25, r * .28, pen(3)); c.drawCircle(x + s * r * .42, y - r * .22, r * .12, fill(INK))
+def _quad(q): m = skia.Matrix(); m.setPolyToPoly([skia.Point(0, 0), skia.Point(1000, 0), skia.Point(1000, 1000), skia.Point(0, 1000)], [skia.Point(*p) for p in q]); return m
+ON_TABLE = _quad([(380, 1232), (664, 1232), (704, 1326), (340, 1326)]); UP_CLOSE = _quad([(104, 660), (976, 660), (1070, 1640), (10, 1640)])
+def at(m, p): q = m.mapXY(float(p[0]), float(p[1])); return q.fX, q.fY
+def board(c, m): c.save(); c.concat(m); c.drawPicture(_cached(_board)); c.restore()
+def pawn(c, x, y, k, who, **face):
+    """A playing piece with the player's own head, standing on x, y."""
+    c.save(); c.translate(x, y); c.scale(k, k); c.drawOval(skia.Rect.MakeLTRB(-54, -14, 66, 22), soft((40, 18, 44), 130, 7)); ol = 3.4 / k ** .5
+    shape(c, curve([(-50, 2), (-42, -22), (-20, -56), (-15, -92), (15, -92), (20, -56), (42, -22), (50, 2), (0, 16)], True), TAB[who], ol=ol); c.translate(0, -126); c.scale(.50, .50); draw_head(c, who, {**defaults(who), "sway": 0, "wide": 0, **face}); c.restore()
+def games_table(c):
+    """A low wooden chest between the players: top y 1222-1340, front down to 1560."""
+    c.drawOval(skia.Rect.MakeLTRB(250, 1536, 800, 1586), soft((44, 22, 50), 150, 13)); shape(c, rrect(292, 1352, 752, 1560, 8), WOOD2, shade=.3)
+    for x in (316, 530): shape(c, rrect(x, 1386, x + 198, 1532, 8), lite(WOOD2, .10), ol=4.5); c.drawCircle(x + 99, 1410, 10, fill(INK)); c.drawCircle(x + 99, 1410, 6, fill((240, 206, 120)))
+    shape(c, poly([(318, 1220), (726, 1220), (790, 1340), (254, 1340)]), lite(WOOD, .22)); shape(c, rrect(252, 1338, 792, 1366, 6), WOOD)
+def crown(c, x, y, ang=0, k=1.0):
+    """A crown cut out of yellow paper; x, y = the middle of its lower edge."""
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); q = poly([(-104, 0), (-120, -96), (-66, -48), (-34, -122), (0, -58), (34, -122), (66, -48), (120, -96), (104, 0), (52, 13), (-52, 13)]); c.save(); c.translate(3, 9); c.drawPath(q, soft((40, 18, 44), 90, 6)); c.restore()
+    shape(c, q, (255, 212, 72), shade=.2); c.drawPath(curve([(-102, -14), (0, 0), (102, -14)]), pen(5, (224, 150, 40))); star(c, 0, -24, 22, (224, 82, 62), 4); [c.drawCircle(a, b, 9, fill((92, 142, 150))) or c.drawCircle(a, b, 9, pen(3.4)) for a, b in ((-62, -24), (62, -24))]; c.restore()
+def wear_crown(c, h, slip=0.0, lift=0.0):
+    """h = the dict draw() returns. slip = crooked (degrees), lift = above the head (px)."""
+    p, r = h["pose"], h["r"] / 100; c.save(); c.translate(*h["head"]); c.translate(0, r * 80); c.rotate(p["tilt"] + p["lean"] * .35 + slip); c.translate(p["turn"] * 20, -r * 80 - lift); c.scale(r, r); crown(c, 0, -62, 0, 1.0); c.restore()
+def die(c, x, y, k=1.0, ang=0, n=3):
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); shape(c, rrect(-26, -26, 26, 26, 9), (255, 253, 246), ol=5)
+    for a, b in {1: ((0, 0),), 2: ((-11, -11), (11, 11)), 3: ((-13, -13), (0, 0), (13, 13)), 6: ((-11, -14), (-11, 0), (-11, 14), (11, -14), (11, 0), (11, 14))}[n]: c.drawCircle(a, b, 5, fill(INK))
+    c.restore()
+def living_night(c, cam, t, actors):
+    """The living room after dark: only the lamp is on."""
+    layer(c, cam, .72, lambda c: (c.drawPicture(_cached(_lwall)), night_window(c, 150, 500, 560, 850))); layer(c, cam, .86, lambda c: c.drawPicture(_cached(_lfloor))); layer(c, cam, .92, lambda c: (lamp(c, -40, 1330), c.drawPicture(_cached(_sofa)))); layer(c, cam, 1.0, actors)
+    grade(c, tint=(255, 230, 196), amb=(96, 92, 152), pool=(440, 900), rad_=980, glow=.12, vig=.5)

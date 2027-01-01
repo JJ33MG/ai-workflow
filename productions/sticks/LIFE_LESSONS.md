@@ -3,7 +3,8 @@
 Jarne, 29 Dec 2026: better-dressed stick figures, text bars on top, slightly 3D, better arms; and life lessons in a family
 instead of a family story line. Anyone may be the one who gets it wrong: Mum, Dad, the child, Grandma, the dog.
 Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing),
-`s3e3_watch.py` (Finn, Grandpa's watch), `s3e4_homework.py` (Biscuit, and Finn's old fibs), `s3e5_goal.py` (Mum, the filmed goal).
+`s3e3_watch.py` (Finn, Grandpa's watch), `s3e4_homework.py` (Biscuit, and Finn's old fibs), `s3e5_goal.py` (Mum, the filmed goal),
+`s3e6_cheat.py` (Dad, the paper crown).
 
 ## Format
 1. **35-55 seconds**, 1080x1920, 30 fps, 10-13 shots.
@@ -54,6 +55,10 @@ Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry
 - **Football pitch** (`pitch(..., sun=False)` = overcast second day, `coat=COAT` on Mum shows it is another day): `goal(c, hit, u)` (the net bulges
   at `hit`), `football`, `keeper` (sits with a daisy), `far_kid`. **Phone**: `phone` (back with a star, or a live `screen`), `thumb`, `handbag`
   (back first, then `front=True` over what goes in). `sockL/sockR=1` = a foot without its shoe. `defer="LR"` = draw both arms later.
+- **Snakes and ladders** (s3e6): `games_table` with `board(c, ON_TABLE)` between two players, `board(c, UP_CLOSE)` for a close-up, `sq(n)` and `snake_at(u)`
+  give points on the board, `at(quad, point)` puts them on the screen, `pawn` has the player's own head, `die`. `crown` / `wear_crown(c, h, slip)`.
+  `living_night` = the living room with only the lamp on. Two players at a table fit at a zoom of at most 1.24. Dad's hand on his own
+  forehead: `eL=-1`, else the arm hides his face.
 - **Raised arms of a grown-up**: `eL=-1, eR=1` with hands at +-165,-115. The other elbow side lays the arm across the face (only Finn's short arms
   can take it). **Arms hanging down**: Finn's hands at +-62,166; at 126 he stands with his hands on his hips.
 - **Friendly brows**: `bi` about .7-.8 with a smile. `bi` .2-.3 with a high `bo` looks sly.
@@ -82,7 +87,7 @@ A new episode = LINES (voice), one function per shot, SHOTS (order and air). Cop
 |---|---|---|---|---|
 | 1 | Dad | Dad said "in a minute" eleven times. | Finn counts them on the fridge; Dad finds the tally, then Finn says "in a minute" back | A minute is long when you are small |
 | 2 | Mum | Mum missed my goal. She was filming it. (MADE, s3e5) | The phone shows only grass; next match the phone stays in her bag | Look with your eyes |
-| 3 | Dad | Dad cheated at snakes and ladders. | He lets Finn win, Finn notices and is hurt; they play again for real and Finn loses, happily | Being taken seriously beats winning |
+| 3 | Dad | MADE (s3e6, title "Dad cheated. So I won."): Dad cheated at snakes and ladders. | He lets Finn win, Finn notices and is hurt; they play again for real and Finn loses, happily | Being taken seriously beats winning |
 | 4 | Finn | I told Dad I hated him. | He still cuts the crusts off next morning; Finn puts a note in Dad's lunch | Love does not stop when you are angry |
 | 5 | Grandma | Grandma called me by Dad's name. | Finn corrects her, sees her face, next time he just answers | Sometimes kind is better than right |
 | 6 | Dog | Biscuit ate my homework. Really. (MADE, s3e4) | Nobody believes him because of an old fib; the evidence comes out of the dog bed | Trust is slow to earn back |
@@ -119,6 +124,15 @@ dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnig
 - NOT at 48 hours, so no conclusion: S3E2 "Dad laughed at my drawing." (`direct`) 1,027 views and 7 likes after 6.6 hours; S3E1 "Mum shouted at me.
   About a spoon." (`story`) 2 views after 30.6 hours, although public. Both are the new style, so the style alone does not explain the gap.
   Read S3E1 on 31 Dec after 19:45 and S3E2 on 1 Jan after 19:45.
+
+**Read again 1 Jan 2027, 02:25 Prague (YouTube Data API, all still public):**
+- At 48 hours or later: S3E1 "Mum shouted at me. About a spoon." 2 views after 55 hours, no traffic source at all: the Shorts feed never
+  tried it, so this says nothing about its opening. Leave it out of the test below and say so.
+- Not at 48 hours yet: S3E2 "Dad laughed at my drawing." 1,054 after 31 hours (1,027 of those in the first 6.6), "I missed midnight. So my
+  family did it again." 1,018 views, 13 likes and a comment after 6.6 hours. "Mum cried more than me" stands still at 1,225.
+- Four Shorts stop at 1,018-1,225 (bike, school, drawing, midnight): the feed seems to give about a thousand views in the first hours and then
+  stops. To get past that, more people must watch to the end: "Mum cried" holds 60%, the bike 44%. So keep them short (about 40 s), put
+  the twist in the last three seconds and let the last shot run into the first. S3E6 is built that way; compare its share watched.
 
 ## Running test: which opening works (30 Dec to 5 Feb 2027, decided in the Overleg of 29 Dec)
 - New episodes alternate. **Even numbers open direct**: the event itself happens on screen in second one (it falls, breaks, is
