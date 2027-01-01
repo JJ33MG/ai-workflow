@@ -65,9 +65,10 @@ export const SOURCES: Record<string, Source> = {
 };
 export type SeriesKey = keyof typeof SOURCES;
 
+// The OECD answers "500 Internal server error" to Node's own "accept-language: *" (measured 2 Jan, each time; with "en" it works).
 async function calm(u: string, get: typeof fetch, mayBeEmpty: boolean, pauseMs: number): Promise<string> {
   for (let n = 1; ; n++) {
-    const problem = await get(u, { signal: AbortSignal.timeout(60_000) }).then(async (r) => (r.ok ? { text: await r.text() } : r.status === 404 && mayBeEmpty ? { text: "" } : { error: `HTTP ${r.status}` }), (e: Error) => ({ error: e.message }));
+    const problem = await get(u, { headers: { "accept-language": "en" }, signal: AbortSignal.timeout(60_000) }).then(async (r) => (r.ok ? { text: await r.text() } : r.status === 404 && mayBeEmpty ? { text: "" } : { error: `HTTP ${r.status}` }), (e: Error) => ({ error: e.message }));
     if ("text" in problem) return problem.text!;
     if (n === 5) throw new Error(problem.error);
     await new Promise((ok) => setTimeout(ok, n * pauseMs));

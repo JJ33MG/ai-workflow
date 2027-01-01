@@ -62,7 +62,7 @@ describe("official statistics", () => {
 
 describe("een deel van een bron dat weigert", () => {
   it("kost alleen zijn eigen landen, en wordt genoemd", async () => {
-    const get = (async (u: string) => !String(u).includes("oecd") ? new Response("x", { status: 503 }) : String(u).includes("GBR") ? new Response("REF_AREA,TIME_PERIOD,OBS_VALUE\nGBR,2025,120\n") : new Response("nee", { status: 500 })) as unknown as typeof fetch;
+    const get = (async (u: string, o: RequestInit) => (o.headers as Record<string, string>)["accept-language"] !== "en" ? new Response("x", { status: 500 }) : !String(u).includes("oecd") ? new Response("x", { status: 503 }) : String(u).includes("GBR") ? new Response("REF_AREA,TIME_PERIOD,OBS_VALUE\nGBR,2025,120\n") : new Response("nee", { status: 500 })) as unknown as typeof fetch;
     const r = await fetchOfficial(get, 0);
     expect(r.tables.oecdHpi).toEqual({ GB: { "2025": 120 } });
     expect(r.failed.find((f) => f.startsWith("oecdHpi"))).toMatch(/4 van de 5 delen, HTTP 500/);
