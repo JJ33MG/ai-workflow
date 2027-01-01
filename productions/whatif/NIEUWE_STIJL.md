@@ -110,6 +110,7 @@ Hand over per film: mp4, srt and a note (calculation, sources, assumptions, what
 - Two things compared on screen are drawn at their true ratio, or the note says they are not.
 - A syntax error during `say` leaves lines without a voice: run `say` again after fixing it.
 - A record or model has a small print (a run-up on a slope, an even layer, "on paper"): say it in the film, not only in the note.
+- Two weights on one see-saw say something about the same place: 70 kg and a bottle on Miranda would not balance. Show two scales, each in its own world.
 
 ## What to make next
 Take the open one with the highest score whose world differs from the last upload; change its status here when the film is done.
@@ -126,11 +127,11 @@ The new film replaces the old one: the old one must come out of the queue. Facts
 | 20 | all the air on Earth disappeared? (ep54) | beach + street, black sky at noon | made 29 Dec |
 | 20 | Earth suddenly stopped moving around the Sun? (ep43) | space + beach | gemaakt 31 dec |
 | 18 | all the water in the sky fell at once? | street, storm | open |
-| 18 | you jumped off the tallest cliff in the Solar System? | space (Miranda) | open |
+| 18 | you jumped off the tallest cliff in the Solar System? (ep45) | ice moon, Uranus in the sky | gemaakt 1 jan |
 | 17 | you went skydiving on Mars? | another planet, red | open |
 | 17 | you dropped a coin from the top of the Burj Khalifa? | street, height | open |
 | 17 | all the water on Earth were gathered into one ball? | space | open |
-| 17 | the oceans vanished and left only their salt? | the deep, dry and white | open |
+| 17 | the oceans vanished and left only their salt? (ep64) | white salt plain by day | gemaakt 1 jan |
 | 17 | every ant on Earth merged into one giant ant? (ep66) | bay with the red bridge, evening | gemaakt 31 dec |
 | 17 | all the empty space in your body disappeared? | inside the body | open |
 
