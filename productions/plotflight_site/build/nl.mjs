@@ -3,7 +3,7 @@
 // place with numbers; here only their Dutch names). build.mjs calls buildNl() with its own helpers.
 // What may be said here comes from what be_flanders.py and nl_pdok.py really put on a sheet
 // (docs/plotflight-regios-dec-2026.md, parts 2C, 2D and 5): never a P- or G-score, never "the information duty is done".
-import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId, ORDER_SAMPLE } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId, ORDER_SAMPLE, packageGroups } from './config.mjs';
 import { GUIDES_NL } from './guides-nl.mjs';
 import { articleLd, breadcrumbLd } from './guides.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
@@ -353,7 +353,7 @@ ${finalCta(g.end)}`);
         <div class="full"><label for="f-address">Adres of perceelnummer</label><input id="f-address" name="address" required maxlength="300" placeholder="Straat en nummer, of het kadastrale perceelnummer"><div class="hint">Geen huisnummer? Geef het perceelnummer. In Vlaanderen staat het op Geopunt en op het kadastraal uittreksel, in Nederland bij het Kadaster.</div></div>
         <div><label for="f-county">Gemeente</label><input id="f-county" name="county" maxlength="120" placeholder="bv. Zwalm"></div>
         <div><label for="f-listing">Link naar de advertentie <small>(mag leeg${IF(', of een map met foto\'s')})</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
-        <div class="full"><label for="f-package">Pakket</label><select id="f-package" name="package" required>${options.map(([v, t, pr, u]) => `<option value="${v}" data-price="${pr}" data-unit="${u}">${t}</option>`).join('')}</select>
+        <div class="full"><label for="f-package">Pakket</label><select id="f-package" name="package" required>${packageGroups(options, 'Eén perceel of woning', 'Voor kantoren: meerdere video\'s')}</select>
           <div class="hint">${DOLLAR}</div>
           <div class="hint" id="f-preview-note" hidden>Eén beeld van uw grond of woning van boven, met watermerk, binnen 24 uur per mail. Gratis, zonder betaling. Hooguit ${P.preview.perDay} per dag.</div></div>
 ${IF(`        ${houseLive && houseFields(true)}\n`)}        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="${KIT}" data-for="${P.kit.for.join(' ')}"><span><strong style="color:var(--sand)">Voeg het beeldpakket toe, +${money(KIT)}</strong>: ${KIT_TEXT}.</span></label></div>

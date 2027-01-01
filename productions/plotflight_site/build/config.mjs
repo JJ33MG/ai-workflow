@@ -318,3 +318,9 @@ const first = EXAMPLES.find((e) => e.slug === HERO);
 const PHONE = { [HOUSE_FILM.wide]: '/film/house-wide.mp4', [first.wide]: '/film/blanco-wide.mp4', [first.tall]: '/film/blanco-tall.mp4' };
 /** The sources of a <video>: the phone version first (a browser takes the first that fits), then the full film. */
 export const filmSources = (url) => `${PHONE[url] ? `<source src="${PHONE[url]}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${url}" type="video/mp4">`;
+/** The packages on the order form in two groups (1 Jan: eight in one list): one property first, the free still with it, then the offices' packages. */
+export const packageGroups = (options, one, offices) => {
+  const single = new Set([...PRICING.private.map((p) => p.id), PRICING.preview.id]);
+  const html = (list) => list.map(([v, t, pr, u]) => `<option value="${v}" data-price="${pr}" data-unit="${u}">${t}</option>`).join('');
+  return `<optgroup label="${one}">${html(options.filter(([v]) => single.has(v)))}</optgroup><optgroup label="${offices}">${html(options.filter(([v]) => !single.has(v)))}</optgroup>`;
+};

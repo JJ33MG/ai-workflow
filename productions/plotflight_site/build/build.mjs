@@ -4,7 +4,7 @@ import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, HOUSE_FILM, legalDate, money, perVideo, byId, filmSources, ORDER_SAMPLE } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, HOUSE_FILM, legalDate, money, perVideo, byId, filmSources, ORDER_SAMPLE, packageGroups } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 import { buildNl } from './nl.mjs';
 import { EUROPE, GUIDES, buildGuides } from './guides.mjs';
@@ -469,7 +469,7 @@ page('/order', {
         <div class="full"><label for="f-address">Address or parcel number <small>(APN, cadastral number)</small></label><input id="f-address" name="address" required maxlength="300" placeholder="e.g. 123 Ranch Rd, or APN 12-345-678"></div>
         <div><label for="f-county">County / region</label><input id="f-county" name="county" maxlength="120" placeholder="e.g. Blanco County, TX"><div class="hint">In the US the county tells us where the parcel map is.</div></div>
         <div><label for="f-listing">Listing link <small>(optional${IF(', or a folder with photos')})</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
-        <div class="full"><label for="f-package">Package</label><select id="f-package" name="package" required>${pkgOptions.map(([v, t, pr, u]) => `<option value="${v}" data-price="${pr}" data-unit="${u}">${t}</option>`).join('')}</select>
+        <div class="full"><label for="f-package">Package</label><select id="f-package" name="package" required>${packageGroups(pkgOptions, 'One property', 'For agencies: several videos')}</select>
           <div class="hint" id="f-preview-note" hidden>${PREV.detail} Limited to ${PREV.perDay} a day. The <a href="${previewHref}">short form</a> asks only your email and the address.</div></div>
 ${IF(`        ${houseLive && houseFields(false)}\n`)}        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="${KIT.price}" data-for="${KIT.for.join(' ')}"><span><strong style="color:var(--sand)">Add the ${KIT.name}, +${money(KIT.price)}</strong>: ${KIT.detail}.</span></label></div>
         <div class="full"><label for="f-notes">Notes <small>(optional)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Anything we should know: the selling points, the access road, your logo for agency videos, more addresses…"></textarea></div>

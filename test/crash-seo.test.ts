@@ -252,6 +252,8 @@ describe("what the home page promises, and the sitemap's dates (proposals ~48d78
     const html = renderOfferPage(await offer(), settings, { assets: "/a/1" });
     expect(html).toContain("Who will I be dealing with?");
     expect(html.match(/mailto:jarne@crashexplainer\.com/g)?.length).toBe(2); // the question and the foot of the page
+    // 1 Jan: Cloudflare turned each address into a link to /cdn-cgi/l/email-protection, a 404 without its script.
+    expect(html.match(/<!--email_off--><a href="mailto:jarne@crashexplainer\.com">[^<]*<\/a><!--\/email_off-->/g)?.length).toBe(2);
   });
   it("gives every page in the sitemap the day its text changed, never a day in the future", () => {
     const pages = [...SITEMAP_PATHS, "/product-failure-exhibits"];
