@@ -1264,10 +1264,10 @@ const levenshtein = (a: string, b: string) => {
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 };
-/** An address at our own domain or one that looks like it (crashexpiainer.com, crash-explainer.co): bots, never a firm. */
+/** An address at our own domain or one that looks like it (crashexpiainer.com, crash-explainer.co, search-crashexplainer.com): bots, never a firm. */
 export function lookAlikeOfOurs(email: string): boolean {
   const host = email.split("@")[1] ?? "";
-  return host.split(".").some((label) => levenshtein(label.replace(/[-_]/g, ""), "crashexplainer") <= 2);
+  return host.split(".").some((label) => { const l = label.replace(/[-_]/g, ""); return l.includes("crashexplainer") || levenshtein(l, "crashexplainer") <= 2; });
 }
 
 /**

@@ -13,7 +13,7 @@ import { db, updateSetting } from "./db.js";
 import { postView } from "./lib/crashPost.js";
 import { CRASH_MAILS_KEY } from "./customers.js";
 import { loadPfSettings } from "./lib/productFailure.js";
-import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, createPreviewRequest, isPreviewOnly, REFUND_RULE, TIME_IS_TARGET, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, renderTruckPage, TRUCK_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, createPreviewRequest, isPreviewOnly, REFUND_RULE, TIME_IS_TARGET, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, renderTruckPage, TRUCK_PATH, leadPages, leaveWaitlist, loadSettings, lookAlikeOfOurs, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -236,7 +236,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     const [view, sending, post, waitlist] = await Promise.all([crashView(), sendingView(), postView(), db.crashWaitlist.findMany({ orderBy: { createdAt: "desc" }, take: 100 })]);
     const served = servedCountries();
     res.json({
-      ...view, sending, post, waitlist,
+      ...view, sending, post, waitlist: waitlist.filter((w) => !lookAlikeOfOurs(w.email)),   // bots from before the check are not customers
       countries: Object.values(COUNTRIES).map((c) => ({ ...c, served: served.some((x) => x.code === c.code) })),
     });
   });

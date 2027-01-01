@@ -351,6 +351,8 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect(await ce.joinWaitlist({ email: "info@aussie.test", consent: "on", country: "AU", trap: "http://x", now })).toEqual({ ok: false });
     expect(await ce.joinWaitlist({ email: "info@crashexpIainer.com", consent: "on", country: "AU", now })).toEqual({ ok: false });
     expect(await ce.joinWaitlist({ email: "x@crash-explainer.co", consent: "on", country: "AU", now })).toEqual({ ok: false });
+    // 1 Jan: six of the ten on the live list came from a domain with our whole name inside it.
+    expect(await ce.joinWaitlist({ email: "contact@search-crashexplainer.com", consent: "on", country: "FR", now })).toEqual({ ok: false });
     expect(await ce.joinWaitlist({ email: "info@aussie.test", consent: "on", country: "AU", now })).toMatchObject({ ok: true });
     for (let i = 0; i < 4; i++) await ce.joinWaitlist({ email: `a${i}@firm${i}.test`, consent: "on", country: "NZ", now });
     expect(await db.crashWaitlist.count()).toBe(ce.WAITLIST_PER_HOUR);
