@@ -1,0 +1,18 @@
+{"title": "The Stelvio Pass is closed in April. Tom went anyway.",
+ "voice": [
+  ["h1", "Tom drove to the Stelvio Pass in April.", "build", 0.2, 1.06],
+  ["h2", "It's still closed.", "dry", 0.5, 1.0],
+  ["r1", "Forty-eight hairpins. He did one.", "plain", 0.35, 1.04],
+  ["r2", "So he digs. With an ice scraper.", "dry", 0.5, 1.02],
+  ["n1", "Nina asked RoamGem for the same pass.", "plain", 0.2, 1.06, "Nina asked Roam Gem for the same pass."],
+  ["n2", "Her trip says: seasonal road closed.", "build", 0.35, 1.04],
+  ["n3", "So day one goes round, by Verona.", "plain", 0.25, 1.06],
+  ["d1", "With a view on the way, rated 4.8.", "hush", 0.3, 1.04, "With a view on the way, rated four point eight."],
+  ["d2", "Day three: a boat to Varenna.", "hush", 0.3, 1.04],
+  ["t1", "Tom is at hairpin two.", "dry", 0.45, 1.0],
+  ["b1", "Nina has dinner on Lake Como.", "hush", 0.3, 1.02],
+  ["b2", "Tom has dinner with a snowman.", "dry", 0.5, 1.0],
+  ["e1", "Tom closes the laptop.", "hush", 1.45, 1.04],
+  ["e3", "Don't, Tom.", "dry", 0.5, 1.0],
+  ["z1", "Plan yours free, at roam gem dot com.", "plain", 1.15, 1.02]
+ ]}

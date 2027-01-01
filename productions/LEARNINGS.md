@@ -282,6 +282,9 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   compare after 48 h with the median 691 of the card-less ones.
 
 ## RoamGem
+- 1 Jan 2027, 04:41 (YouTube): Tom & Nina is clearly lower than the old stories so far: episode 1 has 14 views after 57 h (52% watched), 2 has 12 after 33 h, 3 has 15 after 40 h, 4 has 49
+  after 17 h, 5 has 12 after 9 h; the old stories: Zagreb to Split toll-free 1,125 (64% watched), Hallstatt 631 (44%), Garda 296 (44%), Vienna castle 206 (28%), Ronda 28. The winners' titles are a famous place
+  plus one concrete surprise. From episode 9 on the place comes first and Tom second. Compare at 48 h on 4 Jan; still low = propose the old style again.
 - RULE from 29 Dec 2026 (Jarne: "niet alleen naar de tolls kijken, maar gewoon alles"; "dat moet ook consistent blijven gebeuren"): two uploads a day stay
   (12:15 and 19:45). Of every 4 new stories at most ONE is about tolls or costs; the others lead with another reason: the day-by-day plan, a hidden place near a
   famous one, where you sleep, help on the road, what goes wrong without a plan. Each story shows at least two reasons to use RoamGem, by something that happens.

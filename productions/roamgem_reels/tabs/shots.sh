@@ -25,4 +25,8 @@ case $2 in
    X 0 5 94167 "crop=607:1080:560:0,eq=saturation=1.2:brightness=.02" d; X 9 9 94167 "crop=607:1080:700:0,colorbalance=rs=.10:gs=.02:bs=-.10:rh=.06:bh=-.08,eq=saturation=1.15" e; X 0 5 12864 "crop=607:1080:1010:0,eq=saturation=1.25:brightness=.05" s;;
 8) C sco_d3 ness 20 4430 320 200; C sco_d3 h1 36 5119 291 140; C sco_d3 h2 36 5307 291 166; C sco_d3 h3 36 5523 291 166; C sco_d3 gem 40 3209 280 116
    X 2 6 35630 "crop=607:1080:300:0,eq=saturation=1.2" l; X 14 8 35630 "crop=607:1080:900:0,eq=saturation=1.2" n; X 0 7 154972 "crop=607:1080:500:0,eq=saturation=1.35:contrast=1.05" h; X 2 10 333136 "crop=607:1080:700:0,eq=saturation=1.25:brightness=.03" e;;
+9) C zer_d2 park 20 4600 320 226; C zer_d2 h1 35 5100 292 149; C zer_d2 h2 35 5262 292 176; C zer_d2 h3 35 5451 292 176
+   X 0 5 270940 "crop=607:1080:520:0,eq=saturation=1.15" m; X 2 7 25213 "crop=607:1080:650:0,eq=saturation=1.2:brightness=.02" p; X 14 11 25213 "crop=607:1080:800:0,eq=saturation=1.25:brightness=.03" e;;
+10) C ste_d1 warn 15 524 330 214; C ste_d1 top 0 380 360 560; C ste_d1 verona 20 4990 320 176; C ste_d3 varenna 20 4446 320 212
+   X 1 5 67198 "crop=607:1080:700:0,eq=saturation=1.25:brightness=.08:contrast=1.04" v; X 7 11 67198 "crop=607:1080:560:0,colorbalance=rs=.12:gs=.02:bs=-.10:rh=.07:bh=-.08,eq=saturation=1.15:brightness=.05" e;;
 esac

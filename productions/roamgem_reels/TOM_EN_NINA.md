@@ -49,7 +49,7 @@ real customers, and never the family of The Sticks. (The older story reels: SERI
    Ready to use: `kit.js` (person, tab, laptop, phoneProp, car, cow), `common.js` (bg, pageCard, phoneScreen, ring, finger, stars, place, tabStorm,
    popup, reachArm, endWords), `props.js` (sea, sand, deckChair, gull, rampart, chateau, carTop, carFront, busFront, ztl, tree, clock, back2,
    paintedHouse, waterfall, bedPic; since episode 5 camperFront, camperSide, barrier, measure, marmot, peaks, firs, tentPic; since 6 domino, lakes, church; since 7 skyG, sunset, dusk, bridge, booth, stamper, cableCar, lookout;
-   since 8 palm, motel, gator, swamp, ruin, humps, giants). New things go in `props.js` for the next episode. Captions: `*gold*`, `|word` starts a new row;
+   since 8 palm, motel, gator, swamp, ruin, humps, giants; since 9 shuttle, rails, wheelProp, noCars; since 10 snowPeaks, hairpins, snowman, snowfall, bobble). New things go in `props.js` for the next episode. Captions: `*gold*`, `|word` starts a new row;
    A = the spoken words, B = shorter and readable without sound.
 7. **Stills first**: `EP=N node $T/render.cjs $W a out_dir 0.1,2,4.5,…` for A and B; look at them side by side before any full render.
 8. **Sound**: `epN_sound.py` on `band.py` (our own instruments and effects, nothing to clear). Music out where a joke lands (`quiet`).
@@ -99,6 +99,8 @@ the clip ids, the five hooks and which one was used. With every episode also han
 | 6 | Zagreb → Split `cmy9ljh9b001711ww36ogum26` | Tom added one night at Plitvice Lakes. 31 tabs fell over. | 31 tabs as dominoes, at the hotel a day late | one tap adds a day and the dates move along, the cost too, free gem | terraced lakes and a boardwalk, sideways; pizzicato and mallets |
 | 7 | Split → Dubrovnik `cmyb115rl003dfyytkbf40ksb` | Tom's map to Dubrovnik is missing a bridge. | a map from 2019, another country, two border posts that stamp his tabs, the sunset in his mirror | the route on the page's own map, hour by hour on two days, free gem | one long sunset and a white bridge; pulls back, from above, along the bridge; mandolins in 3+3+2, a stamp as drum |
 | 8 | Edinburgh → Inverness `cmyb108aj0023fyytdqwvpv7x` | Tom booked a hotel near Loch Ness. It's in Florida. | the wrong Inverness; an alligator he takes for Nessie | three places to sleep with ratings, hour by hour, free gem | grey Highlands against candy-coloured Florida; fog that lifts, waterline, up the trees; jig on a reed and a ukulele |
+| 9 | Geneva → Zermatt `cmycgdcmp000816m4gp3x410w` | You can't drive to Zermatt. Nobody told Tom. | a no-cars sign, the car on the roof of the train, a steering wheel in the coach, level 2 of the car park | the hour that says where to park and which train, three hotels with ratings, free gem | white peaks, a red and white train, along the rails; brass oompah on the rhythm of the wheels |
+| 10 | Merano → Como, Stelvio `cmycgrv9y00rdpchtio3c8ixo` | The Stelvio Pass is closed in April. Tom went anyway. | an avalanche, an ice scraper against the mountain, hairpin 2 of 48, dinner with a snowman | the page warns that the road is closed on your dates, a way round, free gem, a boat on day 3 | white and blue against a warm lake; up the wall of snow; waltz on plucks with sleigh bells, mandolin for Nina |
 
 ## Open ideas (plan the trip first; drop the idea if the page does not carry it)
 - (Scotland went to episode 8, Split to Dubrovnik to episode 7.) "Move tonight's stop" on the trip page is still unused as a reason, in any country.
@@ -107,10 +109,14 @@ the clip ids, the five hooks and which one was used. With every episode also han
 - **Prague to Dresden with children**: the back seat asks "are we there yet?" on every tab. Reasons: stops near the route, games for the road.
 - **Lisbon to Algarve by electric car**: Tom's cable is 2 metres short. Reason: planned for an EV. Check first what the page says about charging.
 - **Tom tries it**: Tom plans his first RoamGem trip, and closes 31 tabs for real. Keep it for episode 9-12, when viewers know the joke.
+- **Hallstatt**: the village has more visitors than parking spaces; Tom circles the lake. Hallstatt did 631 views in the old style. Read first what the page says about where to park.
+- **Trolltunga or Preikestolen in sandals**: Tom's tab says "short walk". Reason: the hour-by-hour day. Check first what the page says about the hike, and its length in a second source.
 - **Send this to your Tom**: Nina e-mails Tom the trip; he opens it in 31 tabs. Reason: share the trip.
 - A short address per film (`roamgem.com/go/<slug>`) is easier to say and to remember than a trip id; it needs a small change on the site.
 
 ## What we do not know yet
+1 Jan, 04:41: YouTube views so far: 1 Lake Bled 14 (57 h), 2 Mont-Saint-Michel 12 (33 h), 3 Neuschwanstein 15 (40 h), 4 Amalfi 49 (17 h), 5 Dolomites 12 (9 h). The best old stories: Zagreb to Split
+without tolls 1,125, Hallstatt 631, Garda 296. Those titles are a famous place plus one concrete surprise, without "Tom" as the first word. Episodes 9 and 10 open that way (the place first, Tom second). Verdict on the whole format: 4 Jan.
 31 Dec: at equal age (9 to 33 hours) episodes 1-3 have 8 to 14 views on YouTube, the old stories 19 to 983 (LEARNINGS.md); none is 48 hours old yet, look again on 2 Jan.
 31 Dec, 18:41: episode 1 (48 h) 16 views on YouTube, 2 (23 h) 12, 3 (30 h) 15; episode 4 already 38 after 7 h. Episodes 1-3 joke about
 tabs in the title or first lines, episode 4 opens with the place and what goes wrong there. On Facebook the format reaches as many people as the old stories
