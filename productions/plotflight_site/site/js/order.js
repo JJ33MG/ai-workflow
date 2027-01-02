@@ -40,9 +40,9 @@
   var q = new URLSearchParams(location.search);
   var pkg = q.get('package');
   // The free still has its own short form (31 Dec); older links to this page still name the package. Labels go along.
-  if (pkg === 'preview' && !nl) {
+  if (pkg === 'preview') {
     q.delete('package');
-    location.replace(location.pathname.replace(/\/order\/?$/, '/free-preview') + (String(q) ? '?' + q : '') + '#ask');
+    location.replace(location.pathname.replace(/\/nl\/bestellen\/?$/, '/nl/gratis-beeld').replace(/\/order\/?$/, '/free-preview') + (String(q) ? '?' + q : '') + '#ask');
     return;
   }
   // The labels of the ad or link this visit came from (source.js carries them here); sent with the form, stored nowhere.

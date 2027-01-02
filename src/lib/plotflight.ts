@@ -47,7 +47,7 @@ export function orderSource(raw: unknown): OrderSource | undefined {
 // What the server says when a field is wrong, in the language of the form.
 const WRONG = {
   en: { name: "Please enter your name.", email: "Please enter a valid email address.", address: "Please enter the address or parcel number.", country: "Please choose the country.", state: "Sorry, we do not make videos of parcels in North Carolina at the moment.", package: "Please choose a package.", consent: "Please tick the box so we may email you about this order.", place: "Please enter the county and choose the state: they tell us where the parcel map is.", photoRights: "Please tick the box that we may use your photos and that the seller agrees." },
-  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", state: "We maken op dit moment geen video's van percelen in North Carolina.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", place: "Vul de county en de staat in.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
+  nl: { name: "Vul uw naam in.", email: "Vul een geldig e-mailadres in.", address: "Vul het adres of het perceelnummer in.", country: "Kies het land.", state: "We maken op dit moment geen video's van percelen in North Carolina.", package: "Kies een pakket.", consent: "Vink het vakje aan, zodat we u over deze aanvraag mogen mailen.", place: "Vul de gemeente in.", photoRights: "Vink aan dat we uw foto's mogen gebruiken en dat de verkoper akkoord is." },
 };
 /** The Dutch form says `site: "nl"`; the browser's own language (`lang`) never makes an English order Dutch. */
 export const isDutchForm = (body: unknown): boolean => (body as { site?: unknown } | null | undefined)?.site === "nl";
@@ -66,8 +66,8 @@ export function validateOrder(body: unknown, houseLive = HOUSE.live): OrderCheck
   const rawPkg = str(b.package, 20);
   const pkg = (({ agency10: "bundle10", agency25: "bundle25" } as Record<string, string>)[rawPkg] ?? rawPkg) as Package;
   // The short form for a free still (31 Dec) asks only an email and where the property is: no name, and no tick, because
-  // asking us to mail the still is itself the request. The Dutch form still asks both.
-  const short = pkg === "preview" && !nl, state = short ? str(b.state, 30) : "";
+  // asking us to mail the still is itself the request. The Dutch one (2 Jan) asks the municipality instead of county and state.
+  const short = pkg === "preview", state = short && !nl ? str(b.state, 30) : "";
   const county = [str(b.county, 120 - (state ? state.length + 2 : 0)), state].filter(Boolean).join(", ");
   if (!name && !short) return { ok: false, error: wrong.name };
   if (!EMAIL.test(email)) return { ok: false, error: wrong.email };
@@ -77,6 +77,7 @@ export function validateOrder(body: unknown, houseLive = HOUSE.live): OrderCheck
   if (!PACKAGES.includes(pkg) || (pkg === HOUSE_PACKAGE && !houseLive)) return { ok: false, error: wrong.package };
   if (short && country === "United States" && "state" in b && (!state || !str(b.county, 120))) return { ok: false, error: wrong.place };
   const ticked = (v: unknown) => v === true || v === "true" || v === "on";
+  if (short && nl && "county" in b && !county) return { ok: false, error: wrong.place };
   if (!short && !ticked(b.consent)) return { ok: false, error: wrong.consent };
   if (pkg === HOUSE_PACKAGE && !ticked(b.photoRights)) return { ok: false, error: wrong.photoRights };
   const rawRole = str(b.role, 20) === "private_seller" ? "private" : str(b.role, 20);
@@ -112,6 +113,7 @@ export interface DeliveredFile { label: string; url: string }
 type OrderLike = PlotOrder & { id: string };
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const nlHello = (name: string) => (name ? `Beste ${name},` : "Dag,");
 export const first = (name: string) => name.split(/\s+/)[0] || "there";
 const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighborhood video", home_inside: "House film, outside and inside", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview clip and still", custom: "Custom order" };
 const KIT_TEXT = "the listing kit (5 stills, a 15-second teaser and a square version)";
@@ -233,13 +235,13 @@ function nlReceived(o: OrderLike): MailParts {
       : ["Wat er nu gebeurt: we kijken eerst na of de officiële gegevens van dit perceel (kadasterplan, hoogtemetingen, luchtfoto) goed genoeg zijn voor een video. U betaalt pas nadat we bevestigd hebben dat we hem kunnen maken. We mailen u binnen enkele uren, met de betaallink erbij.",
         nlWhen(o), ...nlEnglish(o)];
   return nlMail(preview ? `Uw gratis filmpje van PlotFlight (${o.id})` : `Uw ${custom ? "aanvraag" : "bestelling"} bij PlotFlight (${o.id}): we kijken uw perceel na`, [
-    `Beste ${o.name},`, `Bedankt voor uw ${preview || custom ? "aanvraag" : "bestelling"}. Dit hebben we ontvangen: ${what}. Uw nummer is ${o.id}.`, ...next, "Hebt u een vraag? Antwoord gewoon op deze mail."]);
+    nlHello(o.name), `Bedankt voor uw ${preview || custom ? "aanvraag" : "bestelling"}. Dit hebben we ontvangen: ${what}. Uw nummer is ${o.id}.`, ...next, "Hebt u een vraag? Antwoord gewoon op deze mail."]);
 }
 
 function nlConfirm(o: OrderLike, payUrl: string, price: string, note: string): MailParts {
   const house = o.package === HOUSE_PACKAGE;
   return nlMail(`PlotFlight: we kunnen uw ${house ? "film" : "video"} maken (${o.id})`, [
-    `Beste ${o.name},`,
+    nlHello(o.name),
     house ? `Goed nieuws: we hebben de officiële kaartgegevens en uw foto's van ${o.address} nagekeken en we kunnen uw woningfilm maken (bestelling ${o.id}).`
       : `Goed nieuws: de officiële kaartgegevens van ${o.address} zijn goed genoeg voor een scherpe video (bestelling ${o.id}).`,
     ...(note ? [note] : []),
@@ -261,6 +263,6 @@ function nlDelivery(o: OrderLike, files: DeliveredFile[], note: string): MailPar
       ...(o.country === "Belgium" ? ["De fiche vervult de informatieplicht niet: de P-score en de G-score, het bodemattest en het stedenbouwkundig uittreksel vraagt u apart aan."] : []),
       ...(o.package === HOUSE_PACKAGE ? ["De kamers zijn nagebouwd op basis van uw foto's, met vereenvoudigde meubels. We wissen uw foto's en plattegrond over 60 dagen."] : []),
       "Klopt er iets niet? Antwoord op deze mail. We maken de video opnieuw of u krijgt uw geld terug."];
-  const lines = [`Beste ${o.name},`, preview ? `Uw gratis filmpje van ${o.address} is klaar (${o.id}).` : `Uw video van ${o.address} is klaar (bestelling ${o.id}).`, ...(note ? [note] : []), ...outro];
+  const lines = [nlHello(o.name), preview ? `Uw gratis filmpje van ${o.address} is klaar (${o.id}).` : `Uw video van ${o.address} is klaar (bestelling ${o.id}).`, ...(note ? [note] : []), ...outro];
   return nlMail(preview ? `Uw gratis filmpje van PlotFlight is klaar (${o.id})` : `Uw video van PlotFlight is klaar (${o.id})`, lines, files, 2);
 }

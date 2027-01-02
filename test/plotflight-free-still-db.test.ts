@@ -14,18 +14,18 @@ vi.mock("../src/lib/notify.js", async (real) => ({ ...(await real<object>()), ur
 const SITE = "productions/plotflight_site/site";
 const page = (p: string) => readFileSync(`${SITE}/${p}/index.html`, "utf8").replace(/^\/+/, "");
 const js = (f: string) => readFileSync(`${SITE}/js/${f}`, "utf8");
-const FORM = /<form id="still-form"[\s\S]*?<\/form>/.exec(page("free-preview"))![0];
+const EN = /<form id="still-form"[\s\S]*?<\/form>/.exec(page("free-preview"))![0];
 const ask = { package: "preview", email: "jane@ranch.test", address: "APN 12-345", country: "United States", county: "Blanco County", state: "Texas" };
 
 /** Runs still.js on a stand-in for the page's own form; gives what it sent and what it showed. */
-async function fill(values: Record<string, string>, answer: object = { ok: true, id: "pf_x" }, status = 200, search = "") {
+async function fill(values: Record<string, string>, answer: object = { ok: true, id: "pf_x" }, status = 200, search = "", FORM = EN) {
   type El = Record<string, unknown> & { kids: El[]; textContent: string; hidden: boolean };
   const el = (): El => ({ kids: [], textContent: "", hidden: false, className: "", classList: { add: () => undefined, remove: () => undefined }, appendChild(this: El, k: El) { this.kids.push(k); }, scrollIntoView: () => undefined, focus: () => undefined, addEventListener: () => undefined } as unknown as El);
   const names = [...FORM.matchAll(/ name="(\w+)"/g)].map((m) => m[1]);
   const elements = Object.fromEntries(names.map((n) => [n, Object.assign(el(), { value: values[n] ?? (n === "country" ? "United States" : "") })]));
   const us = [el(), el()], box = Object.assign(el(), { hidden: true }), btn = el(), sent: Record<string, unknown>[] = [];
   let submit: (e: object) => void = () => undefined;
-  const form = Object.assign(el(), { elements, querySelectorAll: (q: string) => (q === "[data-us]" ? us : []), getAttribute: (k: string) => new RegExp(`${k}="([^"]+)"`).exec(FORM)![1], addEventListener: (_t: string, f: typeof submit) => { submit = f; } });
+  const form = Object.assign(el(), { elements, querySelectorAll: (q: string) => (q === "[data-us]" ? us : []), getAttribute: (k: string) => new RegExp(`${k}="([^"]+)"`).exec(FORM)?.[1] ?? null, addEventListener: (_t: string, f: typeof submit) => { submit = f; } });
   const fetchStub = async (_u: string, o: { body: string }) => { sent.push(JSON.parse(o.body)); return { ok: status < 400, json: async () => answer }; };
   new Function("document", "location", "fetch", js("still.js"))({ getElementById: (id: string) => ({ "still-form": form, "still-status": box, "s-submit": btn } as Record<string, unknown>)[id], createElement: el }, { search }, fetchStub);
   submit({ preventDefault: () => undefined });
@@ -33,7 +33,31 @@ async function fill(values: Record<string, string>, answer: object = { ok: true,
   return { sent, shown: box.kids.map((k) => k.textContent).join(" "), placeHidden: us.every((x) => x.hidden), formHidden: form.hidden };
 }
 
+const NL = /<form id="still-form"[\s\S]*?<\/form>/.exec(page("nl/gratis-beeld"))?.[0] ?? "";
+describe("the same short form in Dutch on /nl/gratis-beeld (2 Jan: it asked a whole order form, with a name, a package and a tick)", () => {
+  const vraag = { email: "an@veld.test", address: "Zwalm A 12", county: "Zwalm", country: "Belgium" };
+  it("asks an email, the address, the municipality and the country, in Dutch, without a word of paying", () => {
+    expect([...NL.matchAll(/ name="(\w+)"/g)].map((m) => m[1]).sort()).toEqual(["address", "country", "county", "email", "website"]);
+    expect(NL).not.toMatch(/betaal|bestel|\$|checkbox/i); expect(NL).toMatch(/href="\/nl\/privacy"/);
+    expect(page("nl/gratis-beeld")).not.toContain("/nl/bestellen?package=preview"); expect(page("nl/gratis-beeld")).toContain("/js/still.js");
+  });
+  it("sends what the server accepts and answers in Dutch", async () => {
+    const r = await fill(vraag, undefined, 200, "?utm_source=google", NL);
+    expect(r.sent).toEqual([{ package: "preview", site: "nl", ...vraag, source: { utm_source: "google" } }]);
+    expect(validateOrder(r.sent[0])).toEqual({ ok: true, order: expect.objectContaining({ name: "", package: "preview", lang: "nl", county: "Zwalm", country: "Belgium" }) });
+    expect(r.shown).toMatch(/Aanvraag ontvangen · pf_x/); expect(r.shown).not.toMatch(/\b(We send|Request|clip)\b/);
+    for (const k of ["email", "address", "county"]) { const e = await fill({ ...vraag, [k]: "" }, undefined, 200, "", NL); expect(e.sent, k).toEqual([]); expect(e.shown).toMatch(/Bijna klaar/); }
+    expect(validateOrder({ ...(r.sent[0] as object), county: "" })).toMatchObject({ ok: false, error: expect.stringMatching(/gemeente/) });
+    expect((await fill(vraag, { ok: false }, 500, "", NL)).shown).toMatch(/Uw aanvraag is niet verstuurd/);
+  });
+  it("greets without a name in Dutch", () => {
+    const o = { ...(validateOrder({ ...vraag, package: "preview", site: "nl" }) as { order: import("../src/lib/plotflight.js").PlotOrder }).order, id: "pf_1" };
+    for (const m of [orderReceivedEmail(o), deliveryEmail(o, [{ label: "Filmpje", url: "https://plotflight.com/x.mp4" }])]) { expect(m.text).toMatch(/^Dag,/); expect(m.text).not.toMatch(/undefined|Beste ,/); }
+  });
+});
+
 describe("the short form on /free-preview", () => {
+  const FORM = EN;
   it("asks an email, the address and the place, and says nothing about paying", () => {
     expect([...FORM.matchAll(/ name="(\w+)"/g)].map((m) => m[1]).sort()).toEqual(["address", "country", "county", "email", "state", "website"]);
     expect(FORM).not.toMatch(/\bpay|payment|\border\b|\$|checkbox/i);
@@ -67,7 +91,7 @@ describe("the short form on /free-preview", () => {
     };
     expect(go("?package=preview")).toEqual(["/free-preview#ask"]);
     expect(go("?utm_source=google&package=preview", "/plotflight/order")).toEqual(["/plotflight/free-preview?utm_source=google#ask"]);
-    expect(go("?package=land")).toEqual([]); expect(go("?package=preview", "/nl/bestellen", "nl")).toEqual([]);
+    expect(go("?package=land")).toEqual([]); expect(go("?utm_source=google&package=preview", "/nl/bestellen", "nl")).toEqual(["/nl/gratis-beeld?utm_source=google#ask"]);
   });
   it("the counter counts a start of this form too", () => { expect(js("count.js")).toContain("/^(order|still)-form$/"); });
 });
@@ -80,11 +104,11 @@ describe("the server's rules for it", () => {
     expect(validateOrder({ ...ask, website: "x" })).toMatchObject({ spam: true });
     expect(validateOrder({ ...ask, email: "nope" }).ok).toBe(false);
   });
-  it("a paid order and the Dutch form still need a name and the tick", () => {
+  it("a paid order, Dutch or not, still needs a name and the tick", () => {
     const land = { ...ask, package: "land", name: "Jane", consent: true };
     expect(validateOrder(land).ok).toBe(true);
     expect(validateOrder({ ...land, name: "" }).ok).toBe(false); expect(validateOrder({ ...land, consent: false }).ok).toBe(false);
-    expect(validateOrder({ ...ask, site: "nl" }).ok).toBe(false);
+    expect(validateOrder({ ...land, site: "nl", name: "" }).ok).toBe(false); expect(validateOrder({ ...land, site: "nl", consent: false }).ok).toBe(false);
   });
   it("greets without a name", () => {
     const v = validateOrder(ask), o = { ...(v as { order: import("../src/lib/plotflight.js").PlotOrder }).order, id: "pf_1" };

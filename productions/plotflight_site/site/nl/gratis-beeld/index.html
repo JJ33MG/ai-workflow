@@ -47,6 +47,20 @@
 </div>
 <section style="padding-top:30px">
   <div class="wrap two">
+    <div>
+      <div id="ask" class="ask">
+      <h2>Vraag uw gratis filmpje</h2>
+      <div id="still-status" class="status" role="status" aria-live="polite" hidden></div>
+      <form id="still-form" class="form" novalidate data-lang="nl" data-api="/api/plotflight/orders" data-email="hello@plotflight.com">
+        <div class="full"><label for="s-email">Uw e-mail</label><input id="s-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+        <div class="full"><label for="s-address">Adres of perceelnummer</label><input id="s-address" name="address" required maxlength="300" placeholder="Straat en nummer, of het perceelnummer"></div>
+        <div><label for="s-county">Gemeente</label><input id="s-county" name="county" required maxlength="120" placeholder="bv. Zwalm"></div>
+        <div><label for="s-country">Land</label><select id="s-country" name="country" required><option value="Belgium">België</option><option value="Netherlands">Nederland</option></select></div>
+        <div class="hp" aria-hidden="true"><label for="s-web">Laat dit leeg</label><input id="s-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="full submitrow"><button class="btn" type="submit" id="s-submit">Stuur mijn gratis filmpje</button><span class="total">Gratis · per mail binnen 24 uur</span></div>
+        <div class="full"><p class="hint">We gebruiken uw e-mail en adres alleen voor deze aanvraag; lees de <a href="/nl/privacy">privacyverklaring</a>. Lukt het formulier niet? Mail naar <span style="user-select:all;color:var(--sand)">hello@plotflight.com</span>.</p></div>
+      </form>
+      </div>
     <div class="prose">
       <figure style="margin:0 0 34px">
         <video controls autoplay muted loop playsinline preload="none" poster="/img/gratis-beeld-1280.jpg" width="1280" height="720" style="width:100%;height:auto;display:block" aria-label="Voorbeeld van een gratis filmpje: landbouwgrond in Zwalm terwijl de perceelgrens getekend wordt, met een watermerk"><source src="/film/gratis-beeld.mp4" type="video/mp4"></video>
@@ -59,19 +73,20 @@
         <li><strong>De omtrek</strong> volgens het kadasterplan</li>
         <li><strong>Een watermerk van PlotFlight</strong>: filmpje en beeld zijn voor u, niet voor een advertentie</li>
       </ul>
-      <div class="btns"><a class="btn" href="/nl/bestellen?package=preview">Vraag mijn gratis filmpje</a></div>
+      <div class="btns"><a class="btn" href="/nl/gratis-beeld#ask">Vraag mijn gratis filmpje</a></div>
       <h2>Wat het niet toont</h2>
       <p>Er staan geen feiten op en er zit geen fiche bij. Van een woning ziet u het dak en de grond eromheen, niet het huis van dichtbij en niets van binnen. De omtrek komt van het kadasterplan en is geen opmeting. De luchtfoto is de nieuwste openbare en kan enkele jaren oud zijn.</p>
       <p>De volledige video voegt de vlucht, de belangrijkste feiten en de fiche met bronnen toe. Bekijk <a href="/nl#voorbeelden">de voorbeelden</a> of <a href="/nl#prijzen">de prijzen</a>.</p>
       <h2>Zo vraagt u het aan</h2>
       <ol>
-        <li>Open het formulier. "Gratis filmpje en beeld" is al gekozen.</li>
-        <li>Vul het adres of het perceelnummer in, de gemeente en uw e-mail.</li>
+        <li>Vul hierboven uw e-mail, het adres of het perceelnummer en de gemeente in.</li>
+        <li>U krijgt meteen een bevestiging per mail.</li>
         <li>Binnen 24 uur mailen we u het filmpje en het beeld. Volstaan de openbare gegevens niet, dan zeggen we dat.</li>
       </ol>
       <p>We maken hooguit 10 gratis filmpjes per dag. Zijn ze op, dan zegt het formulier dat en kunt u het de volgende dag opnieuw proberen.</p>
       <h2>Vragen</h2>
       <h3>Is het echt gratis?</h3><p>Ja. U betaalt niets, maakt geen account en hoeft niets te bestellen.</p><h3>Kan het ook voor een woning?</h3><p>Ja. U ziet de woning van boven, op haar perceel, met de omtrek erop. Daken en bomen horen bij de luchtfoto, en het filmpje toont niets van binnen.</p><h3>Staan er gegevens over mijn perceel op?</h3><p>Nee. U ziet uw grond of woning van boven en de omtrek. De feiten, zoals de breedte aan de weg en de bestemming, komen bij de volledige video en haar feitenfiche.</p><h3>Mag ik het filmpje in mijn advertentie zetten?</h3><p>Nee, er staat een watermerk op en het dient alleen om te kijken of u wilt bestellen. Beelden zonder watermerk zitten in het beeldpakket.</p><h3>Wat gebeurt er met mijn adres en e-mail?</h3><p>We gebruiken ze alleen voor deze aanvraag. In de <a href="/nl/privacy">privacyverklaring</a> staat hoelang we ze bewaren.</p>
+    </div>
     </div>
     <aside class="aside">
       <h3>Kort</h3>
@@ -81,14 +96,14 @@
         <li><b>Filmpje van 6 seconden en één beeld</b> · met uw perceelgrens en een watermerk</li>
         <li><b>Geen verplichting</b> · u bestelt alleen als u dat wilt</li>
       </ul>
-      <div class="btns"><a class="btn" href="/nl/bestellen?package=preview">Vraag mijn gratis filmpje</a></div>
+      <div class="btns"><a class="btn" href="/nl/gratis-beeld#ask">Vraag mijn gratis filmpje</a></div>
       <p>Vandaag maken we video's van percelen in Vlaanderen en in heel Nederland. In Wallonië en Brussel maakten we er nog geen: daar kijken we het perceel eerst na, en u betaalt niets als het niet lukt.</p>
     </aside>
   </div>
 </section>
 <div class="final">
   <img data-ex="zwalm" src="/img/ex/zwalm-1280.jpg" srcset="/img/ex/zwalm-640.jpg 640w, /img/ex/zwalm-960.jpg 960w, /img/ex/zwalm-1280.jpg 1280w, /img/ex/zwalm-1920.jpg 1920w, /img/ex/zwalm-2560.jpg 2560w, /img/ex/zwalm-3200.jpg 3200w" sizes="(max-width:760px) 230vw, 100vw" alt="" width="1280" height="720" loading="lazy">
-  <div class="wrap"><h2>Uw grond of woning,<br><i>van boven gezien</i>.</h2><p>Stuur ons het adres of het perceelnummer. We kijken het binnen enkele uren na en u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><div class="btns"><a class="btn" href="/nl/bestellen?package=land">Bestel een video · $99</a><a class="btn ghost" href="/nl/bestellen?package=preview">Vraag een gratis filmpje</a></div><p style="font-size:15px;margin-top:16px">Prijs in Amerikaanse dollar; uw bank rekent om naar euro.</p></div>
+  <div class="wrap"><h2>Uw grond of woning,<br><i>van boven gezien</i>.</h2><p>Stuur ons het adres of het perceelnummer. We kijken het binnen enkele uren na en u betaalt pas nadat we bevestigd hebben dat we de video kunnen maken.</p><div class="btns"><a class="btn" href="/nl/bestellen?package=land">Bestel een video · $99</a><a class="btn ghost" href="/nl/gratis-beeld#ask">Vraag een gratis filmpje</a></div><p style="font-size:15px;margin-top:16px">Prijs in Amerikaanse dollar; uw bank rekent om naar euro.</p></div>
 </div>
 </main>
 <footer><div class="wrap">
@@ -105,6 +120,6 @@
 </div></footer>
 <script src="/js/source.js" defer></script>
 <script src="/js/count.js" defer></script>
-
+<script src="/js/still.js" defer></script>
 </body>
 </html>

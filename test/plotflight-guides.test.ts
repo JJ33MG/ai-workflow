@@ -42,7 +42,7 @@ describe("the guides and the Europe pages", () => {
     for (const [p, h] of Object.entries(pages)) {
       const nl = NL.includes(p), prose = /<div class="prose">([\s\S]*?)<aside/.exec(h)![1];
       if (p !== "/guides") expect(text(prose).split(" ").length, p).toBeGreaterThan(700);
-      expect(main(h), p).toContain(nl ? 'href="/nl/bestellen?package=preview"' : 'href="/free-preview"'); expect(main(h), p).toContain(nl ? 'href="/nl/bestellen?package=land"' : 'href="/order?package=land"');
+      expect(main(h), p).toContain(nl ? 'href="/nl/gratis-beeld#ask"' : 'href="/free-preview"'); expect(main(h), p).toContain(nl ? 'href="/nl/bestellen?package=land"' : 'href="/order?package=land"');
       for (const s of text(prose.split(/<h2>(?:Sources|Bronnen)/)[0]).split(/(?<=[.?!]) /).filter((x) => x.length > 70)) { expect(sentences.get(s), `${p}: ${s}`).toBeUndefined(); sentences.set(s, p); }
     }
   });

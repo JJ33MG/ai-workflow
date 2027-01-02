@@ -87,7 +87,7 @@ for (const [s, e] of Object.entries(FNL)) for (const k of ['wide', 'tall']) if (
 
 export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG }) {
   const page = (path, meta, body, opts) => basePage(path, { image: IMAGES[HERO_NL].og, ...meta, lang: 'nl', header, footer, date: meta.date ?? DATE }, body, opts);
-  const order = (pkg) => `/nl/bestellen?package=${pkg}`;
+  const order = (pkg) => (pkg === 'preview' ? '/nl/gratis-beeld#ask' : `/nl/bestellen?package=${pkg}`);
   const previewBtn = `<a class="btn ghost" href="${order('preview')}">Vraag een gratis filmpje</a>`;
   const landBtn = `<a class="btn" href="${order('land')}">Bestel een video · ${money(LAND)}</a>`;
   const altOf = (s) => `Luchtbeeld in 3D van ${EXNL[s].noun}, met de perceelgrens als lichte lijn`;
@@ -143,7 +143,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
   <div class="copy"><div class="wrap">
     <h1>Uw grond of woning<br>van boven.<br><i>Per mail, 24&nbsp;uur na&nbsp;betaling.</i></h1>
     <div class="side"><span class="fast">Geen drone · geen plaatsbezoek</span>Een foto vanaf de straat toont gras. Onze 3D-video toont waar de grens loopt, hoe het terrein ligt en welke weg erlangs gaat. Met een feitenfiche waarop bij elk feit de bron staat.
-      <div class="btns"><a class="btn" href="/nl/gratis-beeld">Eerst uw eigen perceel zien · gratis</a><a class="btn ghost" href="${order('land')}">Bestel een video · ${money(LAND)}</a></div>
+      <div class="btns"><a class="btn" href="/nl/gratis-beeld#ask">Eerst uw eigen perceel zien · gratis</a><a class="btn ghost" href="${order('land')}">Bestel een video · ${money(LAND)}</a></div>
       <p class="sub">Vlaanderen en Nederland · u betaalt pas na onze controle · prijs in Amerikaanse dollar${IF(`<br>Verkoopt u een huis? <a href="${HOUSE_PAGES.nl}">Wij tonen het ook van binnen</a>, met uw foto's`)}</p></div>
   </div></div>
 </div>
@@ -388,6 +388,19 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
     ['Mag ik het filmpje in mijn advertentie zetten?', 'Nee, er staat een watermerk op en het dient alleen om te kijken of u wilt bestellen. Beelden zonder watermerk zitten in het beeldpakket.'],
     ['Wat gebeurt er met mijn adres en e-mail?', 'We gebruiken ze alleen voor deze aanvraag. In de <a href="/nl/privacy">privacyverklaring</a> staat hoelang we ze bewaren.'],
   ];
+  const stillForm = `<div id="ask" class="ask">
+      <h2>Vraag uw gratis filmpje</h2>
+      <div id="still-status" class="status" role="status" aria-live="polite" hidden></div>
+      <form id="still-form" class="form" novalidate data-lang="nl" data-api="${SITE.orderApi}" data-email="${SITE.email}">
+        <div class="full"><label for="s-email">Uw e-mail</label><input id="s-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+        <div class="full"><label for="s-address">Adres of perceelnummer</label><input id="s-address" name="address" required maxlength="300" placeholder="Straat en nummer, of het perceelnummer"></div>
+        <div><label for="s-county">Gemeente</label><input id="s-county" name="county" required maxlength="120" placeholder="bv. Zwalm"></div>
+        <div><label for="s-country">Land</label><select id="s-country" name="country" required><option value="Belgium">België</option><option value="Netherlands">Nederland</option></select></div>
+        <div class="hp" aria-hidden="true"><label for="s-web">Laat dit leeg</label><input id="s-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="full submitrow"><button class="btn" type="submit" id="s-submit">Stuur mijn gratis filmpje</button><span class="total">Gratis · per mail binnen 24 uur</span></div>
+        <div class="full"><p class="hint">We gebruiken uw e-mail en adres alleen voor deze aanvraag; lees de <a href="/nl/privacy">privacyverklaring</a>. Lukt het formulier niet? Mail naar <span style="user-select:all;color:var(--sand)">${SITE.email}</span>.</p></div>
+      </form>
+      </div>`;
   const pvBtn = `<div class="btns"><a class="btn" href="${order('preview')}">Vraag mijn gratis filmpje</a></div>`;
   page('/nl/gratis-beeld', {
     title: `Gratis filmpje van uw grond of woning — ${SITE.name}`,
@@ -396,6 +409,8 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
   }, `${phead({ crumb: 'Gratis filmpje', eyebrow: 'Gratis filmpje', h1: 'Zie eerst <i>uw eigen</i> perceel.', lede: 'Grond of een woning: stuur ons het adres of het perceelnummer. Binnen 24 uur krijgt u per mail een filmpje van 6 seconden van boven, waarin de officiële grens zichzelf tekent, en één beeld. Gratis.', art: 'beemster' })}
 <section style="padding-top:30px">
   <div class="wrap two">
+    <div>
+      ${stillForm}
     <div class="prose">
       <figure style="margin:0 0 34px">
         <video controls autoplay muted loop playsinline preload="none" poster="/img/gratis-beeld-1280.jpg" width="1280" height="720" style="width:100%;height:auto;display:block" aria-label="Voorbeeld van een gratis filmpje: landbouwgrond in Zwalm terwijl de perceelgrens getekend wordt, met een watermerk"><source src="/film/gratis-beeld.mp4" type="video/mp4"></video>
@@ -414,13 +429,14 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
       <p>De volledige video voegt de vlucht, de belangrijkste feiten en de fiche met bronnen toe. Bekijk <a href="/nl#voorbeelden">de voorbeelden</a> of <a href="/nl#prijzen">de prijzen</a>.</p>
       <h2>Zo vraagt u het aan</h2>
       <ol>
-        <li>Open het formulier. "Gratis filmpje en beeld" is al gekozen.</li>
-        <li>Vul het adres of het perceelnummer in, de gemeente en uw e-mail.</li>
+        <li>Vul hierboven uw e-mail, het adres of het perceelnummer en de gemeente in.</li>
+        <li>U krijgt meteen een bevestiging per mail.</li>
         <li>Binnen 24 uur mailen we u het filmpje en het beeld. Volstaan de openbare gegevens niet, dan zeggen we dat.</li>
       </ol>
       <p>We maken hooguit ${P.preview.perDay} gratis filmpjes per dag. Zijn ze op, dan zegt het formulier dat en kunt u het de volgende dag opnieuw proberen.</p>
       <h2>Vragen</h2>
       ${pvFaq.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}
+    </div>
     </div>
     <aside class="aside">
       <h3>Kort</h3>
@@ -435,7 +451,7 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
     </aside>
   </div>
 </section>
-${finalCta('zwalm')}`);
+${finalCta('zwalm')}`, { scripts: '<script src="/js/still.js" defer></script>' });
 
   // ---------- the house film (only while it is live) ----------
   if (houseLive) {
