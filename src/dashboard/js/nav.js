@@ -80,6 +80,12 @@ function topItem(g) {
   return box;
 }
 
+/** On a phone the row is wider than the screen: the open page must be in view. */
+function centreTab() {
+  const box = $("subnav"), on = box?.querySelector('[aria-current="true"]');
+  if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+}
+
 /** The tabs above a page of Video's or Proeven: its sibling pages. */
 function renderSubnav(section) {
   const box = $("subnav");
@@ -94,6 +100,7 @@ function renderSubnav(section) {
       h("button", { type: "button", class: "subnav-btn", "aria-current": String(!i.target && i.section === section), onclick: () => go(i) }, i.label),
     ),
   );
+  centreTab();
 }
 
 /** Marks the top item that holds the open page, and keeps its list open in the sidebar. */
@@ -112,6 +119,8 @@ export function initNav() {
   model = menuModel(sectionIds(), ownLabel);
   $("nav").replaceChildren(...model.map(topItem));
   window.addEventListener("section", (e) => markCurrent(e.detail));
+  // The first page is chosen while the dashboard is still hidden, so without a width.
+  if ($("subnav")) new ResizeObserver(centreTab).observe($("subnav"));
   // a tap outside an open sheet closes it (phone)
   document.addEventListener("click", (e) => {
     if (phone() && !e.target.closest?.(".nav-group-box")) closeSheets();

@@ -1,0 +1,32 @@
+/* Beleggen and Vastgoed (Jarne, 2 Jan): one answer, tabs, plain rows. Phone first. */
+.calm { max-width: 860px; } /* on a wide screen the number stays close to its name */
+.calm .calm-answer { display: grid; gap: 8px; justify-items: start; }
+.calm .calm-page { font-size: 15px; color: var(--text-2); margin: 0; }
+.calm .calm-now { font-family: var(--display); font-size: 26px; line-height: 1.2; font-weight: 600; color: var(--text); text-wrap: balance; margin: 0; }
+.calm .calm-answer > .btn { min-height: 44px; margin: 6px 0 0; }
+.calm .calm-answer > p { margin: 0; max-width: 65ch; }
+.calm .calm-note { font-size: 13px; }
+.calm-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--glass); }
+.calm-tabs button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-2); font: 600 14px var(--font); cursor: pointer; white-space: nowrap; }
+.calm-tabs button:hover { color: var(--text); }
+.calm-tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.calm-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.calm .calm-block > h2 { margin-bottom: 4px; }
+.calm .calm-block > p { max-width: 65ch; }
+.calm-rows { margin-top: 8px; }
+.calm .calm-row { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; margin: 0; }
+.calm .calm-row::before { display: none; }
+.calm .calm-rows > .calm-row:first-child { border-top: 0; }
+.calm .calm-row > summary { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 0 10px 22px; border-radius: 0; }
+.calm .calm-row > summary::before { left: 4px; top: 50%; margin-top: -5px; }
+.calm .calm-row-text { display: grid; gap: 2px; min-width: 0; }
+.calm .calm-row .fold-title { font-family: var(--font); font-size: 16px; font-weight: 600; color: var(--text); }
+.calm .calm-row .fold-sub { font-size: 14px; line-height: 1.4; }
+.calm .calm-row-right { flex: none; text-align: right; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.calm-score { display: grid; justify-items: end; gap: 4px; }
+.calm-score strong { font-size: 18px; color: var(--text); line-height: 1; }
+.calm-bar { display: block; width: 56px; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.calm-bar > span { display: block; height: 100%; background: var(--accent); }
+.calm .calm-row > .fold-body { padding: 4px 0 18px 22px; border-top: 0; }
+.calm .calm-row > .fold-body > p { margin: 8px 0; max-width: 68ch; }
+@media (max-width: 480px) { .calm .panel { padding: 16px; } .calm .calm-now { font-size: 23px; } .calm .calm-row .calm-row > .fold-body { padding-left: 8px; } }
