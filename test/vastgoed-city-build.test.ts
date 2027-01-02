@@ -20,6 +20,19 @@ describe("building a city", () => {
     expect(buildCity(first, raw({ rent_m2_month: v(48) }), rates, "x").city.facts.rent_m2_month!.url2 ?? null).toBeNull();
     expect(buildCity(raw({ rent_m2_month: v(null) }), c, rates, "x").city.facts.rent_m2_month!.value).toBe(12);
   });
+  it("says the period in Dutch", () => { expect(buildCity(raw({ price_m2: v(8000, { period: "2026-Q3 on 2025-Q3 (census)" }) }), undefined, rates, "x").city.facts.price_m2!.period).toBe("2026-Q3 tegenover 2025-Q3 (volkstelling)");
+    const said = (period: string) => buildCity(raw({ price_m2: v(8000, { period }) }), undefined, rates, "x").city.facts.price_m2!.period;
+    expect(said("2026 (month unclear)")).toBe("2026 (datum niet zeker)"); expect(said("calculated 2024-2026, date not clear")).toBe("2024 (datum niet zeker)"); expect(said("date not shown")).toBe("(datum niet zeker)"); expect(said("2026-09 on a year before")).toBe("2026-09 tegenover een jaar eerder");
+  });
+  it("keeps empty homes of a census apart from homes that find no tenant", () => {
+    const g = (note: string) => buildCity(raw({ vacancy_pct: v(21, { unit: "%", currency: null, note }) }), undefined, rates, "x").city.facts;
+    expect(g("Census share of unoccupied homes, not rental vacancy.")).toMatchObject({ empty_homes_pct: { value: 21 } }); expect(g("Empty dwellings in the whole county").vacancy_pct).toBeUndefined();
+    expect(g("Share of rental homes without a tenant")).toMatchObject({ vacancy_pct: { value: 21 } });
+  });
+  it("takes the newest income when the second look found a later year", () => {
+    const g = (period: string, value: number) => raw({ income_per_head: v(value, { currency: "GBP", period, url: `https://x${period}.uk/a` }) });
+    expect(buildCity(g("2020", 13_952), g("2023", 16_823), rates, "x").city.facts.income_per_head).toMatchObject({ value: 21_029, period: "2023", value2: null });
+  });
   it("marks a number nobody opened", () => { expect(buildCity(raw({ price_m2: v(8000, { seen: "snippet" }) }), undefined, rates, "x").city.facts.price_m2!.note).toMatch(/pagina niet geopend/); });
   it("uses income, and never Irish output per head", () => {
     const f = regionFacts("Dublin", "IE061", { pop: {}, emp: {}, gdp: { "2024": 120_000 }, inc: { "2018": 21_100, "2023": 28_100 }, incRegion: "Eastern and Midland" }, { gdp: { "2024": 100_000 } }, "2027-01-02");

@@ -11,9 +11,9 @@ export function cityNum(c: City, k: string): number | null {
   const two = f.value2 == null || factProblem(k, { ...f, value: f.value2 }) ? f.value : f.value2;
   return LOW.has(k) ? Math.min(f.value, two) : HIGH.has(k) ? Math.max(f.value, two) : f.value;
 }
-/** The lowest of what sources report and of rent against price; `own` when only our own sum exists. */
+/** The lowest of what sources report and of rent against price (the first figure of each: sold with registered, asking with asking); `own` when only our own sum exists. */
 export function cityYield(c: City): { gross: number; own: boolean } | null {
-  const said = cityNum(c, "gross_yield_pct"), price = cityNum(c, "price_m2"), rent = cityNum(c, "rent_m2_month"), sum = price && rent ? (rent * 1200) / price : null;
+  const said = cityNum(c, "gross_yield_pct"), first = (k: string) => { const f = c.facts[k]; return f && !factProblem(k, f) ? f.value : null; }, price = first("price_m2"), signed = c.facts.rent_m2_month?.basis === "transaction" && c.facts.price_m2?.basis === "asking", rent = (signed ? c.facts.rent_m2_month!.value2 : null) ?? first("rent_m2_month"), sum = price && rent ? (rent * 1200) / price : null;
   if (said == null && sum == null) return null;
   return { gross: Math.min(said ?? Infinity, sum ?? Infinity), own: said == null };
 }
@@ -81,8 +81,10 @@ export function scoreCity(c: City, land: Country) {
   const got = categories.filter((x) => x.points != null), knownPct = got.reduce((s, x) => s + x.weight * x.known, 0), enough = knownPct >= MIN_KNOWN && net != null;
   const score = enough ? (got.reduce((s, x) => s + x.points!, 0) / got.reduce((s, x) => s + x.weight, 0)) * 100 : null;
   // A number only seen in a list of search results was never read on the page itself.
+  // One site saying what homes earn is not enough: a second site, or rent against price, has to agree.
+  const has = (k: string) => cityNum(c, k) != null, rentTwice = twice(c.facts.gross_yield_pct) || (has("price_m2") && has("rent_m2_month") && (has("gross_yield_pct") || (twice(c.facts.price_m2) && twice(c.facts.rent_m2_month))));
   const sure = ["price_m2", "rent_m2_month"].every((k) => twice(c.facts[k]) && !c.facts[k]!.note?.includes(UNREAD));
-  const confidence: Confidence = !enough ? "Insufficient" : knownPct >= 90 && sure && from.confidence !== "Low" ? "High" : knownPct >= 80 ? "Medium" : "Low";
+  const confidence: Confidence = !enough ? "Insufficient" : knownPct >= 90 && sure && from.confidence !== "Low" ? "High" : knownPct >= 80 && rentTwice ? "Medium" : "Low";
   const at = (id: Category) => { const x = categories.find((k) => k.id === id)!; return (x.points ?? 0) / x.weight; }, weak = got.filter((x) => x.points! / x.weight < 0.25).length;
   const verdict: Verdict = land.flags.some((x) => x.kind === "stop") ? "Reject" : score == null ? "Requires further research"
     : score >= 65 && weak === 0 && confidence === "High" && (["rent", "financing", "risk", "exit"] as const).every((k) => at(k) >= 0.4) ? "Strong investment candidate"
@@ -94,5 +96,7 @@ export function scoreCity(c: City, land: Country) {
 export type ScoredCity = ReturnType<typeof scoreCity>;
 export function rankCities(list: City[], lands: Country[]) {
   const by = new Map(lands.map((l) => [l.iso, l])), all = list.filter((c) => by.has(c.iso)).map((c) => scoreCity(c, by.get(c.iso)!));
-  return { ranked: all.filter((x) => x.score != null).sort((a, b) => b.score! - a.score!), unknown: all.filter((x) => x.score == null) };
+  const best = (l: ScoredCity[]) => l.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), sure = (x: ScoredCity) => x.score != null && x.confidence !== "Low";
+  // A high score on thin numbers never leads the list.
+  return { ranked: best(all.filter(sure)), unknown: best(all.filter((x) => !sure(x))) };
 }

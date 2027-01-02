@@ -12,6 +12,9 @@ const site = (u?: string | null) => { try { return new URL(u ?? "").hostname.rep
 const round = (x: number) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 100) / 100);
 const UNIT: Record<string, string> = { price_m2: "euro per m²", price_cheap_area_m2: "euro per m²", price_dear_area_m2: "euro per m²", rent_m2_month: "euro per m² per maand", gdp_per_head: "euro per inwoner", income_per_head: "euro per inwoner" };
 
+const WORDS: [RegExp, string][] = [[/\ba year before\b/gi, "een jaar eerder"], [/\blast year\b/gi, "vorig jaar"], [/\blast 12 months\b/gi, "laatste 12 maanden"], [/\b(edition|list|listing snapshot)\b|\(\s*(listing snapshot|edition)\s*\)/gi, ""], [/\(provisional\)/gi, "(voorlopig)"], [/\bbulletin of\b|\bstats of\b/gi, "cijfers van"], [/\bon\b/gi, "tegenover"], [/\bvs\.?(?=\s)/gi, "tegenover"], [/\bto\b/gi, "tot"], [/\band\b/gi, "en"], [/\bcensus\b/gi, "volkstelling"], [/\bundated\b/gi, "zonder datum"], [/\bunknown\b/gi, "onbekend"], [/\bsummer\b/gi, "zomer"], [/\bspring\b/gi, "voorjaar"], [/\bautumn\b/gi, "najaar"], [/\byear\b/gi, "jaar"], [/\bstart of\b/gi, "begin"], [/\bend\b/gi, "eind"], [/\bof\b/gi, "van"]];
+/** A date the source does not give is said as such, with the year when one stands there. */
+const dutch = (s: string) => (/not (clear|shown|certain)|unclear|undated/i.test(s) ? `${s.match(/20\d\d(-\d\d(?!\d)|-Q\d)?/)?.[0] ?? ""} (datum niet zeker)`.trim() : WORDS.reduce((a, [r, w]) => a.replace(r, w), s).replace(/\(\s*\)/g, "").trim());
 function toFact(field: string, r: RawFact | null | undefined, accessed: string, rates: Record<string, number>): { fact?: Fact; why?: string } {
   if (!r || r.value == null) return {};
   const money = MONEY.has(field), cur = money ? r.currency || "EUR" : "EUR", rate = rates[cur];
@@ -19,7 +22,7 @@ function toFact(field: string, r: RawFact | null | undefined, accessed: string, 
   const conv = (x: number) => round(x / rate), note = [r.nl || null, cur !== "EUR" ? `In eigen munt: ${r.value.toLocaleString("nl-BE")} ${cur}.` : null, r.basis === "asking" ? "Vraagprijs, geen verkoopprijs." : null, r.seen === "snippet" ? UNREAD : null].filter(Boolean).join(" ");
   const unit = field === "price_median_sold" ? (/home/i.test(r.unit ?? "") ? "euro per woning" : "euro per m²") : UNIT[field] ?? r.unit ?? "";
   const two = r.value2 != null && site(r.url2) && site(r.url2) !== site(r.url);
-  const fact: Fact = { value: conv(r.value), unit, period: String(r.period ?? ""), publisher: r.publisher ?? site(r.url), url: r.url ?? "", accessed, kind: "verified", url2: two ? r.url2 : null, value2: two ? conv(r.value2!) : null, basis: r.basis ?? null, scope: r.scope ?? null, note: note || null };
+  const fact: Fact = { value: conv(r.value), unit, period: dutch(String(r.period ?? "")), publisher: r.publisher ?? site(r.url), url: r.url ?? "", accessed, kind: "verified", url2: two ? r.url2 : null, value2: two ? conv(r.value2!) : null, basis: r.basis ?? null, scope: r.scope ?? null, note: note || null };
   const bad = factProblem(field, fact);
   return bad ? { why: bad } : { fact };
 }
@@ -29,6 +32,8 @@ export function buildCity(raw: RawCity, check: RawCity | undefined, rates: Recor
   for (const field of new Set([...Object.keys(raw.facts), ...Object.keys(check?.facts ?? {})])) {
     const a = toFact(field, raw.facts[field], raw.researched, rates), b = toFact(field, check?.facts[field], check?.researched ?? "", rates);
     for (const x of [a, b]) if (x.why) dropped.push(`${raw.id}.${field}: ${x.why}`);
+    // Two years of income are not two sources for one number: the newest counts.
+    if (field === "income_per_head" && a.fact && b.fact && a.fact.period.slice(0, 4) !== b.fact.period.slice(0, 4)) { if (b.fact.period > a.fact.period) a.fact = b.fact; b.fact = undefined; }
     const one = a.fact ?? b.fact;
     if (!one) continue;
     const f = { ...one };
@@ -37,7 +42,9 @@ export function buildCity(raw: RawCity, check: RawCity | undefined, rates: Recor
       // Three numbers can be on the table: the one worst for him stays in sight as the second.
       if (f.value2 == null || worst(f.value2, b.fact.value) === b.fact.value) { f.value2 = b.fact.value; f.url2 = b.fact.url; }
     }
-    facts[field] = f;
+    // A census counts holiday homes and ruins too: that says nothing about finding a tenant.
+    const empty = field === "vacancy_pct" && [raw, check].some((x) => /census|not rental vacancy|unoccupied|empty (homes|dwellings|of)/i.test(`${x?.facts[field]?.note} ${x?.facts[field]?.period}`));
+    facts[empty ? "empty_homes_pct" : field] = f;
   }
   for (const [k, t] of Object.entries(raw.texts ?? {})) if (t?.text) texts[k] = { text: t.nl || t.text, url: t.url || null, url2: t.url2 ?? null, publisher: t.publisher ?? null, asOf: t.asOf ?? null };
   return { city: { id: raw.id, iso: raw.iso, name, facts, texts, gaps: [...raw.gaps, ...(check?.gaps ?? [])] }, dropped };

@@ -25,6 +25,20 @@ describe.skipIf(!url)("the estate agent's memory", () => {
     expect(c).toHaveLength(40);
     for (const x of c) for (const f of Object.values(x.facts)) expect(f!.url).toMatch(/^https?:\/\//);
   });
+  it("takes the cities in once, apart from the countries", async () => {
+    expect(await A.seedCities()).toBeGreaterThan(500); expect(await A.seedCities()).toBe(0);
+    const c = await A.estateCities(); expect(c.length).toBeGreaterThan(40);
+    for (const x of c) for (const f of Object.values(x.facts)) expect(f!.url).toMatch(/^https?:\/\//);
+    expect((await A.estateCountries()).every((l) => !Object.keys(l.facts).includes("rent_m2_month"))).toBe(true);
+    await A.seed(); const v = await A.estateView(now); expect(v.cityRank.length + v.cityUnknown.length).toBe(c.length); expect(v.names["PL:lodz"]).toBe("Łódź");
+  });
+  it("looks a city's number up twice, and takes another one next", async () => {
+    await A.seed(); await A.seedCities(); const seen: string[] = [];
+    const r = await A.cityRound({}, deps({ value: 11, url: "https://a.eu/x" }, { value: 11.5, url: "https://b.eu/y" }, seen), now) as { city: string; field: string; verdict: string };
+    expect(r.verdict).toBe("confirmed"); expect(seen[0]).toMatch(/a city in /);
+    const f = (await A.estateCities()).find((c) => c.id === r.city)!.facts[r.field]; expect(f).toMatchObject({ value: 11, url2: "https://b.eu/y" });
+    expect(await A.cityRound({}, deps(null, null), now)).not.toMatchObject({ city: r.city, field: r.field });
+  });
   it("adds and never overwrites: the old number stays, the newest counts", async () => {
     await A.addFacts([{ place: "PL", field: "cgt_pct", fact: fact(19) }], "onderzoek");
     expect(await A.addFacts([{ place: "PL", field: "cgt_pct", fact: fact(19, { accessed: "2027-01-09" }) }], "agent")).toBe(0);
