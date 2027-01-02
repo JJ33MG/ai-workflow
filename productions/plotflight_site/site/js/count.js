@@ -21,6 +21,6 @@
       if (++seen >= 10) { clearInterval(timer); count('stay_10s'); }
     }, 1000);
   }
-  document.addEventListener('play', function (e) { if (e.target && e.target.tagName === 'VIDEO') count('play'); }, true);
+  document.addEventListener('play', function (e) { if (e.target && e.target.tagName === 'VIDEO' && !e.target.autoplay) count('play'); }, true);
   document.addEventListener('input', function (e) { if (e.target && e.target.form && /^(order|still)-form$/.test(e.target.form.id)) count('form_start'); }, true);
 })();

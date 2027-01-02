@@ -209,7 +209,7 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler, opt
     if (check.order.package === "preview") {
       const day = new Date().toISOString().slice(0, 10);
       const today = (await plotflightOrders()).filter((x) => x.package === "preview" && x.at.slice(0, 10) === day && !/@example\.com$/i.test(x.email)).length;
-      if (today >= PREVIEWS_PER_DAY) { res.status(429).json({ ok: false, error: nl ? "De gratis beelden van vandaag zijn op. Probeer het morgen opnieuw, of bestel de video: u betaalt pas nadat we bevestigd hebben dat we hem kunnen maken." : "Today's free previews are taken. Please try again tomorrow, or order the video: you only pay once we confirm we can make it." }); return; }
+      if (today >= PREVIEWS_PER_DAY) { res.status(429).json({ ok: false, error: nl ? "De gratis filmpjes van vandaag zijn op. Probeer het morgen opnieuw, of bestel de video: u betaalt pas nadat we bevestigd hebben dat we hem kunnen maken." : "Today's free previews are taken. Please try again tomorrow, or order the video: you only pay once we confirm we can make it." }); return; }
     }
     const order: StoredOrder = { ...check.order, id: `pf_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), status: /@plotflight\.com$/i.test(check.order.email) ? "test" : "new" };
     // The secret to add photos to this one order; null when the server cannot keep photos now (then the page asks for a link).

@@ -38,7 +38,7 @@ def query(a):
     return ''.join(f'&{k}={v}' for k, v in q.items())
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('scene', help='slug of a kept scene (out dir name) or a build directory'); ap.add_argument('out')
     ap.add_argument('--size', default='3200x1800')
@@ -55,13 +55,22 @@ def main():
     for k, v in photo_grade.DEFAULTS.items():
         if not isinstance(v, tuple):
             ap.add_argument('--' + k.replace('_', '-'), type=type(v), default=v)
-    a = ap.parse_args()
-    w, h = map(int, a.size.split('x'))
-    build = build_dir(a.scene)
+    return ap
+
+
+def prepare(build):
+    """The empty overlay and the environment the renderer needs."""
     if not os.path.exists(os.path.join(build, 'overlay.json')):
         json.dump({'loc': {'k': '', 't': '', 's': ''}, 'pin': '', 'cards': [], 'end': '', 'credit': []}, open(os.path.join(build, 'overlay.json'), 'w'))
     three = os.path.join(CACHE, 'three', 'node_modules', 'three')
-    env = dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip(), PF_THREE=three)
+    return dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip(), PF_THREE=three)
+
+
+def main():
+    a = parser().parse_args()
+    w, h = map(int, a.size.split('x'))
+    build = build_dir(a.scene)
+    env = prepare(build)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
         subprocess.run(['node', os.path.join(HERE, 'render.cjs'), 'stills', str(w), str(h), '0', td, build, query(a)], check=True, env=env)

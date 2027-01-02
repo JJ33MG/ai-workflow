@@ -1,4 +1,4 @@
-// PlotFlight: the short form for one free still (/free-preview). Email and address, and the county and state in the US.
+// PlotFlight: the short form for a free preview, a clip and a still (/free-preview). Email and address, and the county and state in the US.
 // Posts to the same address as an order, as package "preview"; the server checks the same things again.
 (function () {
   var form = document.getElementById('still-form');
@@ -44,7 +44,7 @@
         form.hidden = true;
         show('ok', 'Request received' + (res.j.id ? ' · ' + res.j.id : ''), [
           'We send a confirmation to ' + payload.email + ' (look in spam if it is not there in a few minutes).',
-          'We check the public map data for your property and email you the still within 24 hours. If the data is missing, we tell you. It is free.',
+          'We check the public map data for your property and email you the clip and the still within 24 hours. If the data is missing, we tell you. It is free.',
         ]);
       })
       .catch(function (err) {

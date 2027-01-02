@@ -68,14 +68,14 @@ const NAV = [['/nl#werkwijze', 'Werkwijze'], ['/nl#voorbeelden', 'Voorbeelden'],
 const header = (path) => `<header class="site-head"><div class="wrap">
   <a class="logo" href="/nl" aria-label="${SITE.name} startpagina"><i></i><span>${SITE.name}</span></a>
   <nav aria-label="Hoofdmenu">${NAV.map(([h, t]) => `<a class="nl" href="${h}">${t}</a>`).join('')}<a class="lang" href="/" hreflang="en" lang="en" aria-label="English">EN</a><a class="order" href="/nl/bestellen"${path === '/nl/bestellen' ? ' aria-current="page"' : ''}>Bestellen</a>
-  <details class="menu"><summary>Menu</summary><div class="drop">${[['/nl', 'Start'], ...NAV, ['/nl/bouwgrond-video', 'Bouwgrond'], ['/nl/landbouwgrond-video', 'Landbouwgrond'], ...GUIDES_NL.map((g) => [g.path, `Gids: ${g.nav.toLowerCase()}`]), ...(houseLive ? [[HOUSE_PAGES.nl, 'Woning']] : []), ['/nl/gratis-beeld', 'Gratis beeld'], ['/nl/bestellen', 'Bestellen']].map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</div></details></nav>
+  <details class="menu"><summary>Menu</summary><div class="drop">${[['/nl', 'Start'], ...NAV, ['/nl/bouwgrond-video', 'Bouwgrond'], ['/nl/landbouwgrond-video', 'Landbouwgrond'], ...GUIDES_NL.map((g) => [g.path, `Gids: ${g.nav.toLowerCase()}`]), ...(houseLive ? [[HOUSE_PAGES.nl, 'Woning']] : []), ['/nl/gratis-beeld', 'Gratis filmpje'], ['/nl/bestellen', 'Bestellen']].map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</div></details></nav>
 </div></header>`;
 const footer = () => `<footer><div class="wrap">
   <div class="fgrid">
     <div><a class="logo" href="/nl"><i></i><span>${SITE.name}</span></a>
       <p style="margin-top:14px;max-width:320px">3D-video's van grond en woningen, zonder drone, gemaakt van officiële openbare kaartgegevens. Binnen 24 uur na betaling per mail.${IF(' Woningen ook van binnen, met uw eigen foto\'s.')}</p>
       <p style="margin-top:14px"><a href="mailto:${SITE.email}">${SITE.email}</a></p></div>
-    <div><h4>Aanbod</h4><ul>${NAV.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}<li><a href="/nl/bestellen">Bestellen</a></li><li><a href="/nl/gratis-beeld">Gratis beeld</a></li></ul></div>
+    <div><h4>Aanbod</h4><ul>${NAV.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}<li><a href="/nl/bestellen">Bestellen</a></li><li><a href="/nl/gratis-beeld">Gratis filmpje</a></li></ul></div>
     <div><h4>${houseLive ? 'Grond en woningen' : 'Voor welke grond'}</h4><ul><li><a href="/nl/bouwgrond-video">Bouwgrond en bouwkavels</a></li><li><a href="/nl/landbouwgrond-video">Landbouwgrond</a></li>${IF(`<li><a href="${HOUSE_PAGES.nl}">Woningfilm, buiten en binnen</a></li>`)}</ul></div>
     <div><h4>Gidsen</h4><ul>${GUIDES_NL.map((g) => `<li><a href="${g.path}">${g.nav}</a></li>`).join('')}</ul></div>
     <div><h4>Meer zien</h4><ul><li><a href="/examples">Alle ${EXAMPLES.length} voorbeelden (Engels)</a></li></ul></div>
@@ -88,7 +88,7 @@ for (const [s, e] of Object.entries(FNL)) for (const k of ['wide', 'tall']) if (
 export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG }) {
   const page = (path, meta, body, opts) => basePage(path, { image: IMAGES[HERO_NL].og, ...meta, lang: 'nl', header, footer, date: meta.date ?? DATE }, body, opts);
   const order = (pkg) => `/nl/bestellen?package=${pkg}`;
-  const previewBtn = `<a class="btn ghost" href="${order('preview')}">Vraag één gratis beeld</a>`;
+  const previewBtn = `<a class="btn ghost" href="${order('preview')}">Vraag een gratis filmpje</a>`;
   const landBtn = `<a class="btn" href="${order('land')}">Bestel een video · ${money(LAND)}</a>`;
   const altOf = (s) => `Luchtbeeld in 3D van ${EXNL[s].noun}, met de perceelgrens als lichte lijn`;
   const film = (s, key = 'wide') => { const [src, w, h] = IMAGES[s].posterNl; return `<video data-ex="${s}" controls preload="none" playsinline poster="${src}" width="${w}" height="${h}" aria-label="${esc(`Video van ${EXNL[s].noun}, liggend 16:9`)}"><source src="${FNL[s][key]}" type="video/mp4"></video>`; };
@@ -210,7 +210,7 @@ ${['zwalm', 'tieltwinge', 'beemster'].map((s, i) => exSection(s, i)).join('\n')}
       <a class="card" href="/nl/bouwgrond-video"><h3>Makelaars en notarissen</h3><p>Een bouwgrond of bouwkavel waar op een gewone foto weinig aan te zien is.</p><span class="more">Video van bouwgrond →</span></a>
       <a class="card" href="/nl/landbouwgrond-video"><h3>Landbouwgrond</h3><p>De omtrek, de sloten en beken, de weg en de bestemming in één film.</p><span class="more">Video van landbouwgrond →</span></a>
       <a class="card" href="${order('land')}"><h3>Eigenaars</h3><p>U verkoopt zelf een perceel en wilt kopers tonen wat ze op een kaart niet zien.</p><span class="more">Bestel één video →</span></a>
-      <a class="card" href="/nl/gratis-beeld"><h3>Eerst proberen</h3><p>Eén beeld van uw eigen perceel, met watermerk. Gratis en zonder betaling.</p><span class="more">Gratis beeld →</span></a>
+      <a class="card" href="/nl/gratis-beeld"><h3>Eerst proberen</h3><p>Een filmpje van 6 seconden van uw eigen perceel, met watermerk. Gratis en zonder betaling.</p><span class="more">Gratis filmpje →</span></a>
     </div>
     <p style="margin-top:26px;color:var(--sand-2)">Verkoopt u zelf? Lees onze gidsen: ${GUIDES_NL.map((g) => `<a href="${g.path}" style="color:var(--gold)">${g.nav.toLowerCase()}</a>`).join(' en ')}.</p>
   </div>
@@ -254,7 +254,7 @@ ${finalCta(end)}`);
     desc: `Bouwgrond video voor makelaars en notarissen: het perceel in 3D, met grens, breedte aan de straat en bestemming. ${money(LAND)}, binnen 24 uur na betaling.`,
     h1: 'Video van <i>bouwgrond</i>.',
     lede: 'Een lege bouwgrond ziet er op een foto uit als gras. In onze 3D-video ziet een koper de perceelgrens, de breedte aan de straat, de hoogteverschillen en de buurt.',
-    examples: `<section class="tight"><div class="wrap"><p style="max-width:820px;padding:16px 18px;border-left:2px solid var(--gold);background:var(--earth);font-size:17px">We hebben nog geen eigen voorbeeld van een bouwgrond. Hieronder staat wat er het dichtst bij komt: een bebouwd perceel van 1.186 m² in een dorp in Vlaams-Brabant. Een bouwgrond maken we op dezelfde manier. Wilt u die van u eerst zien? <a href="/nl/gratis-beeld" style="color:var(--gold)">Vraag een gratis beeld</a>.</p></div></section>
+    examples: `<section class="tight"><div class="wrap"><p style="max-width:820px;padding:16px 18px;border-left:2px solid var(--gold);background:var(--earth);font-size:17px">We hebben nog geen eigen voorbeeld van een bouwgrond. Hieronder staat wat er het dichtst bij komt: een bebouwd perceel van 1.186 m² in een dorp in Vlaams-Brabant. Een bouwgrond maken we op dezelfde manier. Wilt u die van u eerst zien? <a href="/nl/gratis-beeld" style="color:var(--gold)">Vraag een gratis filmpje</a>.</p></div></section>
 ${exSection('tieltwinge', 0, 'film')}`,
     body: `<h2>Wat de koper <i>ziet</i>.</h2>
       <ul>
@@ -330,7 +330,7 @@ ${finalCta(g.end)}`);
     [PLAN.id, `Kantoorplan, ${PLAN.count} video's per maand: ${money(PLAN.price)} per maand`, PLAN.price, 'maand'],
     ...P.bundles.map((b) => [b.id, `Bundel van ${b.count} video's: ${money(b.price)}`, b.price, '']),
     ['custom', `Meer dan ${P.bundles.at(-1).count} video's: prijs op maat`, '', ''],
-    ['preview', 'Eén gratis beeld met watermerk', 0, ''],
+    ['preview', 'Gratis filmpje en beeld met watermerk', 0, ''],
   ];
   const roles = [['private_seller', 'Eigenaar, ik verkoop zelf'], ['agent', 'Makelaar of immokantoor'], ['notary', 'Notaris'], ['investor', 'Ontwikkelaar of belegger'], ['other', 'Iets anders']];
   const countries = [['Belgium', 'België (Vlaanderen)'], ['Netherlands', 'Nederland'], ['Other (tell us in the notes)', 'Ander land (zeg het bij de opmerkingen)']];
@@ -343,7 +343,7 @@ ${finalCta(g.end)}`);
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
-      ${ORDER_SAMPLE({ film: '/img/ex/zwalm-640.jpg', filmAlt: '3D-beeld van een landbouwperceel in Zwalm met de perceelgrens', filmUrl: '/nl#zwalm', filmCap: '<b>De film</b> · bekijk deze', sheet: '/img/fiche-zwalm.jpg', sheetSize: [911, 1288], sheetAlt: 'Feitenblad van hetzelfde perceel, met een kaart en de bron van elk feit', sheetUrl: FNL.zwalm.sheet, sheetCap: '<b>Het feitenblad</b> · open de pdf', free: 'Liever eerst uw eigen perceel zien? <a href="/nl/gratis-beeld">Vraag een gratis beeld</a>: binnen 24 uur per mail, zonder te betalen.', label: 'Wat u krijgt, getoond met een voorbeeld in Zwalm' })}
+      ${ORDER_SAMPLE({ film: '/img/ex/zwalm-640.jpg', filmAlt: '3D-beeld van een landbouwperceel in Zwalm met de perceelgrens', filmUrl: '/nl#zwalm', filmCap: '<b>De film</b> · bekijk deze', sheet: '/img/fiche-zwalm.jpg', sheetSize: [911, 1288], sheetAlt: 'Feitenblad van hetzelfde perceel, met een kaart en de bron van elk feit', sheetUrl: FNL.zwalm.sheet, sheetCap: '<b>Het feitenblad</b> · open de pdf', free: 'Liever eerst uw eigen perceel zien? <a href="/nl/gratis-beeld">Vraag een gratis filmpje</a>: binnen 24 uur per mail, zonder te betalen.', label: 'Wat u krijgt, getoond met een voorbeeld in Zwalm' })}
       <div id="order-status" class="status" role="status" aria-live="polite" hidden></div>
       <form id="order-form" class="form" novalidate data-lang="nl" data-api="${SITE.orderApi}" data-email="${SITE.email}">
         <div><label for="f-name">Naam</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
@@ -355,7 +355,7 @@ ${finalCta(g.end)}`);
         <div><label for="f-listing">Link naar de advertentie <small>(mag leeg${IF(', of een map met foto\'s')})</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="full"><label for="f-package">Pakket</label><select id="f-package" name="package" required>${packageGroups(options, 'Eén perceel of woning', 'Voor kantoren: meerdere video\'s')}</select>
           <div class="hint">${DOLLAR}</div>
-          <div class="hint" id="f-preview-note" hidden>Eén beeld van uw grond of woning van boven, met watermerk, binnen 24 uur per mail. Gratis, zonder betaling. Hooguit ${P.preview.perDay} per dag.</div></div>
+          <div class="hint" id="f-preview-note" hidden>Een filmpje van 6 seconden en één beeld van uw grond of woning van boven, met watermerk, binnen 24 uur per mail. Gratis, zonder betaling. Hooguit ${P.preview.perDay} per dag.</div></div>
 ${IF(`        ${houseLive && houseFields(true)}\n`)}        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="${KIT}" data-for="${P.kit.for.join(' ')}"><span><strong style="color:var(--sand)">Voeg het beeldpakket toe, +${money(KIT)}</strong>: ${KIT_TEXT}.</span></label></div>
         <div class="full"><label for="f-notes">Opmerkingen <small>(mag leeg)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Wat moeten we weten? Bijvoorbeeld de sterke punten, de toegangsweg of meer perceelnummers."></textarea></div>
         <div class="hp" aria-hidden="true"><label for="f-web">Laat dit leeg</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -374,7 +374,7 @@ ${IF(`        ${houseLive && houseFields(true)}\n`)}        <div class="full" id
 ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in de volgende stap; de film is er binnen ${HOUSE.hours} uur na betaling, zodra alle foto's binnen zijn</li>\n`)}        <li><b>Niet goed?</b> · zeg het binnen 14 dagen: opnieuw, of uw geld terug</li>
       </ul>
       <p>${COVER}</p>
-      <p>Twijfelt u nog? Vraag eerst een <a href="/nl/gratis-beeld">gratis beeld</a>.</p>
+      <p>Twijfelt u nog? Vraag eerst een <a href="/nl/gratis-beeld">gratis filmpje</a>.</p>
       <p>Lees ook onze <a href="/nl/voorwaarden">voorwaarden</a>.</p>
     </aside>
   </div>
@@ -383,29 +383,30 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
   // ---------- free still ----------
   const pvFaq = [
     ['Is het echt gratis?', 'Ja. U betaalt niets, maakt geen account en hoeft niets te bestellen.'],
-    ['Kan het ook voor een woning?', 'Ja. U ziet de woning van boven, op haar perceel, met de omtrek erop. Daken en bomen horen bij de luchtfoto, en het beeld toont niets van binnen.'],
+    ['Kan het ook voor een woning?', 'Ja. U ziet de woning van boven, op haar perceel, met de omtrek erop. Daken en bomen horen bij de luchtfoto, en het filmpje toont niets van binnen.'],
     ['Staan er gegevens over mijn perceel op?', 'Nee. U ziet uw grond of woning van boven en de omtrek. De feiten, zoals de breedte aan de weg en de bestemming, komen bij de volledige video en haar feitenfiche.'],
-    ['Mag ik het beeld in mijn advertentie zetten?', 'Nee, er staat een watermerk op en het dient alleen om te kijken of u wilt bestellen. Beelden zonder watermerk zitten in het beeldpakket.'],
+    ['Mag ik het filmpje in mijn advertentie zetten?', 'Nee, er staat een watermerk op en het dient alleen om te kijken of u wilt bestellen. Beelden zonder watermerk zitten in het beeldpakket.'],
     ['Wat gebeurt er met mijn adres en e-mail?', 'We gebruiken ze alleen voor deze aanvraag. In de <a href="/nl/privacy">privacyverklaring</a> staat hoelang we ze bewaren.'],
   ];
-  const pvBtn = `<div class="btns"><a class="btn" href="${order('preview')}">Vraag mijn gratis beeld</a></div>`;
+  const pvBtn = `<div class="btns"><a class="btn" href="${order('preview')}">Vraag mijn gratis filmpje</a></div>`;
   page('/nl/gratis-beeld', {
-    title: `Gratis luchtbeeld van uw grond of woning — ${SITE.name}`,
-    desc: 'Eén gratis beeld van uw eigen grond of woning van boven, met de officiële grens en een watermerk. Binnen 24 uur per mail, zonder betaling en zonder account.',
-    priority: 0.8, image: IMAGES.beemster.og, ld: [pageLd('/nl/gratis-beeld', 'Gratis beeld van uw perceel', 'Eén beeld van uw eigen perceel met watermerk, binnen 24 uur per mail.'), faqLd(pvFaq)],
-  }, `${phead({ crumb: 'Gratis beeld', eyebrow: 'Gratis beeld', h1: 'Zie eerst <i>uw eigen</i> perceel.', lede: 'Grond of een woning: stuur ons het adres of het perceelnummer. Binnen 24 uur krijgt u één beeld van boven per mail, met de officiële grens erop getekend. Gratis.', art: 'beemster' })}
+    title: `Gratis filmpje van uw grond of woning — ${SITE.name}`,
+    desc: 'Gratis filmpje van 6 seconden van uw eigen grond of woning van boven, met de officiële grens. Binnen 24 uur per mail, zonder betaling of account.',
+    priority: 0.8, image: IMAGES.beemster.og, ld: [pageLd('/nl/gratis-beeld', 'Gratis filmpje van uw perceel', 'Een filmpje van 6 seconden van uw eigen perceel met watermerk, binnen 24 uur per mail.'), faqLd(pvFaq)],
+  }, `${phead({ crumb: 'Gratis filmpje', eyebrow: 'Gratis filmpje', h1: 'Zie eerst <i>uw eigen</i> perceel.', lede: 'Grond of een woning: stuur ons het adres of het perceelnummer. Binnen 24 uur krijgt u per mail een filmpje van 6 seconden van boven, waarin de officiële grens zichzelf tekent, en één beeld. Gratis.', art: 'beemster' })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div class="prose">
       <figure style="margin:0 0 34px">
-        <img src="/img/gratis-beeld-1280.jpg" srcset="/img/gratis-beeld-780.jpg 780w, /img/gratis-beeld-1280.jpg 1280w, /img/gratis-beeld-1920.jpg 1920w" sizes="(max-width: 900px) 92vw, 760px" width="1920" height="1080" style="width:100%;height:auto;display:block" alt="Voorbeeld van een gratis beeld: landbouwgrond in Zwalm met de perceelgrens en een watermerk">
-        <figcaption style="margin-top:10px;font-size:14px;opacity:.75">Een voorbeeld: landbouwgrond in Zwalm, met het watermerk van het gratis beeld.</figcaption>
+        <video controls autoplay muted loop playsinline preload="none" poster="/img/gratis-beeld-1280.jpg" width="1280" height="720" style="width:100%;height:auto;display:block" aria-label="Voorbeeld van een gratis filmpje: landbouwgrond in Zwalm terwijl de perceelgrens getekend wordt, met een watermerk"><source src="/film/gratis-beeld.mp4" type="video/mp4"></video>
+        <figcaption style="margin-top:10px;font-size:14px;opacity:.75">Een voorbeeld: landbouwgrond in Zwalm, met het watermerk van het gratis filmpje.</figcaption>
       </figure>
       <h2 style="margin-top:0">Wat u krijgt</h2>
       <ul>
-        <li><strong>Eén beeld</strong> van uw grond of woning van boven, 1920×1080: de officiële luchtfoto op het gemeten terrein</li>
+        <li><strong>Een filmpje van 6 seconden</strong> rond uw grond of woning, van boven, 1280×720 en zonder geluid: de officiële luchtfoto op het gemeten terrein</li>
+        <li><strong>Eén beeld</strong> vanuit hetzelfde standpunt, 1920×1080</li>
         <li><strong>De omtrek</strong> volgens het kadasterplan</li>
-        <li><strong>Een watermerk van ${SITE.name}</strong>: het beeld is voor u, niet voor een advertentie</li>
+        <li><strong>Een watermerk van ${SITE.name}</strong>: filmpje en beeld zijn voor u, niet voor een advertentie</li>
       </ul>
       ${pvBtn}
       <h2>Wat het niet toont</h2>
@@ -413,11 +414,11 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
       <p>De volledige video voegt de vlucht, de belangrijkste feiten en de fiche met bronnen toe. Bekijk <a href="/nl#voorbeelden">de voorbeelden</a> of <a href="/nl#prijzen">de prijzen</a>.</p>
       <h2>Zo vraagt u het aan</h2>
       <ol>
-        <li>Open het formulier. "Eén gratis beeld" is al gekozen.</li>
+        <li>Open het formulier. "Gratis filmpje en beeld" is al gekozen.</li>
         <li>Vul het adres of het perceelnummer in, de gemeente en uw e-mail.</li>
-        <li>Binnen 24 uur mailen we u het beeld. Volstaan de openbare gegevens niet, dan zeggen we dat.</li>
+        <li>Binnen 24 uur mailen we u het filmpje en het beeld. Volstaan de openbare gegevens niet, dan zeggen we dat.</li>
       </ol>
-      <p>We maken hooguit ${P.preview.perDay} gratis beelden per dag. Zijn ze op, dan zegt het formulier dat en kunt u het de volgende dag opnieuw proberen.</p>
+      <p>We maken hooguit ${P.preview.perDay} gratis filmpjes per dag. Zijn ze op, dan zegt het formulier dat en kunt u het de volgende dag opnieuw proberen.</p>
       <h2>Vragen</h2>
       ${pvFaq.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}
     </div>
@@ -426,7 +427,7 @@ ${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in d
       <ul>
         <li><b>Prijs</b> · gratis, we vragen geen betaalgegevens</li>
         <li><b>Per mail</b> · binnen 24 uur</li>
-        <li><b>Eén beeld</b> · met uw perceelgrens en een watermerk</li>
+        <li><b>Filmpje van 6 seconden en één beeld</b> · met uw perceelgrens en een watermerk</li>
         <li><b>Geen verplichting</b> · u bestelt alleen als u dat wilt</li>
       </ul>
       ${pvBtn}
@@ -473,8 +474,8 @@ ${IF(`  <h2>2a. Woningfilm</h2>\n  <p>De woningfilm voegt een 3D-model van het h
   <p>U bestelt via het formulier. We kijken na of de openbare gegevens van het perceel er zijn en antwoorden per mail. Er is pas een overeenkomst als wij de bestelling bevestigen en u betaalt. De prijzen zijn die op de site op het moment van uw bestelling, in Amerikaanse dollar. Uw bank of kaartmaatschappij bepaalt de wisselkoers en eventuele kosten. De startprijzen gelden voor onze eerste 20 klanten. De video's van een bundel gebruikt u voor percelen naar keuze, één video per perceel. Het beeldpakket is er alleen bij een losse bestelling.</p>
   <h2>3a. Kantoorplan</h2>
   <p>Het kantoorplan kost ${money(PLAN.price)} per maand, vooraf betaald, en geeft ${PLAN.count} video's per betaalde maand, elk met feitenfiche en uw logo, elk binnen 24 uur nadat u het adres stuurde (na onze controle van het perceel). U kunt op elk moment opzeggen; het plan stopt dan op het einde van de betaalde maand, die van u blijft. Een begonnen maand betalen we niet terug, behalve volgens punt 5.</p>
-  <h2>3b. Gratis beeld</h2>
-  <p>Een gratis beeld is één beeld van uw perceel met watermerk, binnen 24 uur per mail. Het kost niets en verplicht u tot niets. We maken er een beperkt aantal per dag (${P.preview.perDay}) en kunnen een aanvraag weigeren als de openbare gegevens ontbreken. U mag het beeld alleen gebruiken om te beslissen of u wilt bestellen.</p>
+  <h2>3b. Gratis filmpje</h2>
+  <p>Het gratis voorproefje is een filmpje van ongeveer 6 seconden en één beeld van uw perceel, beide met watermerk, binnen 24 uur per mail. Het kost niets en verplicht u tot niets. We maken er een beperkt aantal per dag (${P.preview.perDay}) en kunnen een aanvraag weigeren als de openbare gegevens ontbreken. U mag ze alleen gebruiken om te beslissen of u wilt bestellen.</p>
   <h2>4. Levering</h2>
   <p>We leveren de video's en de fiche per mail (of met een downloadlink) binnen 24 uur nadat we de bestelling bevestigd en de betaling ontvangen hebben.${IF(` Een woningfilm met binnendeel volgt binnen ${HOUSE.hours} uur na de betaling, zodra alle foto's binnen zijn.`)} Loopt een levering vertraging op door iets waar wij niets aan kunnen doen, dan zeggen we u dat meteen en kunt u annuleren en alles terugkrijgen.</p>
   <h2>5. Opnieuw of geld terug</h2>

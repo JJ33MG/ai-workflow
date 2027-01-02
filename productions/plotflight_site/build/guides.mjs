@@ -294,7 +294,7 @@ ${table(['', 'Flanders', 'Netherlands', 'Elsewhere'], [
 <li>After a yes you pay ${money(LAND.price)} through a Stripe link. Prices are in US dollars; your bank converts them.</li>
 <li>Within 24 hours of payment you get the film in two formats and the fact sheet.</li>
 </ol>
-<p>Want to look before you decide? Ask for a <a href="/free-preview">free still of your own parcel</a>.</p>`,
+<p>Want to look before you decide? Ask for a <a href="/free-preview">free clip of your own parcel</a>.</p>`,
     faq: [
       ['Can you make a video of land in France, Spain or Portugal?', 'Perhaps. We have not made one there yet. Send the parcel and we check the public data first. You pay only if we can make it.'],
       ['Which language is the video in?', 'English or Dutch. Tell us in the notes which one you need.'],
@@ -418,7 +418,7 @@ export function buildGuides({ page, phead, finalCta, exampleBlock, kinds, faqLd,
         <li><b>Within 24 hours</b> · by email, after our check and your payment</li>
         <li><b>Not right?</b> · tell us within 14 days: we redo it, or you get your money back</li>
       </ul>
-      <div class="btns"><a class="btn" href="/free-preview">Get one free still</a><a class="btn ghost" href="/order?package=land">Order a land video</a></div>
+      <div class="btns"><a class="btn" href="/free-preview">Get a free clip</a><a class="btn ghost" href="/order?package=land">Order a land video</a></div>
       ${bottom}
     </aside>`;
 
@@ -467,7 +467,7 @@ ${finalCta(g.final)}`);
       <h2>How we <i>write these</i></h2>
       <p>A number or a rule from outside comes with a link to where we read it. If we could not check something, it is not here. We sell land videos, so we say so where it matters, and we name the cases where you need someone else: a surveyor, a notary, an attorney or a drone pilot. ${NOTE}</p>
     </div>
-    ${aside('Want to see your land?', '<li><b>Free still</b> · your own parcel from above, watermarked, no payment</li>', '<p><a href="/examples">Watch the examples</a></p>')}
+    ${aside('Want to see your land?', '<li><b>Free clip</b> · your own parcel from above, watermarked, no payment</li>', '<p><a href="/examples">Watch the examples</a></p>')}
   </div>
 </section>
 ${finalCta('gillespie')}`);

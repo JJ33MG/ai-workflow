@@ -145,7 +145,7 @@ describe("the order route for a Dutch order", () => {
     const day = new Date().toISOString();
     store.s[ORDERS_KEY] = Array.from({ length: PREVIEWS_PER_DAY }, (_, i) => ({ ...order({ package: "preview" }), id: `pf_${i}`, at: day, status: "new" }));
     const full = await post("/api/plotflight/orders", { ...body, package: "preview" });
-    expect(full.status).toBe(429); expect(full.j.error).toMatch(/gratis beelden/);
+    expect(full.status).toBe(429); expect(full.j.error).toMatch(/gratis filmpjes/);
     expect((await post("/api/plotflight/orders", { ...body, site: undefined, package: "preview" })).j.error).toMatch(/^Today's free previews are taken/);
   });
 });
@@ -214,7 +214,7 @@ describe("the Dutch pages", () => {
     expect(f).toContain(`data-price="${pf.KIT_PRICE}" data-for="${cfg.PRICING.kit.for.join(" ")}"`);
     const max = (n: string) => Number(new RegExp(`name="${n}"[^>]*maxlength="(\\d+)"`).exec(f)?.[1] ?? NaN);
     expect(max("name")).toBeLessThanOrEqual(120); expect(max("address")).toBeLessThanOrEqual(500); expect(max("county")).toBeLessThanOrEqual(120); expect(max("notes")).toBeLessThanOrEqual(2000);
-    expect(cfg.PRICING.preview.perDay).toBe(PREVIEWS_PER_DAY); expect(pages["/nl/gratis-beeld"]).toContain(`${PREVIEWS_PER_DAY} gratis beelden per dag`);
+    expect(cfg.PRICING.preview.perDay).toBe(PREVIEWS_PER_DAY); expect(pages["/nl/gratis-beeld"]).toContain(`${PREVIEWS_PER_DAY} gratis filmpjes per dag`);
   });
   it("every link, anchor, picture and package leads somewhere, also in the preview under /plotflight/", () => {
     for (const [p, h] of Object.entries(pages)) {
@@ -245,7 +245,7 @@ describe("the Dutch pages", () => {
     for (const u of dutch) { expect(all, u).toContain(u); if (u.endsWith(".pdf")) expect(existsSync(SITE + u), u).toBe(true); }
     for (const u of english) expect(all, u).not.toContain(u);
     for (const p of ["/", "/examples"]) { const h = read0(p)!; for (const u of dutch) expect(h, `${p} ${u}`).not.toContain(u); expect(h).not.toContain("-poster-nl.jpg"); }
-    for (const m of all.matchAll(/poster="([^"]+)"/g)) expect(m[1]).toMatch(/-poster-nl\.jpg$|^\/img\/house\/poster\.jpg$/);
+    for (const m of all.matchAll(/poster="([^"]+)"/g)) expect(m[1]).toMatch(/-poster-nl\.jpg$|^\/img\/house\/poster\.jpg$|^\/img\/gratis-beeld-1280\.jpg$/);
     expect(EXAMPLES_NL.tieltwinge.sheet).toBeNull();                                      // a home's sheet names its address
   });
   it("the home gives its municipality only", () => {

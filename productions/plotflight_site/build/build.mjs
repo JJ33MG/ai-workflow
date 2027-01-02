@@ -27,7 +27,7 @@ const minPer = perVideo(P.bundles[P.bundles.length - 1]);
 const INSIDE = byId('home_inside'); // only while houseLive
 const IF = (html) => (houseLive ? html : ''); // the house film: on the site only while it is live
 const previewHref = '/free-preview#ask'; // the short form itself (31 Dec): email and address, no package, no payment
-const previewBtn = `<a class="btn ghost" href="${previewHref}">Get one free still of your property</a>`;
+const previewBtn = `<a class="btn ghost" href="${previewHref}">Get a free clip of your property</a>`;
 const plainLine = 'Plain map flyovers exist elsewhere, but they come without the sourced fact sheet a buyer asks for.';
 
 // ---------- examples and their images ----------
@@ -235,7 +235,7 @@ const priceCols = (withLinks = true) => `<div class="cols">
     <div class="pr custom"><span>${P.custom.name}<small>${P.custom.detail}</small></span><span class="p"><b>Ask us</b>${withLinks ? `<a class="go" href="/order?package=${P.custom.id}">Ask</a>` : ''}</span></div>
   </div>
 </div>
-<div class="notes3"><div><b>Within 24 hours of payment</b>A drone shoot usually takes days or weeks to schedule. Your video and sheet arrive by email within 24 hours of payment, and you pay only once we confirm your parcel.${IF(` The house film with the inside takes up to ${HOUSE.hours} hours, once all photos are in.`)}</div><div><b>Launch price</b>${P.launch} Prices in ${P.currency}. ${COVERAGE.texas}</div><div><b>Money back</b>Video not right? We redo it, or you get your money back. Not sure yet? <a href="${previewHref}" style="color:var(--gold)">Get one free still of your property</a>.</div></div>`;
+<div class="notes3"><div><b>Within 24 hours of payment</b>A drone shoot usually takes days or weeks to schedule. Your video and sheet arrive by email within 24 hours of payment, and you pay only once we confirm your parcel.${IF(` The house film with the inside takes up to ${HOUSE.hours} hours, once all photos are in.`)}</div><div><b>Launch price</b>${P.launch} Prices in ${P.currency}. ${COVERAGE.texas}</div><div><b>Money back</b>Video not right? We redo it, or you get your money back. Not sure yet? <a href="${previewHref}" style="color:var(--gold)">Get a free clip of your property</a>.</div></div>`;
 
 const sourcesTrust = `<section class="trust">
   <div class="wrap">
@@ -270,7 +270,7 @@ const FAQ = [
   ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the key facts. In the US roofs and trees are flat, because they are part of the photo. ${houseLive ? `Want the house itself and the rooms too? That is the <a href="${HOUSE_PAGES.en}">house film</a>, built from your own photos for ${money(INSIDE.price)}.` : 'For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.'}${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
   [`What is the ${KIT.name}?`, `An add-on for single orders (${P.private.filter((p) => KIT.for.includes(p.id)).map((p) => p.name.toLowerCase()).join(' or ')}) for +${money(KIT.price)}: ${KIT.detail}. Handy for listing photos, ads and feeds that want a square video.`],
   [`How does the ${PLAN.name} work?`, `${money(PLAN.price)} per ${PLAN.per} for ${PLAN.count} videos every ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.`],
-  ['Can I see my own property before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your land or home from above by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="/free-preview">What the free still shows</a>.`],
+  ['Can I see my own property before I pay?', `Yes: ask for a free preview. You get a 6-second watermarked clip of your land or home from above, plus a still, by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="/free-preview">What the free clip shows</a>.`],
   ['Is the fact sheet legal or survey advice?', `No. It collects public information with its sources. It does not replace a survey, a title search or the disclosure forms your state or country requires.`],
 ];
 const faqHtml = (items) => items.map(([q, a]) => `<div class="qa"><h3>${q}</h3><p>${a}</p></div>`).join('\n');
@@ -433,7 +433,7 @@ ${versus('Why book a drone <i>and wait</i>?')}
       <div class="qa"><h3>What if it is not right?</h3><p>Tell us within 14 days of delivery what is wrong. We redo the video, or you get your money back.</p></div>
       <div class="qa"><h3>What is the ${KIT.name}?</h3><p>+${money(KIT.price)} on a single ${LAND.name.toLowerCase()} or ${HOME.name.toLowerCase()}: ${KIT.detail}.</p></div>
       <div class="qa"><h3>How does the ${PLAN.name} work?</h3><p>${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos, each with its fact sheet and your logo, each within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.</p></div>
-      <div class="qa"><h3>Can I try it first?</h3><p>Yes. <a href="${previewHref}">Ask for a free preview still</a> of your parcel: one watermarked still from above by email within 24 hours, free, no payment.</p></div>
+      <div class="qa"><h3>Can I try it first?</h3><p>Yes. <a href="${previewHref}">Ask for a free preview</a> of your parcel: a 6-second watermarked clip from above, plus a still, by email within 24 hours, free, no payment.</p></div>
       <div class="qa"><h3>More than 25 properties?</h3><p>Ask us for a custom price with the number of properties and the countries. <a href="/order?package=custom">Send a request</a>.</p></div>
     </div>
   </div>
@@ -496,22 +496,22 @@ ${IF(`        <li data-paid><b>House film with the inside</b> · you add your ph
 </section>`, { scripts: '<script src="/js/order.js" defer></script>' });
 
 // ---------- FREE PREVIEW ----------
-// Exactly what a preview order gives (land_flyover/make_order.py --still-only: one 1920x1080 still with a "PlotFlight
-// preview" watermark and the outline, no facts, no sheet, no video). Never promise more here.
+// Exactly what a preview order gives (land_flyover/make_order.py --still-only: a silent 6-second 1280x720
+// clip and one 1920x1080 still, both with a "PlotFlight preview" watermark and the outline; no facts, no sheet). Never promise more here.
 const PV = art('gillespie');
 const previewFaq = [
   ['Is it really free?', 'Yes. There is no payment, no account and no obligation to order.'],
-  ['Does the still show facts about my property?', 'No. It shows the property from above and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.'],
-  ['Does it work for a home?', 'Yes. You see the home from above, on its land, with the outline of the property. Roofs and trees are part of the aerial photo, and the still does not show the inside.'],
-  ['Can I put the free still in my listing?', 'No, it carries a watermark and is only for judging whether you want to order. Clean stills come with the Listing kit.'],
-  ['What if my property is outside Texas, Flanders and the Netherlands?', 'Send it anyway. We look at the public data for your county or country first, and we email you if we cannot make the still.'],
+  ['Does the clip show facts about my property?', 'No. It shows the property from above and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.'],
+  ['Does it work for a home?', 'Yes. You see the home from above, on its land, with the outline of the property. Roofs and trees are part of the aerial photo, and the clip does not show the inside.'],
+  ['Can I put the free clip in my listing?', 'No, it carries a watermark and is only for judging whether you want to order. Clean stills come with the Listing kit.'],
+  ['What if my property is outside Texas, Flanders and the Netherlands?', 'Send it anyway. We look at the public data for your county or country first, and we email you if we cannot make the clip.'],
   ['What happens to my address and email?', 'We use them for this request only. The <a href="/privacy">privacy notice</a> says how long we keep them.'],
 ];
 // The easiest way in (31 Dec, a buyer walk: the free still asked as much as a paid order, next to "You pay"): only what a
 // still needs. Sent to the same address as an order, as package "preview"; site/js/still.js, checked in lib/plotflight.ts.
 const US_STATES = 'Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming'.split(',');
 const stillForm = `      <div id="ask" class="ask">
-      <h2>Get your free still</h2>
+      <h2>Get your free clip</h2>
       <div id="still-status" class="status" role="status" aria-live="polite" hidden></div>
       <form id="still-form" class="form" novalidate data-api="${SITE.orderApi}" data-email="${SITE.email}">
         <div class="full"><label for="s-email">Your email</label><input id="s-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
@@ -520,43 +520,44 @@ const stillForm = `      <div id="ask" class="ask">
         <div data-us><label for="s-county">County</label><input id="s-county" name="county" required maxlength="80" placeholder="e.g. Blanco County"></div>
         <div data-us><label for="s-state">State</label><select id="s-state" name="state" required><option value="">Choose…</option>${US_STATES.map((s) => `<option>${s}</option>`).join('')}</select></div>
         <div class="hp" aria-hidden="true"><label for="s-web">Leave empty</label><input id="s-web" name="website" tabindex="-1" autocomplete="off"></div>
-        <div class="full submitrow"><button class="btn" type="submit" id="s-submit">Send my free still</button><span class="total">Free · by email within 24 hours</span></div>
+        <div class="full submitrow"><button class="btn" type="submit" id="s-submit">Send my free clip</button><span class="total">Free · by email within 24 hours</span></div>
         <div class="full"><p class="hint">We use your email and address only for this request; see the <a href="/privacy">privacy notice</a>. Problems with the form? Email <span style="user-select:all;color:var(--sand)">${SITE.email}</span>.</p></div>
       </form>
       </div>`;
 page('/free-preview', {
   title: `Free aerial preview of your land or home — ${SITE.name}`,
-  desc: `One free aerial still of your own land or home by email within 24 hours: the property from above with its official outline, watermarked. No payment.`,
+  desc: `A free 6-second aerial clip of your own land or home by email within 24 hours: the property from above with its official outline, watermarked. No payment.`,
   priority: 0.8, image: IMAGES[PV].og,
-  ld: [webPageLd('/free-preview', 'Free preview still of your property', 'One watermarked aerial still of your own land or home by email within 24 hours, free.'), faqLd(previewFaq)],
-}, `${phead({ crumbs: [[null, 'Free preview']], eyebrow: 'Free preview', h1: 'See your own property <i>first</i>.', lede: 'Land or a home: send us the address or parcel number. Within 24 hours you get one still of the property from above by email, with its official outline drawn on the ground. It is free, and there is nothing to pay later unless you order.', art: PV })}
+  ld: [webPageLd('/free-preview', 'Free preview clip of your property', 'A 6-second watermarked aerial clip of your own land or home by email within 24 hours, free.'), faqLd(previewFaq)],
+}, `${phead({ crumbs: [[null, 'Free preview']], eyebrow: 'Free preview', h1: 'See your own property <i>first</i>.', lede: 'Land or a home: send us the address or parcel number. Within 24 hours you get a 6-second clip of the property from above by email, with its official outline drawing itself on the ground, and a still. It is free, and there is nothing to pay later unless you order.', art: PV })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
 ${stillForm}
     <div class="prose">
       <figure style="margin:0 0 34px">
-        <img src="/img/free-preview-1280.jpg" srcset="/img/free-preview-780.jpg 780w, /img/free-preview-1280.jpg 1280w, /img/free-preview-1920.jpg 1920w" sizes="(max-width: 900px) 92vw, 760px" width="1920" height="1080" style="width:100%;height:auto;display:block" alt="Example of a free preview still: wooded land in Blanco County, Texas, with its outline and a watermark">
-        <figcaption style="margin-top:10px;font-size:14px;opacity:.75">An example: land in Blanco County, Texas, as the free still shows it.</figcaption>
+        <video controls autoplay muted loop playsinline preload="none" poster="/img/free-preview-1280.jpg" width="1280" height="720" style="width:100%;height:auto;display:block" aria-label="Example of a free preview clip: wooded land in Blanco County, Texas, while its outline draws itself, with a watermark"><source src="/film/free-preview.mp4" type="video/mp4"></video>
+        <figcaption style="margin-top:10px;font-size:14px;opacity:.75">An example: land in Blanco County, Texas, as the free clip shows it.</figcaption>
       </figure>
       <h2 style="margin-top:0">What you get</h2>
       <ul>
-        <li><strong>One still image</strong> of your land or home from above, 1920×1080: the official aerial photo laid over measured terrain</li>
+        <li><strong>A 6-second clip</strong> that glides round your land or home from above, 1280×720, without sound: the official aerial photo laid over measured terrain</li>
+        <li><strong>One still image</strong> of the same view, 1920×1080</li>
         <li><strong>The outline of the property</strong> from the county or national parcel map</li>
         <li><strong>A "${SITE.name} preview" watermark</strong>, so it is for your eyes and not for a listing</li>
       </ul>
-      <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
+      <div class="btns"><a class="btn" href="${previewHref}">Get my free clip</a></div>
       <h2>What it does not show</h2>
-      <p>The still has no facts on it and comes without a fact sheet. For a home it shows the roof and the land around it, not the house up close and not the inside. The outline is the official mapped one, not a survey, and the aerial photo is the newest public one, which can be a few years old.</p>
-      <p>The full video adds the flight, the key facts one at a time and a one-page sheet that names the source of every fact. See it in <a href="/examples">the examples</a>, or compare <a href="/pricing">the prices</a>.</p>
+      <p>The clip has no facts on it and comes without a fact sheet. For a home it shows the roof and the land around it, not the house up close and not the inside. The outline is the official mapped one, not a survey, and the aerial photo is the newest public one, which can be a few years old.</p>
+      <p>The full video runs ${secs} seconds, with music and the key facts one at a time, and comes with a one-page sheet that names the source of every fact. See it in <a href="/examples">the examples</a>, or compare <a href="/pricing">the prices</a>.</p>
       <h2>How to ask for it</h2>
       <ol>
         <li>Fill in the form on this page: your email and the address or parcel number. In the US, add the county and the state.</li>
         <li>We look up the public map data of your property.</li>
-        <li>We email you the still within 24 hours. If the public data for your property is missing, we tell you.</li>
+        <li>We email you the clip and the still within 24 hours. If the public data for your property is missing, we tell you.</li>
       </ol>
-      <p>We make up to ${PREV.perDay} free stills a day. When a day is full, the form says so and you can try again the next day.</p>
-      <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
+      <p>We make up to ${PREV.perDay} free clips a day. When a day is full, the form says so and you can try again the next day.</p>
+      <div class="btns"><a class="btn" href="${previewHref}">Get my free clip</a></div>
       <h2>Questions</h2>
       ${previewFaq.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}
     </div>
@@ -566,10 +567,10 @@ ${stillForm}
       <ul>
         <li><b>Price</b> · free, no payment details asked</li>
         <li><b>By email</b> · within 24 hours</li>
-        <li><b>One still</b> · from above, with the outline of your property and a watermark</li>
+        <li><b>A 6-second clip and a still</b> · from above, with the outline of your property and a watermark</li>
         <li><b>No obligation</b> · order the video only if you like what you see</li>
       </ul>
-      <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
+      <div class="btns"><a class="btn" href="${previewHref}">Get my free clip</a></div>
       <p>Already sure? <a href="/order?package=land">Order the land video</a> for ${money(LAND.price)} or <a href="/order?package=home">the home video</a> for ${money(HOME.price)}.</p>
     </aside>
   </div>
@@ -677,7 +678,7 @@ ${EXAMPLES.map(exCard).join('\n')}
     <p><strong>They are</strong> an accurate picture of where each property is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is ${secs} seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
     <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo${EXAMPLES.some((e) => e.raised) ? ', except where a film says its houses were raised from measured heights' : ''}. They are not surveys either. Where the data stops, the film and the sheet say so: ${numWord(EXAMPLES.filter((e) => e.facts.some((f) => f[1] === 'None found')).length)} parcels here have no road in open data along their boundary and no FEMA flood map, and both are printed as they are.</p>
     <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.${HOME_EX ? ' A home is somebody\'s address, so this page gives its town only: no street name, and its sheet on request.' : ''}</p>
-    <p>Want to know what yours would cost, or see it first? <a href="/pricing">All prices are on one page</a>, and a <a href="/free-preview">free still</a> shows your own property from above before you pay.</p>
+    <p>Want to know what yours would cost, or see it first? <a href="/pricing">All prices are on one page</a>, and a <a href="/free-preview">free clip</a> shows your own property from above before you pay.</p>
   </div>
 </section>
 ${finalCta(art('gillespie'))}`);
@@ -773,7 +774,7 @@ page('/about', {
   <div class="wrap">
     <div class="steps four">
       <div class="step"><div class="n">1</div><h3>Look at the sender</h3><p>Our emails come from ${SITE.email} and from no other address. When we write to you first, our postal address and a one-click unsubscribe link are in it.</p></div>
-      <div class="step"><div class="n">2</div><h3>Ask for a free still</h3><p>Send us a parcel you know well. You get a picture of it with its outline, free. No card and no account.</p></div>
+      <div class="step"><div class="n">2</div><h3>Ask for a free clip</h3><p>Send us a parcel you know well. You get 6 seconds of it from above with its outline, free. No card and no account.</p></div>
       <div class="step"><div class="n">3</div><h3>Check our facts</h3><p>Open a <a href="/sample-fact-sheet.pdf">sample fact sheet</a> and compare it with the county's own website. Every fact names its source.</p></div>
       <div class="step"><div class="n">4</div><h3>Pay after the check</h3><p>We first confirm that we can make your video. Only then do you get a payment link, on Stripe's own checkout page.</p></div>
     </div>
@@ -815,12 +816,12 @@ page('/privacy', {
   <h2>Who is responsible</h2>
   <p>${SITE.name} is operated by ${SITE.operator}, ${SITE.city}. Contact: <span style="user-select:all">${SITE.email}</span>. ${SITE.operator} is the controller of the personal data described here.</p>
   <h2>What we collect</h2>
-  <p>What you type into the order form or send us by email (for a free still only your email address and where the property is): your name, email address, your role (seller, agent, investor), the country, the property address or parcel number, the county or region, an optional listing link, the package and your notes${IF(', and for a house film your photos and floor plan')}. When you pay, the payment provider processes your payment details; we do not see or store card numbers.</p>
+  <p>What you type into the order form or send us by email (for a free preview only your email address and where the property is): your name, email address, your role (seller, agent, investor), the country, the property address or parcel number, the county or region, an optional listing link, the package and your notes${IF(', and for a house film your photos and floor plan')}. When you pay, the payment provider processes your payment details; we do not see or store card numbers.</p>
   <p>If you came here through one of our ads or links, its label (for example the campaign and the keyword) stays in the page address while you look around this site and is sent along with your order or preview request, so we know which ad it came from; nothing is saved on your device for this.</p>
   <p>We also use public data about the property (parcel maps, aerial photos, registers). Some public parcel records contain owner names; we do not copy them into videos or fact sheets.</p>
 ${IF(`  <h2>Photos for a house film</h2>\n  <p>For a house film you send photos of the rooms and the outside, and a floor plan if you like, or a link to them. We use them only to make and correct that film. Your browser makes the photos smaller and removes the location from them before they are sent; a floor plan in PDF is sent as it is. We store them encrypted, only we can open them, and they are never shown on this site. We delete them 60 days after delivery. If you do not finish sending them, we delete what came in after 48 hours; if the order does not go ahead, after 60 days. You can remove a photo yourself through your link, or ask us by email. Please send no pictures of people and no papers with personal details on them.</p>\n`)}  <h2>Why, and on what legal basis</h2>
   <ul>
-    <li><strong>To check, make and deliver your order</strong> and to reply to you (performance of a contract, GDPR Art. 6(1)(b)). Your consent tick on the order form confirms you want us to contact you about this order. The short form for a free still has no tick: you ask us to email you the still, and we use your details only for that.</li>
+    <li><strong>To check, make and deliver your order</strong> and to reply to you (performance of a contract, GDPR Art. 6(1)(b)). Your consent tick on the order form confirms you want us to contact you about this order. The short form for a free preview has no tick: you ask us to email you the still, and we use your details only for that.</li>
     <li><strong>To keep invoices and accounting records</strong> as the law requires (legal obligation, Art. 6(1)(c)).</li>
   </ul>
   <p>We do not send newsletters or marketing mail to customers without asking separately, and we do not sell personal data.</p>
@@ -848,8 +849,8 @@ ${IF(`  <h2>2a. House film</h2>\n  <p>The house film adds a 3D model of the hous
   <p>You send an order through the form. We check whether the public data for the property is available and reply by email. A contract is made only when we confirm the order and you pay. Prices are those shown on the pricing page when you order, in US dollars; launch prices apply to our first 20 customers. Bundle videos can be used for any properties you choose, one video per property. The ${KIT.name} is an add-on for single orders only.</p>
   <h2>3a. ${PLAN.name}</h2>
   <p>The ${PLAN.name} costs ${money(PLAN.price)} per ${PLAN.per}, billed in advance, and gives ${PLAN.count} videos per paid ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of you sending the address (after our parcel check). You can cancel any time; the cancellation takes effect at the end of the ${PLAN.per} already paid, which stays yours to use. No refund is due for a ${PLAN.per} already started, except under section 5.</p>
-  <h2>3b. Free preview still</h2>
-  <p>A free preview is one watermarked still image of your parcel, sent by email within 24 hours. It costs nothing and creates no obligation. We make a limited number each day (${PREV.perDay}), and may decline a request if the public data is missing. The watermarked still may be used only to judge whether you want to order.</p>
+  <h2>3b. Free preview</h2>
+  <p>A free preview is one watermarked clip of about 6 seconds and one watermarked still image of your parcel, sent by email within 24 hours. It costs nothing and creates no obligation. We make a limited number each day (${PREV.perDay}), and may decline a request if the public data is missing. The watermarked clip and still may be used only to judge whether you want to order.</p>
   <h2>4. Delivery</h2>
   <p>We deliver the videos and the fact sheet by email (or a download link) within 24 hours of confirming your order and receiving payment.${IF(` A house film with the inside follows within ${HOUSE.hours} hours of payment, once all photos are in.`)} If something outside our control delays a delivery, we tell you straight away, and you can cancel for a full refund.</p>
   <h2>5. Redo or money back</h2>

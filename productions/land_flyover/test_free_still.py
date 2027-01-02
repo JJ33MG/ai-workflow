@@ -29,6 +29,15 @@ class FreeStill(unittest.TestCase):
             for y in (0, 540):
                 self.assertIsNotNone(box.crop((x, y, x + 960, y + 540)).getbbox(), (x, y))
 
+    def test_the_clip_carries_the_mark_and_fits_in_the_form_s_promise(self):
+        layer = free_still.mark_layer(free_still.CLIP_SIZE)
+        for box in ((0, 0, 640, 360), (640, 0, 1280, 360), (0, 360, 640, 720), (640, 360, 1280, 720)):
+            self.assertIsNotNone(layer.crop(box).getbbox(), box)
+        src = inspect.getsource(free_still.clip)
+        self.assertIn('mark_layer', src)                # graded and marked frame by frame
+        self.assertEqual((free_still.CLIP_S, free_still.CLIP_SIZE), (6, (1280, 720)))       # what /free-preview promises
+        self.assertIn('free_still.clip', inspect.getsource(make_order.main))
+
     def test_still_only_uses_the_photo_look(self):
         src = inspect.getsource(make_order.main)
         self.assertIn('free_still', src)

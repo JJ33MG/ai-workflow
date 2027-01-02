@@ -3,7 +3,7 @@
 
   python3 make_order.py --prop-id 22548 --county Blanco --out out/22548/
   python3 make_order.py --lat 30.1668 --lon -98.4136 --out out/x/            (county from the point)
-  python3 make_order.py --prop-id 22548 --county 48031 --out out/p/ --still-only   (free preview: 1 watermarked still, free_still.py)
+  python3 make_order.py --prop-id 22548 --county 48031 --out out/p/ --still-only   (free preview: 1 watermarked still and a 6 s clip, free_still.py)
 
 Outputs in --out: flyover_16x9.mp4, flyover_9x16.mp4, flyover_square.mp4, *_send.mp4 (~25 MB), teaser_9x16.mp4 (15 s),
 stills/still_1..5.jpg, property_sheet.pdf, facts.json, checks_*.json, qa.json, timing.json, contact_sheet.jpg.
@@ -556,6 +556,8 @@ def main():
         if a.still_only:
             with step('free still'):
                 free_still.make(build, os.path.join(out, 'preview_still.jpg'), a.built_up)
+            with step('free clip'):
+                free_still.clip(build, os.path.join(out, 'preview_clip.mp4'), a.built_up)
             if not a.keep:
                 shutil.rmtree(work, ignore_errors=True)
             return

@@ -291,7 +291,7 @@ export const PRICING = {
     { id: 'agency25', name: '25 videos', price: 790, count: 25 },
   ],
   custom: { id: 'custom', name: 'More than 25 videos', detail: 'Custom price for agencies and portfolios' },
-  preview: { id: 'preview', name: 'Free preview still', price: 0, perDay: 10, detail: 'One watermarked still of your property from above, by email within 24 hours. Free, no payment.' },
+  preview: { id: 'preview', name: 'Free preview clip', price: 0, perDay: 10, detail: 'A 6-second watermarked clip of your property from above, plus a still, by email within 24 hours. Free, no payment.' },
 };
 
 // Honest coverage (Texas first). Use these strings wherever coverage is described.

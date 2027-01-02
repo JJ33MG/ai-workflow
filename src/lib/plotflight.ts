@@ -113,7 +113,7 @@ type OrderLike = PlotOrder & { id: string };
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const first = (name: string) => name.split(/\s+/)[0] || "there";
-const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighborhood video", home_inside: "House film, outside and inside", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview still", custom: "Custom order" };
+const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighborhood video", home_inside: "House film, outside and inside", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview clip and still", custom: "Custom order" };
 const KIT_TEXT = "the listing kit (5 stills, a 15-second teaser and a square version)";
 const labelOf = (o: PlotOrder) => PACKAGE_LABEL[o.package] + (o.kit ? " with " + KIT_TEXT : "");
 
@@ -140,7 +140,7 @@ export function orderReceivedEmail(order: OrderLike): MailParts {
   const what = labelOf(o) + " for: " + o.address + (o.county ? ", " + o.county : "") + " (" + o.country + ")";
   const preview = o.package === "preview";
   const next = preview
-    ? ["What happens next: we check the official map data for this property and email you one free preview still of it within 24 hours. It is free and there is nothing to pay.",
+    ? ["What happens next: we check the official map data for this property and email you a 6-second preview clip and one still of it within 24 hours. It is free and there is nothing to pay.",
       "If you like it, you can order the full flyover video and fact sheet from that email."]
     : ["What happens next: we first check that the official map data for this property is good enough for a flyover (cadastre, elevation, aerial photos). You only pay once we confirm we can make it; we email you within a few hours with the payment link.",
       "After payment you get the video (16:9 and 9:16)" + (o.kit ? ", " + KIT_TEXT : "") + " and the one-page fact sheet by email within 24 hours."];
@@ -154,13 +154,13 @@ export function deliveryEmail(o: OrderLike, files: DeliveredFile[], note = ""): 
   if (o.lang === "nl") return nlDelivery(o, files, note);
   const preview = o.package === "preview", house = o.package === HOUSE_PACKAGE;
   const intro = ["Hi " + first(o.name) + ",", preview
-    ? "Your free PlotFlight preview still for " + o.address + " is ready (" + o.id + ")."
+    ? "Your free PlotFlight preview of " + o.address + " is ready (" + o.id + ")."
     : house ? "Your house film for " + o.address + " is ready (order " + o.id + ")."
     : "Your PlotFlight flyover for " + o.address + " is ready (order " + o.id + ")."];
   const outro = [
     ...(note ? [note] : []),
     preview
-      ? "This is one frame of what the full flyover shows. Want the video (16:9 and 9:16) and the one-page fact sheet with the source of every fact? Order here and it arrives within 24 hours of payment: https://plotflight.com/order?package=land"
+      ? "This is a short, silent piece of what the full flyover shows. Want the video (16:9 and 9:16) and the one-page fact sheet with the source of every fact? Order here and it arrives within 24 hours of payment: https://plotflight.com/order?package=land"
       : "The boundary comes from the official parcel layer, not a survey; every fact on the sheet names its source. If anything is not right, reply and we fix it or refund you.",
     ...(house ? ["The rooms are built from your photos, with simplified furniture. We delete your photos and floor plan 60 days from now."] : []),
     ...(preview ? ["The boundary comes from the official parcel layer, not a survey."] : []),
@@ -201,7 +201,7 @@ export function confirmEmail(o: OrderLike, payUrl: string, price: string, note =
 }
 
 // ------------------------------------------------------------------ the same mails in Dutch, for an order from /nl (29 Dec)
-const NL_LABEL: Record<Package, string> = { home: "Video van een woning en haar buurt", home_inside: "Woningfilm, buiten en binnen", land: "Video van een perceel grond", bundle10: "Bundel van 10 video's", bundle25: "Bundel van 25 video's", plan5: "Kantoorplan (5 video's per maand)", preview: "Gratis beeld", custom: "Aanvraag op maat" };
+const NL_LABEL: Record<Package, string> = { home: "Video van een woning en haar buurt", home_inside: "Woningfilm, buiten en binnen", land: "Video van een perceel grond", bundle10: "Bundel van 10 video's", bundle25: "Bundel van 25 video's", plan5: "Kantoorplan (5 video's per maand)", preview: "Gratis filmpje en beeld", custom: "Aanvraag op maat" };
 const NL_KIT = "het beeldpakket (5 beelden, een teaser van 15 seconden en een vierkante versie)";
 export const NL_COUNTRY: Record<string, string> = { Belgium: "België", Netherlands: "Nederland", "Other (tell us in the notes)": "ander land" };
 // The film and the sheet are in Dutch for a parcel in Flanders or the Netherlands (land_flyover --lang nl); elsewhere there is no Dutch text yet, and that is said before paying.
@@ -226,13 +226,13 @@ function nlReceived(o: OrderLike): MailParts {
   const what = `${nlLabel(o)}, voor: ${o.address}${o.county ? `, ${o.county}` : ""} (${NL_COUNTRY[o.country] ?? o.country})`;
   const preview = o.package === "preview", custom = o.package === "custom";
   const next = preview
-    ? ["Wat er nu gebeurt: we kijken na of de officiële kaartgegevens van dit perceel volstaan en mailen u binnen 24 uur één beeld met de perceelgrens en een watermerk. Het is gratis, u hoeft niets te betalen.",
+    ? ["Wat er nu gebeurt: we kijken na of de officiële kaartgegevens van dit perceel volstaan en mailen u binnen 24 uur een filmpje van 6 seconden en één beeld, met de perceelgrens en een watermerk. Het is gratis, u hoeft niets te betalen.",
       "Bevalt het u, dan kunt u vanuit die mail de volledige video met feitenfiche bestellen."]
     : custom
       ? ["Wat er nu gebeurt: we bekijken uw aanvraag en mailen u binnen enkele uren een prijsvoorstel. Er wordt nu niets aangerekend."]
       : ["Wat er nu gebeurt: we kijken eerst na of de officiële gegevens van dit perceel (kadasterplan, hoogtemetingen, luchtfoto) goed genoeg zijn voor een video. U betaalt pas nadat we bevestigd hebben dat we hem kunnen maken. We mailen u binnen enkele uren, met de betaallink erbij.",
         nlWhen(o), ...nlEnglish(o)];
-  return nlMail(preview ? `Uw gratis beeld van PlotFlight (${o.id})` : `Uw ${custom ? "aanvraag" : "bestelling"} bij PlotFlight (${o.id}): we kijken uw perceel na`, [
+  return nlMail(preview ? `Uw gratis filmpje van PlotFlight (${o.id})` : `Uw ${custom ? "aanvraag" : "bestelling"} bij PlotFlight (${o.id}): we kijken uw perceel na`, [
     `Beste ${o.name},`, `Bedankt voor uw ${preview || custom ? "aanvraag" : "bestelling"}. Dit hebben we ontvangen: ${what}. Uw nummer is ${o.id}.`, ...next, "Hebt u een vraag? Antwoord gewoon op deze mail."]);
 }
 
@@ -255,12 +255,12 @@ function nlConfirm(o: OrderLike, payUrl: string, price: string, note: string): M
 function nlDelivery(o: OrderLike, files: DeliveredFile[], note: string): MailParts {
   const preview = o.package === "preview";
   const outro = preview
-    ? ["Dit is één beeld uit wat de volledige video laat zien. Wilt u de video (liggend en staand) met de feitenfiche en de bron van elk feit? Bestel hem hier; hij komt binnen 24 uur na uw betaling: https://plotflight.com/nl/bestellen?package=land",
+    ? ["Dit is een kort stukje, zonder geluid, van wat de volledige video laat zien. Wilt u de video (liggend en staand) met de feitenfiche en de bron van elk feit? Bestel hem hier; hij komt binnen 24 uur na uw betaling: https://plotflight.com/nl/bestellen?package=land",
       "De grens komt van het officiële kadasterplan en is geen opmeting."]
     : ["De grens komt van het officiële kadasterplan en is geen opmeting. Bij elk feit op de fiche staat de bron.",
       ...(o.country === "Belgium" ? ["De fiche vervult de informatieplicht niet: de P-score en de G-score, het bodemattest en het stedenbouwkundig uittreksel vraagt u apart aan."] : []),
       ...(o.package === HOUSE_PACKAGE ? ["De kamers zijn nagebouwd op basis van uw foto's, met vereenvoudigde meubels. We wissen uw foto's en plattegrond over 60 dagen."] : []),
       "Klopt er iets niet? Antwoord op deze mail. We maken de video opnieuw of u krijgt uw geld terug."];
-  const lines = [`Beste ${o.name},`, preview ? `Uw gratis beeld van ${o.address} is klaar (${o.id}).` : `Uw video van ${o.address} is klaar (bestelling ${o.id}).`, ...(note ? [note] : []), ...outro];
-  return nlMail(preview ? `Uw gratis beeld van PlotFlight is klaar (${o.id})` : `Uw video van PlotFlight is klaar (${o.id})`, lines, files, 2);
+  const lines = [`Beste ${o.name},`, preview ? `Uw gratis filmpje van ${o.address} is klaar (${o.id}).` : `Uw video van ${o.address} is klaar (bestelling ${o.id}).`, ...(note ? [note] : []), ...outro];
+  return nlMail(preview ? `Uw gratis filmpje van PlotFlight is klaar (${o.id})` : `Uw video van PlotFlight is klaar (${o.id})`, lines, files, 2);
 }

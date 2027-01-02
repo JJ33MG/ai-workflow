@@ -125,7 +125,11 @@ describe.skipIf(!url)("a free still request (DB)", () => {
 });
 
 describe("the films on a phone", () => {
-  const films = readdirSync(`${SITE}/film`);
+  const CLIPS = ["free-preview.mp4", "gratis-beeld.mp4"], films = readdirSync(`${SITE}/film`).filter((f) => !CLIPS.includes(f));
+  it("the two example previews play by themselves: 6 silent seconds, light, and no film start is counted for them", () => {
+    for (const f of CLIPS) { const p = `${SITE}/film/${f}`, all = readFileSync(p), mvhd = all.indexOf("mvhd"); expect(all.length, f).toBeLessThanOrEqual(1_500_000); expect(all.readUInt32BE(mvhd + 20) / all.readUInt32BE(mvhd + 16), f).toBeCloseTo(6, 1); expect(all.indexOf("mp4a"), f).toBe(-1); }
+    expect(readFileSync(`${SITE}/js/count.js`, "utf8")).toContain("!e.target.autoplay");
+  });
   it("are at most 6 MB each, 720 wide, and start before they are fully loaded", () => {
     expect(films.length).toBeGreaterThanOrEqual(3);
     for (const f of films) {

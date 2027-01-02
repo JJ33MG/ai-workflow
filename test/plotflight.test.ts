@@ -197,7 +197,7 @@ describe("listing kit, agency plan and free preview", () => {
     const o = (p: string, kit?: boolean) => ({ id: "pf_1", ...base, package: p, ...(kit ? { kit: true } : {}) }) as never;
     expect(orderReceivedEmail(o("land", true)).text).toMatch(/listing kit/i);
     const pv = orderReceivedEmail(o("preview")).text;
-    expect(pv).toMatch(/free preview still/i);
+    expect(pv).toMatch(/6-second preview clip and one still/i);
     expect(pv).not.toMatch(/payment link/i);
     expect(confirmEmail(o("land", true), "https://buy.stripe.com/b?x", "$128").text).toMatch(/listing kit/i);
     expect(confirmEmail(o("plan5"), "https://buy.stripe.com/c?x", "$149 per month").text).toMatch(/5 videos (each|a|per) month/i);
@@ -328,13 +328,13 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(cfg.EXAMPLES.some((e) => /Belgium|Netherlands/.test(e.region))).toBe(true);
     expect(cfg.EXAMPLES.some((e) => /Texas|North Carolina/.test(e.region))).toBe(true);
   });
-  it("/free-preview promises what a preview order gives: one watermarked still, free, no facts, the server's daily limit", async () => {
+  it("/free-preview promises what a preview order gives: a 6-second clip and a still, free, no facts, the server's daily limit", async () => {
     const { PREVIEWS_PER_DAY } = await import("../src/plotflightHost.js");
     const main = mainOf(pages["/free-preview"]);
     expect(main).toContain('<form id="still-form"');                         // the form itself, no detour over the order form (31 Dec)
     expect(main.match(/href="\/free-preview#ask"/g)!.length).toBeGreaterThanOrEqual(2);
-    expect(main).toContain(`up to ${PREVIEWS_PER_DAY} free stills a day`);
-    expect(main).toContain("The still has no facts on it and comes without a fact sheet");
+    expect(main).toContain(`up to ${PREVIEWS_PER_DAY} free clips a day`);
+    expect(main).toContain("The clip has no facts on it and comes without a fact sheet");
     expect(main).toContain("not a survey");
     expect(pages["/"]).toContain('href="/free-preview"');
   });
@@ -623,7 +623,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(v, path).toMatch(/\bcontrols\b/); expect(v, path).toMatch(/preload="none"/); expect(v, path).toMatch(/\bplaysinline\b/);
       const poster = /poster="([^"]+)"/.exec(v)?.[1];
       expect(poster && existsSync(fileOf(poster)!), `${path}: poster ${poster}`).toBe(true);
-      expect(v, path).toMatch(/<source src="https:\/\/ai-workflow-production-4c95\.up\.railway\.app\/files\/videos\/[a-f0-9]+\.mp4" type="video\/mp4">/);
+      expect(v, path).toMatch(/<source src="(https:\/\/ai-workflow-production-4c95\.up\.railway\.app\/files\/videos\/[a-f0-9]+|\/film\/(free-preview|gratis-beeld))\.mp4" type="video\/mp4">/);
     }
     expect(n).toBeGreaterThanOrEqual(cfg.EXAMPLES.length + 4);
   });
