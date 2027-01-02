@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Country, Fact } from "../src/lib/vastgoed.js";
+import { type Country, type Fact, UNREAD } from "../src/lib/vastgoed.js";
 import { type City, cityYield, rankCities, scoreCity } from "../src/lib/vastgoedCity.js";
 const f = (value: number, o: Partial<Fact> = {}): Fact => ({ value, unit: "", period: "2026", publisher: "x", url: "https://a.org/x", accessed: "2027-01-02", kind: "verified", ...o });
 const country: Country = { iso: "PL", name: "Polen", texts: {}, gaps: [], flags: [], facts: { gross_yield_pct: f(5.8), buyer_costs_pct: f(6), seller_costs_pct: f(3), rental_tax_pct: f(14), cgt_pct: f(0), rent_regulation: f(0), nonresident_ltv_pct: f(70), mortgage_rate_pct: f(6), rule_of_law: f(0.5), bond_yield_pct: f(5), worst_price_fall_pct: f(10), currency_fall_10y_pct: f(12) } };
@@ -26,6 +26,12 @@ describe("cities", () => {
   it("is only sure when rent and price come from two sources each", () => {
     expect(scoreCity(city(), country).confidence).not.toBe("High");
     expect(scoreCity(city({ price_m2: f(1700, { url2: "https://c.org/z", value2: 1750 }) }), country).confidence).toBe("High");
+  });
+  it("is never sure of a number nobody opened, and a low certainty is never a candidate", () => {
+    const two = { url2: "https://c.org/z", value2: 1750 };
+    expect(scoreCity(city({ price_m2: f(1700, { ...two, note: UNREAD }) }), country).confidence).toBe("Medium");
+    const s = scoreCity(city({ income_per_head: null, gross_yield_pct: f(9), rent_m2_month: null, population_5y_pa: f(1.4), employment_growth_3y_pa: f(2.5), price_m2: null, sales_per_1000: null, students: null }), country);
+    expect(s.confidence).toBe("Low"); expect(s.score!).toBeGreaterThan(58); expect(s.verdict).toBe("Requires further research");
   });
   it("uses the country's sales when the city has none, and says so", () => {
     const s = scoreCity(city({ sales_per_1000: null }), { ...country, facts: { ...country.facts, sales_per_1000: f(8) } });

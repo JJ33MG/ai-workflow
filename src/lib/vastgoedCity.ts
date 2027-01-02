@@ -1,6 +1,6 @@
 // Phase 2 (Jarne, 2 Jan: "begin maar aan fase 2"): cities. The same nine parts as the countries; what no city number can
 // say (a loan for a non-resident, the law, the tax) comes from the country. Pure: no model scores or calculates.
-import { ASSUMPTIONS, CATEGORY_NL, type Category, type Confidence, type Country, type Fact, MIN_KNOWN, REFERENCE_PRICE, type TextFact, type Verdict, WEIGHTS, dealModel, factProblem, scoreCountry } from "./vastgoed.js";
+import { ASSUMPTIONS, CATEGORY_NL, type Category, type Confidence, type Country, type Fact, MIN_KNOWN, REFERENCE_PRICE, type TextFact, UNREAD, type Verdict, WEIGHTS, dealModel, factProblem, scoreCountry } from "./vastgoed.js";
 
 export interface City { id: string; iso: string; name: string; facts: Record<string, Fact | null>; texts: Record<string, TextFact>; gaps: string[] }
 /** Where two sources differ, the one that is worse for him counts. */
@@ -80,11 +80,13 @@ export function scoreCity(c: City, land: Country) {
   });
   const got = categories.filter((x) => x.points != null), knownPct = got.reduce((s, x) => s + x.weight * x.known, 0), enough = knownPct >= MIN_KNOWN && net != null;
   const score = enough ? (got.reduce((s, x) => s + x.points!, 0) / got.reduce((s, x) => s + x.weight, 0)) * 100 : null;
-  const sure = twice(c.facts.price_m2) && twice(c.facts.rent_m2_month);
+  // A number only seen in a list of search results was never read on the page itself.
+  const sure = ["price_m2", "rent_m2_month"].every((k) => twice(c.facts[k]) && !c.facts[k]!.note?.includes(UNREAD));
   const confidence: Confidence = !enough ? "Insufficient" : knownPct >= 90 && sure && from.confidence !== "Low" ? "High" : knownPct >= 80 ? "Medium" : "Low";
   const at = (id: Category) => { const x = categories.find((k) => k.id === id)!; return (x.points ?? 0) / x.weight; }, weak = got.filter((x) => x.points! / x.weight < 0.25).length;
   const verdict: Verdict = land.flags.some((x) => x.kind === "stop") ? "Reject" : score == null ? "Requires further research"
     : score >= 65 && weak === 0 && confidence === "High" && (["rent", "financing", "risk", "exit"] as const).every((k) => at(k) >= 0.4) ? "Strong investment candidate"
+    : confidence === "Low" ? "Requires further research"
     : score >= 58 && weak <= 1 && at("rent") >= 0.25 && at("risk") >= 0.4 ? "Potential investment candidate"
     : score >= 55 && at("risk") < 0.4 ? "Speculative opportunity" : score >= 48 ? "Requires further research" : "Reject";
   return { id: c.id, iso: c.iso, name: c.name, score, knownPct, confidence, verdict, categories, net };
