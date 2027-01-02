@@ -101,8 +101,12 @@ the clip ids, the five hooks and which one was used. With every episode also han
 | 8 | Edinburgh → Inverness `cmyb108aj0023fyytdqwvpv7x` | Tom booked a hotel near Loch Ness. It's in Florida. | the wrong Inverness; an alligator he takes for Nessie | three places to sleep with ratings, hour by hour, free gem | grey Highlands against candy-coloured Florida; fog that lifts, waterline, up the trees; jig on a reed and a ukulele |
 | 9 | Geneva → Zermatt `cmycgdcmp000816m4gp3x410w` | You can't drive to Zermatt. Nobody told Tom. | a no-cars sign, the car on the roof of the train, a steering wheel in the coach, level 2 of the car park | the hour that says where to park and which train, three hotels with ratings, free gem | white peaks, a red and white train, along the rails; brass oompah on the rhythm of the wheels |
 | 10 | Merano → Como, Stelvio `cmycgrv9y00rdpchtio3c8ixo` | The Stelvio Pass is closed in April. Tom went anyway. | an avalanche, an ice scraper against the mountain, hairpin 2 of 48, dinner with a snowman | the page warns that the road is closed on your dates, a way round, free gem, a boat on day 3 | white and blue against a warm lake; up the wall of snow; waltz on plucks with sleigh bells, mandolin for Nina |
+| 11 | Zadar → Split, by way of Krka `cmydvwyhz003f10sb1j6h52me` | Tom brought an inflatable duck to Krka. Swimming is banned at the falls. | the sign lands next to him, a tab from July 2016, the duck floats off to the sea | hour by hour on two days (boardwalks, then the sandy beach), three places to sleep with ratings | emerald water and a yellow duck; drifts downstream with it; calypso on marimba plucks, the duck squeaks |
 
 ## Open ideas (plan the trip first; drop the idea if the page does not carry it)
+- **Lofoten, next in line**: "Tom is waiting for the sunset in Lofoten. It's June." (midnight sun). The plan of 2 Jan (`cmydvwyng003p10sb09mytyda`, Narvik to Reine by Svolvær and
+  Henningsvær, 4 days from 14 June) has on day 4, 19:00 "Dinner and midnight sun at Reine harbour", but its day 1 was never written: retry that day or plan again once the planner works,
+  and check the dates of the midnight sun in Reine in a second source first.
 - (Scotland went to episode 8, Split to Dubrovnik to episode 7.) "Move tonight's stop" on the trip page is still unused as a reason, in any country.
 - **Slovenia or Austria in the rain**: Tom's 31 tabs all say sunshine. Check first what the page says about weather, and never promise a forecast.
 - **Paris by car**: Tom has a table for eight and no way in (low-emission zone). Reason: warnings on the page. Read the page's own text first.
@@ -115,6 +119,8 @@ the clip ids, the five hooks and which one was used. With every episode also han
 - A short address per film (`roamgem.com/go/<slug>`) is easier to say and to remember than a trip id; it needs a small change on the site.
 
 ## What we do not know yet
+2 Jan, 04:41: YouTube: 1 Lake Bled 14 (82 h), 2 Mont-Saint-Michel 13 (58 h), 3 Neuschwanstein 15 (65 h), 4 Amalfi 64 (41 h), 5 Dolomites 23 (34 h), 6 Plitvice 35 (17 h), 7 Dubrovnik **120** (9 h).
+The best of the series names a famous place and one concrete thing that is wrong there ("is missing a bridge"), no tabs. Episode 11 follows that. Still far below the best old stories; verdict 4 Jan.
 1 Jan, 04:41: YouTube views so far: 1 Lake Bled 14 (57 h), 2 Mont-Saint-Michel 12 (33 h), 3 Neuschwanstein 15 (40 h), 4 Amalfi 49 (17 h), 5 Dolomites 12 (9 h). The best old stories: Zagreb to Split
 without tolls 1,125, Hallstatt 631, Garda 296. Those titles are a famous place plus one concrete surprise, without "Tom" as the first word. Episodes 9 and 10 open that way (the place first, Tom second). Verdict on the whole format: 4 Jan.
 31 Dec: at equal age (9 to 33 hours) episodes 1-3 have 8 to 14 views on YouTube, the old stories 19 to 983 (LEARNINGS.md); none is 48 hours old yet, look again on 2 Jan.

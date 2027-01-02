@@ -630,3 +630,7 @@ From 20 real thumbnails of young channels that took off (2-3 elements, 0-5 words
   risen; the weak ones got better. Views come almost all on the first day (Moon +24 on day 3). The pattern over six: something
   huge that comes at you (Moon, Saturn, wave) does 2-3 times as well as something taken away from your street (gravity).
   Verdict stays for 3 Jan 17:30, when all but the last two are past 48 hours.
+- 2 Jan 2027 (RoamGem, YouTube read 04:41 Prague): "Tom's map to Dubrovnik is missing a bridge." 120 views after 9 h, the best Tom and Nina so far; Plitvice 35 (17 h), Dolomites
+  23 (34 h), Amalfi 64 (41 h), the three with tabs in the title or first lines 13 to 15 after 58 to 82 h. Old stories for comparison: Zagreb to Split 1,134, Hallstatt 631. Opening with
+  the place and one concrete fault keeps winning inside the series; one video is no proof yet. Check a rule in the park's own rules page too: Krka bans swimming at the falls, but
+  names marked swimming areas elsewhere, so "at the falls" and never "in Krka".

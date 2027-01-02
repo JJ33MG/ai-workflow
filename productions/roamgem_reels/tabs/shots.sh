@@ -29,4 +29,6 @@ case $2 in
    X 0 5 270940 "crop=607:1080:520:0,eq=saturation=1.15" m; X 2 7 25213 "crop=607:1080:650:0,eq=saturation=1.2:brightness=.02" p; X 14 11 25213 "crop=607:1080:800:0,eq=saturation=1.25:brightness=.03" e;;
 10) C ste_d1 warn 15 524 330 214; C ste_d1 top 0 380 360 560; C ste_d1 verona 20 4990 320 176; C ste_d3 varenna 20 4446 320 212
    X 1 5 67198 "crop=607:1080:700:0,eq=saturation=1.25:brightness=.08:contrast=1.04" v; X 7 11 67198 "crop=607:1080:560:0,colorbalance=rs=.12:gs=.02:bs=-.10:rh=.07:bh=-.08,eq=saturation=1.15:brightness=.05" e;;
+11) C krk_d1 walk 20 4826 320 214; C krk_d1 h1 36 5538 288 149; C krk_d1 h2 36 5698 288 149; C krk_d1 h3 36 5858 288 175; C krk_d3 beach 20 4612 320 209
+   X 4 11 48600 "crop=607:1080:700:0,eq=saturation=1.25:brightness=.05" e;;
 esac

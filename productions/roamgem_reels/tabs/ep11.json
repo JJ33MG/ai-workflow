@@ -1,0 +1,19 @@
+{"title": "Tom brought an inflatable duck to Krka. Swimming at the falls is banned.",
+ "voice": [
+  ["h1", "Tom brought an inflatable duck to Krka.", "build", 0.2, 1.06, "Tom brought an inflatable duck to Kurka."],
+  ["h2", "Swimming at the falls is banned.", "dry", 0.35, 1.0],
+  ["r1", "Since 2021. Tom's tab is older.", "plain", 0.35, 1.04, "Since twenty twenty-one. Tom's tab is older."],
+  ["r2", "And the duck can't read.", "dry", 0.38, 1.0],
+  ["n1", "Nina asked RoamGem for Krka too.", "plain", 0.2, 1.06, "Nina asked Roam Gem for Kurka too."],
+  ["n2", "Her plan: the boardwalks, one p.m.", "build", 0.25, 1.04],
+  ["n3", "Waterfalls up close. Dry feet.", "hush", 0.35, 1.04],
+  ["s1", "Three places to sleep, with ratings.", "plain", 0.3, 1.06],
+  ["d1", "And her swim? Day three.", "build", 0.25, 1.04],
+  ["d2", "A sandy beach in Split.", "hush", 0.35, 1.04],
+  ["t1", "Tom is still chasing the duck.", "dry", 0.45, 1.02],
+  ["b1", "Nina floats in the sea.", "hush", 0.35, 1.02],
+  ["b2", "So does the duck.", "dry", 0.5, 1.0],
+  ["e1", "Tom closes the laptop.", "hush", 1.45, 1.04],
+  ["e3", "Don't, Tom.", "dry", 0.5, 1.0],
+  ["z1", "Plan yours free, at roam gem dot com.", "plain", 1.15, 1.02]
+ ]}
