@@ -343,4 +343,4 @@ Ik heb de lijst 19 keer anders gewogen: telkens één onderdeel weg of dubbel, e
 
 ## D. De volgende stap
 
-Fase 3 is de wijken, en die begint alleen als jij ja zegt. Mijn voorstel is om niet alle 30 steden te doen, maar eerst acht: **Klaipėda, Bydgoszcz, Vilnius, Kaunas, Šiauliai, Catania, Liverpool en Szczecin**. Intussen zoekt de agent elke dag zelf verder naar de zwakste cijfers, ook voor de Ierse en Britse steden.
+ Fase 3 (de wijken) en alle volgende fases worden meteen gebouwd. Mijn voorstel is om niet alle 30 steden te doen, maar eerst acht: **Klaipėda, Bydgoszcz, Vilnius, Kaunas, Šiauliai, Catania, Liverpool en Szczecin**. Intussen zoekt de agent elke dag zelf verder naar de zwakste cijfers, ook voor de Ierse en Britse steden.
