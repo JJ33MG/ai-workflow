@@ -39,6 +39,12 @@ describe("the demo page", () => {
     expect(h).not.toContain("{{");
     expect(h.replace(/<[^>]+>/g, " ")).not.toMatch(/labelled|authoris|signalis|centre|metres/i);
   });
+  it("plays the film of the kind of case on /demo/truck and /demo/motorcycle, and is no page while that film is missing", async () => {
+    const t = await readFile("src/crashExplainer/demo.html", "utf8");
+    expect(renderDemoPage(t, s, { kind: "motorcycle" })).toBeNull();
+    const h = renderDemoPage(t, crashSettings({ demos: [...s.demos, { title: "Demo 6 · Left turn across a motorcycle", url: "https://brain.test/files/videos/m.mp4" }] }), { kind: "motorcycle" })!;
+    expect(h).toContain("/files/videos/m.mp4#t=3"); expect(h).toContain("38-second demo"); expect(h).toContain("path of a motorcycle"); expect(h).not.toContain("a.mp4");
+  });
   it("gives no page without the left-turn demo", async () => {
     expect(await page(crashSettings({}))).toBeNull();
   });

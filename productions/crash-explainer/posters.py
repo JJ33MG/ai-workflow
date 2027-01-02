@@ -24,6 +24,7 @@ POSTERS = [
     ("sideswipe", "sideswipe", -0.3, "Demo 3 · Highway lane-change sideswipe"),
     ("stop-sign", "stop_sign", -0.3, "Demo 4 · Rolling through a stop sign"),
     ("truck-turn", "truck_turn", 0.0, "Demo 5 · Truck right turn, car alongside"),
+    ("motorcycle", "motorcycle", -1.3, "Demo 6 · Left turn across a motorcycle"),
 ]
 
 

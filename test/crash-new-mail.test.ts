@@ -29,6 +29,20 @@ describe("the new first mail (text)", () => {
     expect(firstMail(lead, s).body).toMatch(/^Hi Doan team,\n\nYour website lists truck accident cases\. /);
     expect(firstMail({ ...lead, focus: null }, s).body).not.toContain("Your website");
   });
+  it("shows a truck or motorcycle firm that demo: its page, its length and its still, and the left turn while it is missing", () => {
+    const all = crashSettings({ postalAddress: "1 Main St, Austin, TX 78701", demos: [...s.demos, { title: "Demo 5 · Truck right turn, car alongside", url: "https://x.test/t.mp4" }, { title: "Demo 6 · Left turn across a motorcycle", url: "https://x.test/m.mp4" }] });
+    for (const [focus, sec] of [["truck", 41], ["motorcycle", 38]] as const) {
+      const m = firstMail({ ...lead, focus }, all), f = followUpMail({ ...lead, focus }, "S", all), link = `${DEMO_LINK}/${focus}`;
+      for (const b of [m.body, f.body]) { expect(b).toContain(`${sec}-second demo (invented scenario)`); expect(b).toContain(link); expect(isNewMail(b)).toBe(true); }
+      expect(draftStyleIssues(m, "v4")).toEqual([]);
+      expect(complianceIssues(finishEmail(m, all), all)).toEqual([]);
+      const mail = send(m.body, "v4");
+      expect(mail.attachments![0].filename).toContain(focus); expect(mail.html).toContain(`href="${link}"`);
+      expect(firstMail({ ...lead, focus }, s).body).toContain("43-second");
+    }
+    expect(firstMail({ ...lead, focus: "car" }, all).body).toMatch(/demo\n/);
+    expect(send(firstMail({ ...lead, focus: "car" }, all).body, "v4").attachments![0].filename).toBe("demo-left-turn.jpg");
+  });
   it("takes the price from the settings and uses American spelling", () => {
     const p = crashSettings({ packages: [{ id: "single", name: "Single case", cases: 1, priceUsdCents: 45_000 }] });
     expect(firstMail(lead, p).body).toContain(`$${p.packages[0].priceUsdCents / 100}`);

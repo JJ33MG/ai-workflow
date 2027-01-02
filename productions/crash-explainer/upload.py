@@ -16,7 +16,8 @@ DEMOS = [("Demo 1 · Left-turn failure to yield (T-bone)", "crash_explainer_demo
          ("Demo 2 · Rear-end at a red light", "crash_explainer_demo_rear_end.mp4", "demo-rear-end.webp"),
          ("Demo 3 · Highway lane-change sideswipe", "crash_explainer_demo_sideswipe.mp4", "demo-sideswipe.webp"),
          ("Demo 4 · Rolling through a stop sign", "crash_explainer_demo_stop_sign.mp4", "demo-stop-sign.webp"),
-         ("Demo 5 · Truck right turn, car alongside", "crash_explainer_demo_truck_turn.mp4", "demo-truck-turn.webp")]
+         ("Demo 5 · Truck right turn, car alongside", "crash_explainer_demo_truck_turn.mp4", "demo-truck-turn.webp"),
+         ("Demo 6 · Left turn across a motorcycle", "crash_explainer_demo_motorcycle.mp4", "demo-motorcycle.webp")]
 
 
 def call(path, data=None, ctype="application/json", token=""):

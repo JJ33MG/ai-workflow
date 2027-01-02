@@ -175,6 +175,18 @@ class Semi(Vehicle):
     def trailer(self, t): return box(*self.trailer_at(self.s_at(t)), self.NOSE, self.TAIL, 2.6)
 
 
+class Moto(Vehicle):
+    """A motorcycle with its rider (2 Jan). We never show what happens to the rider: a scenario with one sets `stop_at` 0."""
+    def __init__(self, *a, **kw): super().__init__(*a, length=2.2, width=0.8, **kw)
+
+    def parts(self, t):
+        """[(ground box, z0, z1, colour)], low to high: wheels, body, handlebar, rider, helmet."""
+        x, y, h, _ = self.state(t); b = lambda f, k, w: box(x, y, h, f, k, w)
+        return [(b(1.1, -0.45, 0.16), 0.0, 0.65, (28, 30, 34)), (b(-0.45, 1.1, 0.2), 0.0, 0.65, (28, 30, 34)),
+                (b(0.62, 0.95, 0.36), 0.4, 0.92, self.color), (b(0.62, -0.5, 0.8), 0.9, 1.02, (28, 30, 34)),
+                (b(0.18, 0.28, 0.5), 0.92, 1.5, (58, 64, 74)), (b(0.3, 0.02, 0.28), 1.5, 1.8, (236, 240, 244))]
+
+
 def contact_on_side(path2, w2, x_lane, behind=0.3, lo=None, hi=None):
     """Where the front centre of a car driving north in lane x_lane meets the right side of the turning vehicle on path2:
     returns (s2 on path2, y of that front point). Bisection on path2's arc length."""
@@ -301,6 +313,10 @@ def draw_semi_top(d, v, car, t):
 
 def draw_car_top(d, v, car, t, alpha=1.0):
     if isinstance(car, Semi): return draw_semi_top(d, v, car, t)
+    if isinstance(car, Moto):
+        for base, z0, _, col in car.parts(t)[:5]: v.poly(d, base, fill=col, outline=(15, 17, 20), width=SS)
+        x, y, h, _ = car.state(t); px, py = v.p(x + 0.14 * math.cos(h), y + 0.14 * math.sin(h)); q = v.p(x + 0.34, y)[0] - v.p(x, y)[0]; q = abs(q) * 0.55
+        return d.ellipse([px - q, py - q, px + q, py + q], fill=(236, 240, 244), outline=(15, 17, 20), width=SS)
     pts = car.corners(t)
     col = tuple(int(c * alpha + ASPHALT[i] * (1 - alpha)) for i, c in enumerate(car.color))
     v.poly(d, pts, fill=col, outline=(15, 17, 20), width=SS * 2)
@@ -494,6 +510,9 @@ def frame_3d_rest(sc, t, mode, cam, im, d):
             n = 6; step = (car.NOSE + car.TAIL) / n     # in pieces, so the painter's order stays right along 16 m
             for i in range(n): solid(box(kx, ky, th, car.NOSE - i * step, -(car.NOSE - (i + 1) * step), 2.6), 1.1, 4.1, (222, 226, 230))
             continue
+        if isinstance(car, Moto):
+            for base, z0, z1, col in car.parts(t): solid(base, z0, z1, col)
+            continue
         cs, cl = getattr(car, "cabin", (-0.08, 0.55))   # cabin position (share of length, + is forward) and length share
         for (inset_l, z0, z1, shift, scale_l) in ((0.0, 0.25, 0.95, 0.0, 1.0), (0.0, 0.95, 1.5, cs, cl)):
             x, y, h, _ = car.state(t); f, n = (math.cos(h), math.sin(h)), (math.sin(h), -math.cos(h))
@@ -588,7 +607,7 @@ def _render(args):
     elif kind == "end":
         im = card(["Facts used"], sc["facts"], local, "Built only from the facts supplied · not an expert reconstruction")
     else:
-        t = seg[2] + local * seg[3]
+        t = min(seg[2] + local * seg[3], sc.get("stop_at", 1e9))   # a scenario may stop at the contact (motorcycle)
         # a scenario may move its views with the vehicles (a highway): center/camera are then functions of t
         if kind == "top": im = frame_top(sc, t, seg[4], TopView(sc["scale"], *(sc["center"](t) if callable(sc["center"]) else sc["center"])))
         else: im = frame_3d(sc, t, seg[4], Cam(*(sc["camera"](t) if callable(sc["camera"]) else sc["camera"])))

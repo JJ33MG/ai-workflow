@@ -293,7 +293,7 @@ const filmTall = (e) => { const t = posterTallOf(e); return `<video data-ex="${e
 // ---------- HOME ----------
 page('/', {
   title: `3D flyover videos of land and homes from map data — ${SITE.name}`,
-  desc: `Drone-free 3D flyover videos of land and homes from official map data, with a fact sheet that names every source. By email within 24 hours of payment, from ${fromPrice}.`,
+  desc: `Free watermarked preview of your own parcel first. Then a drone-free 3D flyover from official map data, with a fact sheet naming each source. From ${fromPrice}.`,
   priority: 1.0,
   ld: [serviceLd(`${SITE.name} parcel flyover video`, '3D flyover video of a land parcel or home from official public map data, with a one-page fact sheet that lists the source of every fact. Delivered by email within 24 hours of payment.', '/'), { '@context': 'https://schema.org', ...ORG }],
 }, `<div class="hero">

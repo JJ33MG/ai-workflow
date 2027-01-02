@@ -19,8 +19,22 @@ import type { PfSettings } from "./pfLeads.js";
 
 export const NEW_MAIL_MAX_WORDS = 90;
 export const DEMO_LINK = "https://crashexplainer.com/demo";
+/**
+ * 2 Jan: a firm whose site lists truck or motorcycle cases gets that demo: its page, its length and its still. `key` is the
+ * page's address (/demo/truck); without that demo in the settings the mail shows the left-turn demo, as for every other firm.
+ */
+export interface MailDemo { link: string; seconds: number; title: RegExp; what: string }
+export const DEMOS: { base: MailDemo; truck: MailDemo; motorcycle: MailDemo } = {
+  base: { link: DEMO_LINK, seconds: 43, title: /left-turn/i, what: "an SUV turns left across the path of a sedan at a signalized intersection" },
+  truck: { link: `${DEMO_LINK}/truck`, seconds: 41, title: /truck/i, what: "a tractor-trailer turns right while a car is alongside" },
+  motorcycle: { link: `${DEMO_LINK}/motorcycle`, seconds: 38, title: /motorcycle/i, what: "an SUV turns left across the path of a motorcycle while a van waits in the next lane" },
+};
+export function mailDemo(focus: string | null | undefined, s: Pick<CrashSettings, "demos">): MailDemo {
+  const d = focus === "truck" || focus === "motorcycle" ? DEMOS[focus] : DEMOS.base;
+  return s.demos.some((x) => d.title.test(x.title)) ? d : DEMOS.base;
+}
 export const PF_SAMPLE_LINK = "https://crashexplainer.com/product-failure-exhibits#sample";
-export const NEW_MAIL_LINKS = [DEMO_LINK, PF_SAMPLE_LINK];
+export const NEW_MAIL_LINKS = [...Object.values(DEMOS).map((d) => d.link), PF_SAMPLE_LINK];
 
 const LISTS: Record<string, string> = {
   truck: "truck accident", motorcycle: "motorcycle accident", rideshare: "rideshare accident",
@@ -31,11 +45,11 @@ type Mail = { subject: string; body: string };
 const price = (s: CrashSettings) => `$${(s.packages[0].priceUsdCents / 100).toLocaleString("en-US")}`;
 
 export function firstMail(lead: Lead, s: CrashSettings): Mail {
-  const lists = lead.focus && LISTS[lead.focus] ? `Your website lists ${LISTS[lead.focus]} cases. ` : "";
+  const lists = lead.focus && LISTS[lead.focus] ? `Your website lists ${LISTS[lead.focus]} cases. ` : "", demo = mailDemo(lead.focus, s);
   return { subject: "Crash animation for a demand package", body: [
     firmGreeting(lead.firmName),
     `${lists}When fault is disputed, words and a police sketch leave the adjuster to picture the crash. An animation shows it.`,
-    `Our 43-second demo (invented scenario): ${DEMO_LINK}`,
+    `Our ${demo.seconds}-second demo (invented scenario): ${demo.link}`,
     `We make yours from the police report, diagram and photos: ${price(s)}, first draft within 72 hours of payment. It is marked as an illustration, not an expert reconstruction.`,
     "For your first case, we send a free still of your crash within 24 hours, before you pay. Want one? A yes is enough.",
   ].join("\n\n") };
@@ -43,11 +57,12 @@ export function firstMail(lead: Lead, s: CrashSettings): Mail {
 
 /** The one follow-up, plain text; it stands on its own, so firms that got an older first mail can get it too. */
 export function followUpMail(lead: Lead, subject: string, s: CrashSettings): Mail {
+  const demo = mailDemo(lead.focus, s);
   return { subject, body: [
     firmGreeting(lead.firmName),
     "A short follow-up: you can judge our crash animations on your own case before you pay.",
     `For your first case, we send one free still of your crash within 24 hours. The full video is ${price(s)}, marked as an illustration.`,
-    `The 43-second demo (invented scenario) and the short request form: ${DEMO_LINK}`,
+    `The ${demo.seconds}-second demo (invented scenario) and the short request form: ${demo.link}`,
     "If this is not for you, a one-word reply is enough.",
   ].join("\n\n") };
 }
@@ -82,6 +97,11 @@ export const STILLS: Record<"v4" | "pf4", Still> = {
   v4: { file: "demo-left-turn.jpg", cid: "demo-left-turn@crashexplainer.com", link: DEMO_LINK, alt: "Still from our demo animation, an invented scenario: an SUV turns left across the path of a sedan" },
   pf4: { file: "sample-board.jpg", cid: "sample-board@crashexplainer.com", link: PF_SAMPLE_LINK, alt: "Part of our sample exhibit board, a fictional product: a crack at the bend of a steel bracket" },
 };
+/** The stills of the demos per kind of case, chosen by the link in the mail (productions/crash-explainer/mail_stills.py). */
+const CASE_STILLS: Still[] = [
+  { file: "demo-truck-turn.jpg", cid: "demo-truck-turn@crashexplainer.com", link: DEMOS.truck.link, alt: `Still from our demo animation, an invented scenario: ${DEMOS.truck.what}` },
+  { file: "demo-motorcycle.jpg", cid: "demo-motorcycle@crashexplainer.com", link: DEMOS.motorcycle.link, alt: `Still from our demo animation, an invented scenario: ${DEMOS.motorcycle.what}` },
+];
 export interface InlineStill { filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -95,7 +115,7 @@ const linked = (t: string) => t.split(/(https?:\/\/[^\s"<>]+)/).map((x, i) => (i
  * and the whole footer (sender, address, ad notice, opt-out) in smaller but readable type.
  */
 export function stillParts(variant: string | null | undefined, text: string): { html?: string; attachments?: InlineStill[] } {
-  const still = variant === "v4" || variant === "pf4" ? STILLS[variant] : null;
+  const still = variant === "v4" ? CASE_STILLS.find((x) => text.includes(x.link)) ?? STILLS.v4 : variant === "pf4" ? STILLS.pf4 : null;
   if (!still || !text.includes(still.link)) return {};
   const cut = text.lastIndexOf("\n--\n");
   const [main, foot] = cut < 0 ? [text, ""] : [text.slice(0, cut), text.slice(cut + 4)];

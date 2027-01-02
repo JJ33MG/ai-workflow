@@ -19,11 +19,14 @@ const SHORT: Record<string, string> = {
   "/how-it-works": "/crash-explainer/how-it-works",
   // The truck page (proposal mkt-crash-explainer~68d1cebe), up since the first truck demo of 30 Dec.
   "/truck-accident-animation": "/crash-explainer/truck-accident-animation",
+  "/motorcycle-accident-animation": "/crash-explainer/motorcycle-accident-animation",
   // 29 Dec: the page the first mail links to; noindex and not in the sitemap.
   "/demo": "/crash-explainer/demo",
+  "/demo/truck": "/crash-explainer/demo/truck",
+  "/demo/motorcycle": "/crash-explainer/demo/motorcycle",
 };
 /** The indexable pages, in the sitemap; the legal pages are noindex (15 Dec SEO check). */
-export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation", "/how-it-works", "/truck-accident-animation"];
+export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation", "/how-it-works", "/truck-accident-animation", "/motorcycle-accident-animation"];
 /**
  * The day each page's own text last changed (proposal mkt-crash-explainer~d1d19cf5: a lastmod per page). Set it by hand
  * when a page changes, never to "today" on every request: search engines ignore a lastmod that is not true.
@@ -34,6 +37,7 @@ export const PAGE_CHANGED: Record<string, string> = {
   "/how-it-works": "2026-12-31",
   "/product-failure-exhibits": "2026-12-29",
   "/truck-accident-animation": "2026-12-31",
+  "/motorcycle-accident-animation": "2027-01-02",
 };
 /** The sitemap of these pages on this host. */
 export function crashSitemap(host: string, paths: string[] = SITEMAP_PATHS): string {

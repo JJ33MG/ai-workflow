@@ -7,7 +7,7 @@ import math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from crashkit import ASPHALT, HALF, LANE, WHITE, YELLOW, Path, Semi, Vehicle, contact_on_side, overlap  # noqa: E402
+from crashkit import ASPHALT, HALF, LANE, WHITE, YELLOW, Moto, Path, Semi, Vehicle, contact_on_side, overlap  # noqa: E402
 
 BLUE, ORANGE, GREY = (64, 132, 230), (240, 140, 40), (130, 136, 146)
 MPH = 0.44704
@@ -246,12 +246,50 @@ def truck_turn():
     }
 
 
+def motorcycle():
+    """Left turn across a motorcycle (2 Jan): V2 turns left on a green ball; V3, a van waiting to turn left in the inner
+    northbound lane, stands between V2 and the motorcycle V1 in the lane beside it. The sequence stops at the contact."""
+    x1, R = 1.5 * LANE, 9.0; cx, cy = -LANE / 2 + R, R - LANE / 2
+    p2 = Path((-LANE / 2, 260)).line(-LANE / 2, cy).arc(cx, cy, R, math.pi, 1.5 * math.pi).line(220, cy - R).done()
+    p1 = Path((x1, -260)).line(x1, 200).done()
+    p3 = Path((LANE / 2, -260)).line(LANE / 2, 200).done()
+    s_turn = p2.s_of(-LANE / 2, cy)
+    v1 = Moto("V1", "Motorcycle", BLUE, p1, 35 * MPH, [(-0.8, -6.0)], p1.s_of(x1, -40))
+    drive = [(-5.2, -2.3), (-2.9, 0.3)]
+    def at(s2, y): return (Vehicle("V2", "SUV", ORANGE, p2, 25 * MPH, drive, s2, width=1.9, length=4.8).corners(0.0),
+                           Moto("V1", "Motorcycle", BLUE, p1, 35 * MPH, [], p1.s_of(x1, y)).corners(0.0))
+    s2 = p2.s_of(cx, cy - R) - 0.6                        # V2 is nearly through its turn, across the motorcycle's lane
+    y1 = next(y for y in (-16 + i * 0.02 for i in range(900)) if overlap(*at(s2, y)))
+    v1 = Moto("V1", "Motorcycle", BLUE, p1, 35 * MPH, [(-0.8, -6.0)], p1.s_of(x1, y1))
+    v2 = Vehicle("V2", "SUV", ORANGE, p2, 25 * MPH, drive, s2, width=1.9, length=4.8)
+    v3 = Vehicle("V3", "Van", GREY, p3, 0.0, [], p3.s_of(LANE / 2, -HALF - 4.6 - 2.8), length=5.6, width=2.05, stopped=True)
+    v3.cabin = (-0.06, 0.8)
+    v1.desc, v1.tag_offset, v1.tag3d = "Northbound · green · straight", (30, 10), (-165, 15)
+    v2.desc, v2.tag_offset, v2.tag3d = "Southbound · green ball · left turn", (40, -50), (-90, -90)
+    v3.desc, v3.tag_offset, v3.tag3d = "Northbound · waiting to turn left", (-210, 10), (-190, -50)
+    t_turn = next(t for t, s, _ in v2.tab if s >= s_turn)
+    return {
+        "title_lines": ["Left turn across", "a motorcycle"], "subtitle": "Demo 6 · A waiting van between the two",
+        "cars": [v1, v2, v3], "contact": (x1, y1 + 1.1), "scale": 16.5, "center": (3.0, -9.5), "stop_at": 0.0,
+        "t_start": -5.0, "t_end": 1.5, "replay": (-3.0, 0.8), "obl": (-3.2, 1.2),
+        "camera": ((23.0, -37.0, 17.0), (3.2, -10.5, 0.0), 1380),
+        "streets": [("RIVER RD", (-HALF - 6.0, -30.0), 90), ("ELM ST", (-27.0, -HALF - 6.0), 0)],
+        "signals": [{"at": (HALF + 6.5, HALF + 2.5), "state": "green", "label": "NB"}, {"at": (-HALF - 5.5, HALF + 6.5), "state": "green", "label": "SB"}],
+        "events": [(-5.0, "V1 northbound in the right lane at 35 mph; V3 waits in the left lane to turn"),
+                   (round(t_turn, 1), f"V2 begins its left turn at {round(next(v for t, s, v in v2.tab if t >= t_turn) / MPH)} mph; V3 stands between V2 and V1"),
+                   (-0.8, "V1 rider reacts and brakes"),
+                   (0.0, f"Contact: V1 front into V2 passenger side at {round(v1.v_impact / MPH)} mph. The sequence stops here")],
+        "facts": ["V1: motorcycle, northbound, right lane, 35 mph, green signal", "V2: SUV, southbound, left turn, green ball (no arrow)",
+                  "V3: van, stopped, waiting to turn left", "V1 brakes 0.8 s before contact · dry road, daylight", "What happens to the rider is never shown"],
+    }
+
+
 def box_of(semi, s):
     from crashkit import box
     return box(*semi.trailer_at(s), semi.NOSE, semi.TAIL, 2.6)
 
 
-SCENARIOS = {"truck_turn": truck_turn, "left_turn": left_turn, "rear_end": rear_end, "sideswipe": sideswipe, "stop_sign": stop_sign}
+SCENARIOS = {"motorcycle": motorcycle, "truck_turn": truck_turn, "left_turn": left_turn, "rear_end": rear_end, "sideswipe": sideswipe, "stop_sign": stop_sign}
 
 if __name__ == "__main__":
     from crashkit import render

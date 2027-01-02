@@ -142,6 +142,7 @@ describe("demoFor: the demo closest to the cases the firm's site names", () => {
   it("picks by crash type and gives a plain title", () => {
     expect(demoFor("truck", demos)).toBe("highway lane-change sideswipe");
     expect(demoFor("motorcycle", demos)).toBe("left-turn crash");
+    expect(demoFor("motorcycle", [...demos, { title: "Demo 6 · Left turn across a motorcycle" }])).toBe("left turn across a motorcycle");
     expect(demoFor("car", demos)).toBe("left-turn crash");
     expect(demoFor("rideshare", demos)).toBe("rear-end at a red light");
     expect(demoFor(null, demos)).toBe("left-turn crash");

@@ -23,7 +23,7 @@ import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
 import { SAMPLE_AB, sampleChoice } from "./crashAb.js";
-import { demoMissing, firstMail, isNewMail, newVariant, withoutOwnLinks } from "./crashNewMail.js";
+import { DEMOS, demoMissing, firstMail, isNewMail, newVariant, withoutOwnLinks } from "./crashNewMail.js";
 import { sampleAbRow, sampleAbView } from "./crashAbTest.js";
 import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
 import { armOf, mailVariantLine } from "./experiments.js";
@@ -1425,6 +1425,7 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
+    .replaceAll("{{MOTO_LINK}}", motoLink(s, o.root))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s))
@@ -1448,14 +1449,16 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
 export const DEMO_PATH = "/demo";
 /** The film's title card fills its first 3 seconds; the page starts where the cars move ("Play with sound" shows it all). */
 const DEMO_START = 3;
-/** Fills the demo page; null when the left-turn demo is not in the settings. The form is the short preview
+/** Fills the demo page (`kind`: the truck or motorcycle one); null when that demo is not in the settings. The form is the short preview
  *  request (previewForm): a work e-mail and a few lines. */
-export function renderDemoPage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string | null {
-  const d = s.demos.find((x) => /left-turn/i.test(x.title));
+export function renderDemoPage(template: string, s: CrashSettings, o: { assets?: string; root?: string; kind?: "truck" | "motorcycle" } = {}): string | null {
+  const k = DEMOS[o.kind ?? "base"], d = s.demos.find((x) => k.title.test(x.title));
   if (!d) return null;
   // Our own storage is served on this host too: no second host for the visitor's browser.
   const film = d.url.replace(/^https:\/\/[^/]+(?=\/files\/videos\/)/, "");
   return template
+    .replaceAll("{{SECONDS}}", String(k.seconds))
+    .replaceAll("{{WHAT}}", esc(k.what))
     .replaceAll("{{PREVIEW_FORM}}", previewForm())
     .replaceAll("{{HOME}}", esc(o.root || "/"))
     .replaceAll("{{FILM}}", esc(`${film}#t=${DEMO_START}`))
@@ -1537,6 +1540,7 @@ export function renderGuidePage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{HOME}}", esc(home))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
+    .replaceAll("{{MOTO_LINK}}", motoLink(s, o.root))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
@@ -1622,6 +1626,7 @@ export function renderProcessPage(template: string, s: CrashSettings, o: { asset
     .replaceAll("{{H1}}", esc(PROCESS_NAME))
     .replaceAll("{{HOME}}", esc(home))
     .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
+    .replaceAll("{{MOTO_LINK}}", motoLink(s, o.root))
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
@@ -1660,44 +1665,70 @@ export function truckFaq(s: CrashSettings): { q: string; a: string }[] {
   ];
 }
 
+// The motorcycle page (proposal mkt-crash-explainer~97eec1e9, 2 Jan), up together with the first motorcycle demo. It never
+// says or shows what happens to a rider.
+export const MOTO_PATH = "/motorcycle-accident-animation";
+export const MOTO_TITLE = "Motorcycle Accident Animation for Lawyers · Crash Explainer";
+
+export function motoFaq(s: CrashSettings): { q: string; a: string }[] {
+  return [
+    { q: "Do you show what happens to the rider?",
+      a: "No. The sequence can stop at the moment of contact, as in our demo, or show where the vehicles came to rest. We do not draw injuries or the rider's movement after the contact." },
+    { q: "Can the animation show that another vehicle was in the way?",
+      a: "Yes. A parked car, a waiting van or a building can be placed where your photos or diagram show it. We show where everything stood; what a driver could or could not see is for your witnesses and experts." },
+    { q: "Does a motorcycle case cost more than a car crash?",
+      a: `No. One crash with up to three vehicles costs ${usd(s.packages[0].priceUsdCents)}, whatever the vehicles are.` },
+    { q: "The two sides disagree about the motorcycle's speed. What do you show?",
+      a: "The speed you give us, or none. We never invent or calculate one. If the speed is disputed, the animation can show the order of events and the positions without a number." },
+  ];
+}
+
+interface CaseType { path: string; title: string; name: string; crumb: string; service: string; about: string; share: string; demo: RegExp; faq: (s: CrashSettings) => { q: string; a: string }[] }
+const TRUCK_CASE: CaseType = { path: TRUCK_PATH, title: TRUCK_TITLE, name: TRUCK_NAME, crumb: "Truck accident animation", service: "Illustrative truck accident animation for personal-injury firms",
+  about: "truck crashes", share: "What a truck crash animation can show, what we need from your file, and a demo with a tractor-trailer.", demo: /truck/i, faq: truckFaq };
+const MOTO_CASE: CaseType = { path: MOTO_PATH, title: MOTO_TITLE, name: "Motorcycle accident animation for personal injury lawyers", crumb: "Motorcycle accident animation", service: "Illustrative motorcycle accident animation for personal-injury firms",
+  about: "motorcycle crashes", share: "What a motorcycle crash animation can show, what we need from your file, and a demo of a left turn across a motorcycle.", demo: /motorcycle/i, faq: motoFaq };
+
 /** Canonical address, share tags and structured data, in the shape of the other two pages. */
-export function truckSeoHead(s: CrashSettings): string {
-  const home = `${crashSiteUrl()}/`, url = `${crashSiteUrl()}${TRUCK_PATH}`;
+function caseSeoHead(s: CrashSettings, c: CaseType): string {
+  const home = `${crashSiteUrl()}/`, url = `${crashSiteUrl()}${c.path}`;
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "BreadcrumbList", itemListElement: [
         { "@type": "ListItem", position: 1, name: "Crash Explainer", item: home },
-        { "@type": "ListItem", position: 2, name: "Truck accident animation", item: url },
+        { "@type": "ListItem", position: 2, name: c.crumb, item: url },
       ] },
-      { "@type": "Service", name: "Illustrative truck accident animation for personal-injury firms", serviceType: "Illustrative crash animation", url,
-        description: "Illustrative 2D/3D animations of truck crashes for personal-injury law firms, built only from the firm's case facts and labeled as illustrations.",
+      { "@type": "Service", name: c.service, serviceType: "Illustrative crash animation", url,
+        description: `Illustrative 2D/3D animations of ${c.about} for personal-injury law firms, built only from the firm's case facts and labeled as illustrations.`,
         provider: { "@type": "Organization", name: "Crash Explainer", url: home }, areaServed: ["US", "GB", "IE", "CA"],
         offers: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${home}?package=${p.id}#order` })) },
-      { "@type": "FAQPage", mainEntity: truckFaq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+      { "@type": "FAQPage", mainEntity: c.faq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
     ],
   };
   return [
     `<link rel="canonical" href="${esc(url)}">`,
     `<meta property="og:type" content="article">`,
     `<meta property="og:url" content="${esc(url)}">`,
-    `<meta property="og:title" content="${esc(TRUCK_NAME)}">`,
-    `<meta property="og:description" content="What a truck crash animation can show, what we need from your file, and a demo with a tractor-trailer.">`,
+    `<meta property="og:title" content="${esc(c.name)}">`,
+    `<meta property="og:description" content="${esc(c.share)}">`,
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`,
   ].join("\n");
 }
 
-/** Fills the truck page; null while there is no truck demo to show. `root` as for renderOfferPage. */
-export function renderTruckPage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string | null {
-  const demos = s.demos.filter((d) => /truck/i.test(d.title));
+/** Fills the page of one kind of case; null while there is no demo of it to show. `root` as for renderOfferPage. */
+function renderCasePage(template: string, s: CrashSettings, c: CaseType, o: { assets?: string; root?: string }): string | null {
+  const demos = s.demos.filter((d) => c.demo.test(d.title));
   if (!demos.length) return null;
   const home = o.root || "/";
   return template
-    .replaceAll("{{TITLE}}", esc(TRUCK_TITLE))
-    .replaceAll("{{H1}}", esc(TRUCK_NAME))
+    .replaceAll("{{TITLE}}", esc(c.title))
+    .replaceAll("{{H1}}", esc(c.name))
     .replaceAll("{{HOME}}", esc(home))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
+    .replaceAll("{{TRUCK_URL}}", esc(`${o.root ?? ""}${TRUCK_PATH}`))
+    .replaceAll("{{MOTO_LINK}}", motoLink(s, o.root))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
@@ -1708,9 +1739,15 @@ export function renderTruckPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
-    .replaceAll("{{FAQ}}", truckFaq(s).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n      "))
-    .replaceAll("{{SEO_HEAD}}", truckSeoHead(s))
+    .replaceAll("{{FAQ}}", c.faq(s).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n      "))
+    .replaceAll("{{SEO_HEAD}}", caseSeoHead(s, c))
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
+}
+export const renderTruckPage = (template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}) => renderCasePage(template, s, TRUCK_CASE, o);
+export const renderMotoPage = (template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}) => renderCasePage(template, s, MOTO_CASE, o);
+/** The footer link to the motorcycle page; nothing while there is no motorcycle demo (the page then leads home). */
+function motoLink(s: CrashSettings, root = ""): string {
+  return s.demos.some((d) => MOTO_CASE.demo.test(d.title)) ? ` · <a href="${esc(`${root}${MOTO_PATH}`)}">Motorcycle accident animation</a>` : "";
 }
 
 /** The three documents (terms, confidentiality, privacy): business address and terms version filled in, escaped. */

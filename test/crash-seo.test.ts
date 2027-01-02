@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import express from "express";
 import { describe, expect, it } from "vitest";
 import { crashHost, crashSitemap, PAGE_CHANGED, SITEMAP_PATHS } from "../src/crashHost.js";
-import { crashSettings, DELIVERY_HOURS, GUIDE_PATH, guideFaq, PROCESS_PATH, processFaq, renderGuidePage, renderOfferPage, renderProcessPage, renderTruckPage, TRUCK_PATH, truckFaq, usd } from "../src/lib/crashExplainer.js";
+import { crashSettings, DELIVERY_HOURS, GUIDE_PATH, guideFaq, PROCESS_PATH, processFaq, renderGuidePage, renderOfferPage, renderProcessPage, renderTruckPage, TRUCK_PATH, MOTO_PATH, motoFaq, renderMotoPage, truckFaq, usd } from "../src/lib/crashExplainer.js";
 import { inlineScriptHashes } from "../src/lib/crashSite.js";
 import { extractPage } from "../src/lib/siteAudit.js";
 
@@ -296,5 +296,33 @@ describe("the truck page", () => {
     expect(SITEMAP_PATHS).toContain(TRUCK_PATH);
     for (const h of [renderOfferPage(await offer(), settings), renderGuidePage(await guide(), settings), renderProcessPage(await process_(), settings)]) expect(h).toContain(`href="${TRUCK_PATH}"`);
     expect(renderOfferPage(await offer(), settings, { root: "/crash-explainer" })).toContain(`href="/crash-explainer${TRUCK_PATH}"`);
+  });
+});
+
+// Proposal mkt-crash-explainer~97eec1e9 (2 Jan): the same for motorcycle cases.
+describe("the motorcycle page", () => {
+  const tpl = () => readFile("src/crashExplainer/motorcycle-accident-animation.html", "utf8");
+  const moto = { title: "Demo 6 · Left turn across a motorcycle", url: "https://videos.example.test/moto.mp4", poster: "demo-motorcycle.webp" };
+  const withMoto = { ...settings, demos: [...settings.demos, moto] };
+  it("shows only the motorcycle demo, does not exist without one, and never shows a rider hurt", async () => {
+    expect(renderMotoPage(await tpl(), settings)).toBeNull();
+    const html = renderMotoPage(await tpl(), withMoto, { assets: "/a/1" })!;
+    expect(html).toContain(moto.url); expect(html).not.toContain("left.mp4"); expect(html).not.toMatch(/\{\{/);
+    expect(html).toContain("what happens to the rider is never shown");
+  });
+  it("has a title, description and canonical in range, honest text and its own questions", async () => {
+    const html = renderMotoPage(await tpl(), withMoto, { assets: "/a/1" })!, f = extractPage(html, `https://crashexplainer.com${MOTO_PATH}`);
+    expect(f.title!.length).toBeLessThanOrEqual(65); expect(f.description!.length).toBeLessThanOrEqual(160);
+    expect(f.canonical).toBe(`https://crashexplainer.com${MOTO_PATH}`); expect(f.words).toBeGreaterThan(400);
+    expect(html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ")).not.toMatch(/\d+\s?(%|percent)|forensic(ally)? accurate|guarantee|testimonial/i);
+    for (const h of ["/#order", GUIDE_PATH, PROCESS_PATH, TRUCK_PATH]) expect(html).toContain(`href="${h}"`);
+    expect(inlineScriptHashes(html)).toHaveLength(0); expect(typesOf(html).sort()).toEqual(["BreadcrumbList", "FAQPage", "Service"]);
+    expect(motoFaq(settings).filter((q) => [...guideFaq(settings), ...processFaq(settings), ...truckFaq(settings)].some((g) => g.q === q.q))).toEqual([]);
+  });
+  it("is in the sitemap, and linked from the other pages once its demo is there", async () => {
+    expect(SITEMAP_PATHS).toContain(MOTO_PATH);
+    for (const [render, t] of [[renderOfferPage, await offer()], [renderGuidePage, await guide()], [renderProcessPage, await process_()]] as const) {
+      expect(render(t, withMoto)).toContain(`href="${MOTO_PATH}"`); expect(render(t, settings)).not.toContain(MOTO_PATH); expect(render(t, settings)).not.toContain("{{");
+    }
   });
 });

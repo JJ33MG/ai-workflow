@@ -88,7 +88,7 @@ export function shortFirmName(name: string): string {
 /** The greeting of a mail: "Hi Doan team,"; a firm known only by its web address is greeted "Hi team,". */
 export const firmGreeting = (name: string): string => /^\S+\.[a-z]{2,}$/i.test(name.trim()) ? "Hi team," : `Hi ${shortFirmName(name)} team,`;
 
-const DEMO_FOR: [string, RegExp][] = [["truck", /lane-change/i], ["rideshare", /rear-end/i], ["motorcycle", /left-turn/i], ["car", /left-turn/i], ["bicycle", /left-turn/i], ["pedestrian", /stop sign|left-turn/i]];
+const DEMO_FOR: [string, RegExp][] = [["truck", /lane-change/i], ["rideshare", /rear-end/i], ["motorcycle", /motorcycle/i], ["car", /left-turn/i], ["bicycle", /left-turn/i], ["pedestrian", /stop sign|left-turn/i]];
 // 27 Dec: "Should I send the left-turn failure to yield demo?" stood in 19 mails; nobody writes that.
 const plainDemo = (t: string) => t.replace(/^demo\s*\d+\s*[·:\-]\s*/i, "").replace(/\s*\(.*\)\s*$/, "").replace(/\s*failure to yield$/i, " crash").trim().replace(/^./, (c) => c.toLowerCase());
 /** The demo closest to the firm's crash type, as a plain lower-case title; null without demos. */
@@ -175,7 +175,7 @@ export function draftStyleIssues(e: { subject: string; body: string }, variant: 
   if (isNew ? questions > 1 : questions !== 1 || !last.endsWith("?")) out.push(isNew ? "more than one question" : "must end with exactly one question");
   // 29 Dec: the new mail carries one link, to our own demo, named as an invented scenario.
   if (isNew) {
-    if ((body.match(/https?:\/\/|\bwww\./gi)?.length ?? 0) !== 1 || !/https:\/\/crashexplainer\.com\/demo(?![\w\/#?-])/.test(body)) out.push("must have exactly one link, to our own demo");
+    if ((body.match(/https?:\/\/|\bwww\./gi)?.length ?? 0) !== 1 || !/https:\/\/crashexplainer\.com\/demo(\/(truck|motorcycle))?(?![\w\/#?-])/.test(body)) out.push("must have exactly one link, to our own demo");
     if (!/invented scenario/i.test(body)) out.push("does not say the demo is an invented scenario");
     if (!/illustration/i.test(body)) out.push("does not say it is an illustration");
   }
