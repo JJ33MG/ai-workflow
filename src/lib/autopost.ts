@@ -17,7 +17,7 @@ import { isActiveBusiness } from "../businesses.js";
 import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
 import { requiredCaptionTexts, type Campaign } from "./clipping.js";
 import { toDigest } from "./notify.js";
-import { checkVideo, localFile, tamePeaks, type CheckResult, type Target } from "./videoCheck.js";
+import { checkVideo, CheckUnavailable, localFile, tamePeaks, type CheckResult, type Target } from "./videoCheck.js";
 import { APPROVED_KEY, requestVideoPost, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
 import { platformPauses } from "./socialVideo.js";
 import { normTitle, uploadOrder } from "./youtube.js";
@@ -192,6 +192,9 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
   const events: AutopostEvent[] = [];
   const wouldDo: string[] = [];
   let checks = 0;
+  // The checking model gives no answer (credit gone, outage): every video waits for the next run, nobody is asked.
+  let down = false;
+  const modelDown = async (err: unknown) => { if (!(err instanceof CheckUnavailable)) return false; if (!down) await log.info(`Zelf plaatsen wacht: ${err.message}`, undefined, taskId); return (down = true); };
 
   // 0. (21 Dec, RoamGem mix v4) A library video with its own Instagram/Facebook file (version B, `social`): a quiet
   // video_post request for that file, to the platforms that may go on their own and are not paused, so step 1 checks
@@ -227,6 +230,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
       events.push(e);
       await record(e);
     } catch (err) {
+      if (await modelDown(err)) break;
       await log.warn(`Autopost: verzoek ${a.title} niet afgehandeld: ${(err as Error).message}`, undefined, taskId);
     }
   }
@@ -292,7 +296,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
     && !asked.has(v.videoUrl) && !planned.has(v.videoUrl) && !queued.has(v.videoUrl) && !approved.has(v.videoUrl)
     && auto[normBusiness(v.business)]?.youtube && !pauses[`${normBusiness(v.business)}:youtube`] && !pauses[`${v.business}:youtube`]);
   for (const v of waiting) {
-    if (checks >= maxChecks) break;
+    if (down || checks >= maxChecks) break;
     if (!(await deps.youtubeChannel(v.business))) continue;  // no linked channel: nothing to upload to
     if (config.dryRun) { wouldDo.push(v.ytTitle!); continue; }
     try {
@@ -309,6 +313,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
       events.push(e);
       await record(e);
     } catch (err) {
+      if (await modelDown(err)) break;
       await log.warn(`Autopost: ${v.ytTitle ?? v.title} niet afgehandeld: ${(err as Error).message}`, undefined, taskId);
     }
   }

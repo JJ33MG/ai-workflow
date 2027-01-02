@@ -147,6 +147,16 @@ describe("checkVideo: one library video, cached", () => {
     expect((await vc.cachedCheck(url("good.mp4")))?.sig).toBe(c.sig);
   });
 
+  it("waits when the model gives no answer, and repeats a check whose model call failed (2 Jan: credit gone, five videos went to Jarne)", async () => {
+    await keepVideo({ business: "whatif", title: "What If 1 (Short)", videoUrl: url("good.mp4"), note: "Throwing a ball on the Moon goes six times higher" });
+    await setUploadKit(url("good.mp4"), { ytTitle: "What if you threw a ball on the Moon?", ytDescription: "Six times higher.\n#whatif #space #physics", ytTags: "moon" });
+    const broke = async () => { throw new Error('400 {"type":"error","error":{"message":"Your credit balance is too low to access the Anthropic API."}}'); };
+    await expect(vc.checkVideo(url("good.mp4"), {}, { ask: broke })).rejects.toBeInstanceOf(vc.CheckUnavailable);
+    expect(await vc.cachedCheck(url("good.mp4"))).toBeNull();
+    expect((await vc.checkVideo(url("good.mp4"), {}, { ask: async () => { throw new Error("no such field"); } })).reasons.join()).toMatch(/tekstcontrole mislukt/);
+    expect((await vc.checkVideo(url("good.mp4"), {}, { ask: async () => [] })).ok).toBe(true);
+  });
+
   it("does not spend a model call on a file that fails, and keeps the reasons", async () => {
     await keepVideo({ business: "whatif", title: "What If 2 (Short)", videoUrl: url("beep.mp4"), note: "x" });
     await setUploadKit(url("beep.mp4"), { ytTitle: "t", ytDescription: "d #a #b #c" });

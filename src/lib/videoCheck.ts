@@ -11,6 +11,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
+import { BudgetExceededError } from "./budget.js";
 import { videoLibrary, videosDir, type KeptVideo } from "./videoPosts.js";
 
 const run = promisify(execFile);
@@ -331,6 +332,12 @@ export const askTextCheck: AskText = async (t) => {
   return v.remarks.filter((r) => r.isProblem && r.text.trim()).map((r) => r.text);
 };
 
+/** The model gave no answer (credit gone, outage, day budget): nothing is wrong with the video, so it waits instead of going to Jarne (2 Jan). */
+export class CheckUnavailable extends Error {}
+const NO_ANSWER = /credit balance|billing|overloaded|rate.?limit|timed? ?out|ECONN|fetch failed|connection error|^(429|5\d\d)\b/i;
+const noAnswer = (err: unknown) => err instanceof BudgetExceededError || NO_ANSWER.test((err as Error).message);
+const UNREAD = "tekstcontrole mislukt";
+
 /** Rules first, then the model; without a note or captions the facts cannot be checked, so it goes to Jarne. */
 export async function textCheck(t: TextInput, ask: AskText = askTextCheck): Promise<{ reasons: string[]; passed: string[] }> {
   const reasons = textRules(t);
@@ -347,7 +354,8 @@ export async function textCheck(t: TextInput, ask: AskText = askTextCheck): Prom
     if (problems.length) reasons.push(...problems.map((p) => `tekst: ${p}`));
     else passed.push("tekst klopt met de notitie/ondertitels");
   } catch (err) {
-    reasons.push(`tekstcontrole mislukt (${(err as Error).message.slice(0, 120)})`);
+    if (noAnswer(err)) throw new CheckUnavailable(`tekstcontrole kan nu niet: ${(err as Error).message.slice(0, 120)}`);
+    reasons.push(`${UNREAD} (${(err as Error).message.slice(0, 120)})`);
   }
   return { reasons, passed };
 }
@@ -390,7 +398,8 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
   const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : []), ...(text.required?.length ? [text.required] : []), ...(target === "clip" ? ["frames-2"] : [])])).digest("hex").slice(0, 16);
   const key = cacheKey(videoUrl, target);
   const before = (await checkCache())[key];
-  if (before && before.sig === sig && !o.force) return before;
+  // A check whose model call failed says nothing about the video: it is done again.
+  if (before && before.sig === sig && !o.force && !before.reasons.some((x) => x.startsWith(UNREAD))) return before;
 
   const reasons: string[] = [], passed: string[] = [];
   if (!v) reasons.push("staat niet in de videobibliotheek");

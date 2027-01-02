@@ -124,6 +124,20 @@ describe.skipIf(!url)("autopost", async () => {
     expect(await db.task.count({ where: { type: "youtube_upload" } })).toBe(1);
   });
 
+  it("asks nobody while the checking model gives no answer, and sends the waiting card itself once it works (2 Jan)", async () => {
+    const { CheckUnavailable } = await import("../src/lib/videoCheck.js");
+    await bb("1"); await bb("2");
+    verdict[V("1")] = bad("tekstcontrole mislukt (400 credit balance is too low)");
+    await autopostTask({ videoUrl: V("1") }, { log }, await deps(), AFTERNOON);  // as it went on 2 Jan: a card for Jarne
+    expect(await pending()).toHaveLength(1); videos.length = 0;
+    const down = { ...(await deps()), check: async () => { throw new CheckUnavailable("tekstcontrole kan nu niet"); } };
+    expect(await autopostTask({}, { log }, down, AFTERNOON)).toMatchObject({ auto: 0, toJarne: 0 });
+    expect(videos).toEqual([]); expect(await db.approval.count()).toBe(1);
+    verdict = {};
+    expect(await autopostTask({}, { log }, await deps(), AFTERNOON)).toMatchObject({ auto: 2, toJarne: 0 });
+    expect(await pending()).toHaveLength(0);
+  });
+
   it("leaves videos of a business that must wait for Jarne, posted ones, and ones Jarne turned down", async () => {
     await setAutonomy("whatif", "youtube", false);
     await keepVideo({ business: "whatif", title: "What If 1", videoUrl: V("w1"), note: "n" });
