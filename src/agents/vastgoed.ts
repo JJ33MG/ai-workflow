@@ -416,7 +416,8 @@ export const vastgoedAgent: AgentDefinition = {
   description: "European Real Estate Intelligence: houdt 40 Europese landen bij voor een eigen woning om te verhuren. Zoekt dag en nacht het zwakste cijfer op bij twee bronnen die elkaar niet kennen, bewaart alles en zegt waarom de rangschikking verschuift (Vastgoed; hoogstens €0,30 per dag). Koopt nooit iets; jij beslist.",
   dependsOn: ["database", "claude"],
   handlers: {
-    learn_round: (_p, ctx) => steadyRound(VASTGOED, () => learnRound(ctx), (m) => ctx.log.warn(m, undefined, ctx.taskId)),
+    // What we already researched costs nothing to load, so it never waits for the day's budget.
+    learn_round: async (_p, ctx) => { await seed(); await seedCities(); await seedPhase3(); return steadyRound(VASTGOED, () => learnRound(ctx), (m) => ctx.log.warn(m, undefined, ctx.taskId)); },
     official_refresh: (_p, ctx) => officialRefresh().then(async (r) => { await ctx.log.info(`Officiële cijfers gelezen: ${r.added} nieuw, ${r.failed} bronnen gaven niets, ${r.moved} landen verschoven`, undefined, ctx.taskId); return r; }),
   },
   taskInfo: {

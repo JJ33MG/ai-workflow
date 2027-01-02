@@ -32,6 +32,14 @@ describe.skipIf(!url)("the estate agent's memory", () => {
     expect((await A.estateCountries()).every((l) => !Object.keys(l.facts).includes("rent_m2_month"))).toBe(true);
     await A.seed(); const v = await A.estateView(now); expect(v.cityRank.length + v.cityUnknown.length).toBe(c.length); expect(v.names["PL:lodz"]).toBe("Łódź");
   });
+  it("has its cities, districts and homes at once, also while the round waits for budget (2 Jan: an empty page until noon)", async () => {
+    await db.setting.deleteMany({ where: { key: "steady.beats" } });
+    await db.setting.create({ data: { key: "steady.beats", value: { vastgoed: { fails: 1, failAt: new Date().toISOString() } } } });
+    const r = await A.vastgoedAgent.handlers.learn_round({}, { log: { info: async () => undefined, warn: async () => undefined }, taskId: "t" } as never);
+    expect(r).toHaveProperty("waits");
+    expect((await A.estateCities()).filter((c) => Object.keys(c.facts).length).length).toBeGreaterThan(60); expect((await A.estateListings(now)).length).toBeGreaterThan(20);
+    await db.setting.deleteMany({ where: { key: "steady.beats" } });
+  });
   it("takes districts, rules and homes in once, and never lets them replace a checked number", async () => {
     await A.seed(); await A.seedCities(); const before = (await A.estateCities()).find((c) => c.id === "LT:klaipeda")!.facts.rent_m2_month;
     expect(await A.seedPhase3()).toBeGreaterThan(300); expect(await A.seedPhase3()).toBe(0);
