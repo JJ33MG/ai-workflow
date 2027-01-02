@@ -264,7 +264,7 @@ const FAQ = [
   ['How old is the aerial photo?', `We use the newest public orthophoto for that place. Depending on the area it can be one to four years old; the imagery date is on the sheet. In our Blanco County example it is from 2022.`],
   ['Which countries do you cover?', `${COVERAGE.texas} ${COVERAGE.rest} In the rest of Europe we look at countries with an open cadastre, such as France, Spain, Denmark and Austria. More about <a href="/land-video/europe">land video in Europe</a>.`],
   ['When do I pay?', `After we have checked that we can make your video. You send the order, we reply within a few hours, and you only pay once we confirm.`],
-  ['What if the video is not right?', `Tell us what is wrong. We redo it, or you get your money back.`],
+  ['What if the video is not right?', `Tell us within 14 days of delivery what is wrong. We redo it, or you get your money back.`],
   ['Can I use the video in ads and listings?', `Yes: on listing sites, your own website, social media and in ads for that property. Agency videos carry your logo.`],
   ['Do you need access to the property?', `No. Nobody visits the land and nothing flies over it. We only need the address or the parcel number (APN, cadastral number) and the county or region.${IF(' For the inside of a home you send us photos.')}`],
   ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the key facts. In the US roofs and trees are flat, because they are part of the photo. ${houseLive ? `Want the house itself and the rooms too? That is the <a href="${HOUSE_PAGES.en}">house film</a>, built from your own photos for ${money(INSIDE.price)}.` : 'For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.'}${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
@@ -430,7 +430,7 @@ ${versus('Why book a drone <i>and wait</i>?')}
       <div class="qa"><h3>When do I pay?</h3><p>Only after we confirm we can make your video. Send the order; we check the public data for your parcel within a few hours and reply by email with a payment link.</p></div>
       <div class="qa"><h3>How fast is it, really?</h3><p>Within 24 hours of payment, by email; you pay only once we confirm your parcel. A drone shoot usually takes days or weeks to schedule because of weather, pilot travel and permits.</p></div>
       <div class="qa"><h3>What is the launch price?</h3><p>The prices on this page are for our first 20 customers. If they change later, we will say so here; an order you already placed keeps its price.</p></div>
-      <div class="qa"><h3>What if it is not right?</h3><p>Tell us what is wrong. We redo the video, or you get your money back.</p></div>
+      <div class="qa"><h3>What if it is not right?</h3><p>Tell us within 14 days of delivery what is wrong. We redo the video, or you get your money back.</p></div>
       <div class="qa"><h3>What is the ${KIT.name}?</h3><p>+${money(KIT.price)} on a single ${LAND.name.toLowerCase()} or ${HOME.name.toLowerCase()}: ${KIT.detail}.</p></div>
       <div class="qa"><h3>How does the ${PLAN.name} work?</h3><p>${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos, each with its fact sheet and your logo, each within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.</p></div>
       <div class="qa"><h3>Can I try it first?</h3><p>Yes. <a href="${previewHref}">Ask for a free preview still</a> of your parcel: one watermarked still from above by email within 24 hours, free, no payment.</p></div>
@@ -486,7 +486,7 @@ ${IF(`        ${houseLive && houseFields(false)}\n`)}        <div class="full" i
         <li><b>Within a few hours</b> · we check that your parcel's public data exists and email you</li>
         <li data-paid><b>You pay</b> · only once we confirm we can make it, through the payment link in that email</li>
         <li data-paid><b>Within 24 hours of payment</b> · the video in two formats and the fact sheet in your inbox</li>
-${IF(`        <li data-paid><b>House film with the inside</b> · you add your photos in the next step; it arrives within ${HOUSE.hours} hours of payment, once all photos are in</li>\n`)}        <li data-paid><b>Not right?</b> · we redo it, or you get your money back</li>
+${IF(`        <li data-paid><b>House film with the inside</b> · you add your photos in the next step; it arrives within ${HOUSE.hours} hours of payment, once all photos are in</li>\n`)}        <li data-paid><b>Not right?</b> · tell us within 14 days: we redo it, or you get your money back</li>
       </ul>
       <p>A drone shoot usually takes days or weeks to schedule. We check your parcel within a few hours and need one day after payment.</p>
       <p>${COVERAGE.full}</p>

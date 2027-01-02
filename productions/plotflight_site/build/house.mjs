@@ -148,9 +148,9 @@ ${withOrWithout(nl)}
       <h3>${nl ? 'Kort' : 'The short version'}</h3>
       <ul>${(nl ? [
     ['Prijs', `${PRICE()} voor één woning, tot ${R} kamers. In Amerikaanse dollar; uw bank rekent om naar euro`], ['Levering', `binnen ${H} uur na uw betaling, zodra alle foto's binnen zijn`],
-    ['Betalen', 'pas nadat we alles nagekeken hebben'], ['Alleen buiten?', `De film zonder binnendeel kost ${OUT()}`], ['Niet goed?', 'opnieuw, of uw geld terug']] : [
+    ['Betalen', 'pas nadat we alles nagekeken hebben'], ['Alleen buiten?', `De film zonder binnendeel kost ${OUT()}`], ['Niet goed?', 'zeg het binnen 14 dagen: opnieuw, of uw geld terug']] : [
     ['Price', `${PRICE()} for one home, up to ${R} rooms`], ['Delivery', `within ${H} hours of payment, once all photos are in`],
-    ['You pay', 'only after we checked everything'], ['Outside only?', `The film without the inside is ${OUT()}`], ['Not right?', 'We redo it, or you get your money back']]).map(([a, b]) => `<li><b>${a}</b> · ${b}</li>`).join('')}</ul>
+    ['You pay', 'only after we checked everything'], ['Outside only?', `The film without the inside is ${OUT()}`], ['Not right?', 'Tell us within 14 days: we redo it, or you get your money back']]).map(([a, b]) => `<li><b>${a}</b> · ${b}</li>`).join('')}</ul>
       <div class="btns">${houseBtn(nl)}</div>
       <p><a href="${orderHref(nl).replace('home_inside', 'home')}">${nl ? 'Liever alleen de buitenkant' : 'I only want the outside'}</a></p>
     </aside>

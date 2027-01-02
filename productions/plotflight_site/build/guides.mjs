@@ -416,7 +416,7 @@ export function buildGuides({ page, phead, finalCta, exampleBlock, kinds, faqLd,
         ${top}
         <li><b>${LAND.name}</b> · ${money(LAND.price)}, with a one-page fact sheet</li>
         <li><b>Within 24 hours</b> · by email, after our check and your payment</li>
-        <li><b>Not right?</b> · we redo it, or you get your money back</li>
+        <li><b>Not right?</b> · tell us within 14 days: we redo it, or you get your money back</li>
       </ul>
       <div class="btns"><a class="btn" href="/free-preview">Get one free still</a><a class="btn ghost" href="/order?package=land">Order a land video</a></div>
       ${bottom}

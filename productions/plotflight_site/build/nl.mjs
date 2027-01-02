@@ -371,7 +371,7 @@ ${IF(`        ${houseLive && houseFields(true)}\n`)}        <div class="full" id
         <li><b>Binnen enkele uren</b> · we kijken uw perceel na en mailen u</li>
         <li><b>U betaalt</b> · pas als we de video kunnen maken, via de link van Stripe in die mail</li>
         <li><b>Binnen 24 uur na betaling</b> · de video in twee formaten en de feitenfiche in uw mailbox</li>
-${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in de volgende stap; de film is er binnen ${HOUSE.hours} uur na betaling, zodra alle foto's binnen zijn</li>\n`)}        <li><b>Niet goed?</b> · opnieuw, of uw geld terug</li>
+${IF(`        <li><b>Woningfilm met binnendeel</b> · u voegt uw foto's toe in de volgende stap; de film is er binnen ${HOUSE.hours} uur na betaling, zodra alle foto's binnen zijn</li>\n`)}        <li><b>Niet goed?</b> · zeg het binnen 14 dagen: opnieuw, of uw geld terug</li>
       </ul>
       <p>${COVER}</p>
       <p>Twijfelt u nog? Vraag eerst een <a href="/nl/gratis-beeld">gratis beeld</a>.</p>
