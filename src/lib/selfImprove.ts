@@ -310,7 +310,7 @@ export function failureFindings(i: FailureInput, now: Date): Finding[] {
     const xs = i.incidents.filter((x) => x.key === p.key && x.at.getTime() >= now.getTime() - 7 * DAY).sort((x, y) => y.at.getTime() - x.at.getTime());
     const open = xs.filter((x) => !x.fixedAt).length;
     const err = xs.map((x) => x.error).find(Boolean) ?? null;
-    const paper = /^(learner|swing|copytrade|invest)$/.test(agentId) || Boolean(a?.learningOnly);
+    const paper = /^(learner|swing|copytrade)$/.test(agentId) || Boolean(a?.learningOnly);
     const impact: Impact = paper ? "low" : a?.businessId ? "high" : "medium";
     out.push({
       key: `failure:${p.key}`, source: "failure", businessId: a?.businessId ?? null,

@@ -105,7 +105,7 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     expect(ids).not.toContain("etsy-pod");
     expect(ids).not.toContain("kdp-coloring");
     expect(ids).not.toContain("learner"); // parked with the copytrader (Jarne 22 dec)
-    expect(ids).toContain("invest");
+    expect(ids).toContain("belegger");
     // The copytrader shows as parked everywhere, with Jarne's reason (22 dec), and its open to-do is no longer to do.
     expect(by["copy-trade"]).toMatchObject({ stage: "parked", status: "parked", statusSince: "2026-12-22" });
     expect(by["copy-trade"].statusLine).toMatch(/^Geparkeerd sinds 22 dec: Jarne 22 dec: geparkeerd als geldbeheerder/);

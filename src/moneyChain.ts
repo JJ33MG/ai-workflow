@@ -84,7 +84,7 @@ export async function readChains(now = new Date()): Promise<Chain[]> {
     { businessId: "slow-lamplighter", name: "The Slow Lamplighter", source: "zoeken op Spotify", landing: "de podcastpagina", next: "blijven luisteren", euro: "betaalde abonnementen op Spotify (vanaf 3 afleveringen, 100 luisteraars en 100 uur in 30 dagen)",
       steps: [{ key: "paid", label: "betaalde abonnementen (7 dagen)", value: sold("slow-lamplighter") }],
       fix: { "*": "aflevering 2 en 3 online; op 28 februari 2027 beslissen of ze blijft" } },
-    { businessId: "beleggen", name: "Beleggingsradar", source: "", landing: "", next: "", euro: "", steps: [], fix: {}, noEuro: "verdient bewust niets: oefent op papier tot jij beslist over echt geld" },
+    { businessId: "beleggen", name: "Beleggen", source: "", landing: "", next: "", euro: "", steps: [], fix: {}, noEuro: "verdient zelf niets: zoekt uit, rekent na en adviseert; jij beslist over echt geld" },
   ];
   return inputs.filter((i) => isActiveBusiness(i.businessId)).map(buildChain);
 }

@@ -1,0 +1,11 @@
+/* Beleggen (Jarne, 2 Jan): on top of estate.css, phone first. */
+.wealth-q { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border, rgba(128,128,128,.25)); }
+.wealth-q .muted { font-size: 13px; }
+.wealth input[type="text"], .wealth input[type="search"], .wealth select, .wealth textarea { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.wealth-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-bottom: 10px; }
+.wealth-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px; align-items: end; }
+.wealth-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wealth .btn { min-height: 44px; }
+.wealth-check { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+.wealth-check input { width: 20px; height: 20px; }
+.wealth .fold-body { overflow-x: auto; }

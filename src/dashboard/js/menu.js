@@ -55,7 +55,7 @@ const GROUPS = [
   { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
   { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
   { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube"] },
-  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["plotflight", "games", "apify", "invest", { label: "Rustige belegger", section: "invest", target: "fold-robo" }, "estate", "ideas"] },
+  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["plotflight", "games", "apify", "invest", "estate", "ideas"] },
   {
     id: "more",
     label: "Meer",

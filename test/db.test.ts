@@ -10,6 +10,7 @@ describe.skipIf(!url)("with database", async () => {
   const { agents, syncAgents } = await import("../src/agents/index.js");
   const { enqueue, runPendingTasks } = await import("../src/lib/tasks.js");
   const { decide, registerApprovalExecutor, requestApproval } = await import("../src/lib/approvals.js");
+  const { STEADY } = await import("../src/lib/steady.js");
   const { collectBriefingData } = await import("../src/agents/ceo.js");
   const { BudgetExceededError, assertApiBudget } = await import("../src/lib/budget.js");
 
@@ -42,6 +43,8 @@ describe.skipIf(!url)("with database", async () => {
         },
       },
     });
+    // The guard restarts the steady agents when they look quiet; their real rounds go to the internet.
+    for (const s of STEADY) flaky.set(s.agentId, { ...agents.get(s.agentId)!, handlers: { [s.type]: async () => ({}) } });
     const task = await enqueue("routify", "boom", {}, { maxAttempts: 2 });
 
     await runPendingTasks(flaky);
@@ -82,7 +85,7 @@ describe.skipIf(!url)("with database", async () => {
     expect(d.costs.monthToDate).toBe(50);
     // Other branches' agents can leave rows in the shared test database; check ours are all there and eBay is gone.
     const ids = d.agents.map((a) => a.id);
-    expect(ids).toEqual(expect.arrayContaining(["ceo", "debug", "invest", "marketing", "routify", "scout"]));
+    expect(ids).toEqual(expect.arrayContaining(["ceo", "debug", "belegger", "marketing", "routify", "scout"]));
     expect(ids).not.toContain("ebay");
     // Jarne, 15 Dec: the stopped shop and the parked coloring books are left out of the briefing.
     for (const id of ["etsy-pod", "etsy-digital", "kdp-coloring", "clipping"]) expect(ids).not.toContain(id);

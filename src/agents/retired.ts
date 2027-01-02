@@ -1,8 +1,8 @@
 import type { AgentDefinition } from "./types.js";
 
 // Agents that were stopped (Jarne, 12 Dec: eBay dropped). Their rows stay for old logs and costs, but they are no
-// longer listed in the briefing or on the dashboard.
-export const RETIRED_AGENTS = new Set(["ebay"]);
+// longer listed in the briefing or on the dashboard. 2 Jan: the investment radar and the robo-investor, replaced by `belegger`.
+export const RETIRED_AGENTS = new Set(["ebay", "invest", "robo"]);
 
 /**
  * Agents whose code moved to archive/ (16 Dec) because their business is stopped. They keep their id, name and

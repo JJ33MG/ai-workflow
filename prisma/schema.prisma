@@ -1657,3 +1657,29 @@ model EstateSnapshot {
   body      Json
   createdAt DateTime @default(now())
 }
+
+/// Everything the investment agent knows (Jarne, 2 Jan; docs/beleggen/). Only added to, never changed or removed.
+model WealthFact {
+  id        String   @id @default(cuid())
+  /// "etf:<ISIN>", "stock:<symbol>", "tax:CZ", "broker:<id>", "market", "theme:<id>"
+  asset     String
+  field     String
+  data      Json?
+  /// onderzoek | agent | claude
+  by        String
+  createdAt DateTime @default(now())
+
+  @@index([asset, field, createdAt])
+  @@index([field, createdAt])
+}
+
+/// A dated result: kind "scan" (all companies scored), "month", "quarter" or "year".
+model WealthReport {
+  id        String   @id @default(cuid())
+  kind      String
+  period    String
+  body      Json
+  createdAt DateTime @default(now())
+
+  @@unique([kind, period])
+}

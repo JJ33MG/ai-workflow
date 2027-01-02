@@ -2251,6 +2251,11 @@ h1 {
 
 .doc-text { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .doc-gap { height: 8px; }
+.doc-text .table-wrap { overflow-x: auto; max-width: 100%; }
+.doc-table { border-collapse: collapse; min-width: 100%; font-size: 14px; }
+.doc-table th, .doc-table td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12)); min-width: 72px; overflow-wrap: normal; }
+.doc-list { margin-bottom: 12px; }
+.doc-list .btn { white-space: normal; text-align: left; max-width: 100%; }
 .doc-done { color: var(--muted); }
 
 /* Zelf plaatsen (12 Dec): the second agent's verdict on a library video, and the per-platform toggles. */
@@ -3844,33 +3849,6 @@ tr.row-off td {
 .ads-run td.ads-status {
   min-width: 320px;
 }
-
-/* Rustige belegger (robo-investor, 22 Dec): lines labelled at their end, the papier / demo / echt steps. */
-.robo-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.robo-line.s1 { stroke: var(--series-1); }
-.robo-line.s2 { stroke: var(--series-2); }
-.robo-line.s3 { stroke: var(--muted); stroke-dasharray: 4 3; }
-.robo-end { font-size: 11px; }
-.robo-end.s1 { fill: var(--series-1); }
-.robo-end.s2 { fill: var(--series-2); }
-.robo-end.s3 { fill: var(--muted); }
-.robo-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
-.robo-step { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
-.robo-step.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.robo-profile { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin-top: 8px; }
-.robo-profile.on { border-color: var(--accent); }
-/* Rustige belegger, Basis + Speelpot (22 Dec): the two pots side by side, a fourth line, the metal form. */
-.robo-line.s4 { stroke: var(--series-3, #b07d2f); }
-.robo-end.s4 { fill: var(--series-3, #b07d2f); }
-.robo-pots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 8px; }
-.robo-pot { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }
-.robo-pot h4 { margin: 0 0 4px; }
-.robo-pot .big { font-size: 22px; font-weight: 700; }
-.robo-lever { border-top: 1px solid var(--border); padding: 8px 0; min-width: 0; overflow-wrap: anywhere; }
-.robo-lever h4 { margin: 0 0 2px; }
-.robo-lever p { margin: 2px 0; }
-.robo-metal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin-top: 8px; }
-.robo-metal-form select, .robo-metal-form input { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; }
 
 /* =====================================================================================================================
    Command deck (Jarne, 22 Dec: "het agency brain visueel optimaliseren; het mag er wat futuristisch uitzien; cooler").

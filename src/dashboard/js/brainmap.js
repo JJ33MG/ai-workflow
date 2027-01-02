@@ -52,7 +52,7 @@ const BUILDING = {
   games: { name: "Browsergames", tag: "Games", kind: "Bedrijf", node: "biz:games", biz: "games", todo: "games", go: [["Naar Games", () => openSection("games")]],
     explain: { what: "Eigen kleine browsergames, met Claude gebouwd en gepubliceerd op CrazyGames.", how: ["CrazyGames test een nieuw spel eerst bij een klein publiek (Basic Launch).", "Goede cijfers geven Full Launch en een deel van de advertentie-inkomsten.", "Daarna om de week één nieuw spel, gekozen op de cijfers van het vorige."] } },
   books: { name: "Kleurboeken", kind: "Bedrijf", node: "biz:kdp-coloring", biz: "kdp-coloring", todo: "kdp-coloring" },
-  bank: { name: "Beleggingsradar", tag: "Beleggen", kind: "Eigen beleggingen", node: "biz:beleggen", biz: "beleggen", todo: "beleggen", go: [["Naar Beleggen", () => openSection("invest")]] },
+  bank: { name: "Beleggen", tag: "Beleggen", kind: "Eigen beleggingen", node: "biz:beleggen", biz: "beleggen", todo: "beleggen", go: [["Naar Beleggen", () => openSection("invest")]] },
   depot: { name: "Dropshipping", kind: "Bedrijf", node: "biz:dropshipping", biz: "dropshipping", todo: "dropshipping" },
 };
 /** A building's description: the hand-written one above, or one made from the model for a building added later. */

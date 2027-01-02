@@ -7,7 +7,7 @@ const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 10
 const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
 const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen", swing: "swing", portfolio: "portefeuille" };
-const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
+const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord",
   sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", research_web: "Eigen webonderzoek (2 bronnen)", methods: "Nieuwe methodes (mini-brein)", retro: "Retro-studie gemiste winnaars", levers: "Zelfverbetering (hefbomen)" };
 const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
 /** Only plain web links from the server become clickable (never javascript: or data:). */
@@ -270,19 +270,6 @@ function signalsBlock(signals) {
       : empty("Nog geen signalen beoordeeld."));
 }
 
-function adviceBlock(advice) {
-  const NAME = { crypto: "Crypto (tegen BTC)", stock: "Aandelen (tegen een wereld-ETF)" };
-  return h("div", {}, h("h3", {}, "Beleggingsadviezen nagekeken"),
-    h("p", { class: "muted" }, "Elke dag krijgt elke munt en elk bedrijf op de radar een advies (geleidelijk kopen, wachten of niet kopen). Na 1 en na 4 weken kijkt de Brain of het klopte: kopen klopt als het beter deed dan de maatstaf, niet kopen als het slechter deed. Geen advies om blind te volgen: jij beslist."),
-    ...advice.map((d) => h("div", {}, h("h4", {}, `${NAME[d.domain] ?? d.domain}: ${d.logged} adviezen, ${d.today} vandaag`),
-      table(["Advies", "Na 1 week: klopte", "Gemiddeld t.o.v. maatstaf", "Na 4 weken: klopte", "Gemiddeld t.o.v. maatstaf"], ["kopen", "wachten", "niet"].map((a) => {
-        const w = d.card.find((c) => c.advice === a && c.horizon === "1w");
-        const m = d.card.find((c) => c.advice === a && c.horizon === "4w");
-        const cell = (x) => (x.n ? (x.right == null ? `${x.n} (geen oordeel)` : `${pct0(x.right)} van ${x.n}`) : "nog niets");
-        return h("tr", {}, h("td", {}, ADVICE[a]), h("td", {}, cell(w)), h("td", { class: tone(w.meanExcess) }, pc(w.meanExcess)), h("td", {}, cell(m)), h("td", { class: tone(m.meanExcess) }, pc(m.meanExcess)));
-      })))));
-}
-
 const leverEur = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}€${Math.abs(x).toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const runText = (m) => (m ? `${leverEur(m.netEur)} · ${m.n} trades · ${pct0(m.winRate)} winst · daling €${m.maxDdEur.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "–");
 
@@ -348,15 +335,15 @@ function portfolioBlock(p) {
     p.findings.length ? h("div", {}, p.findings.map(card)) : empty("Geen fouten gevonden in deze periode.", true));
 }
 
-/** The whole section, loading on its own; `invest` adds the review of the daily investment calls. */
-export function learnerSection({ invest = false } = {}) {
+/** The whole section, loading on its own. */
+export function learnerSection() {
   const title = "Lerende trader (papier): eigen oordeel, lessen en scorebord";
   const box = h("div", { class: "panel" }, h("h2", {}, title), h("p", { class: "muted" }, "Laden…"));
   api("/api/learner").then((r) => {
     const j = (d, k) => r.journal.filter((x) => x.domain === d && (!k || x.kind === k)).reduce((a, x) => a + x.n, 0);
     fill(box,
       h("h2", {}, title),
-      h("p", { class: "muted" }, `Dagboek: ${j("trade", "signal")} signalen sinds de start en ${j("trade", "history")} oudere trades; ${j("crypto")} crypto- en ${j("stock")} aandelenadviezen. ` +
+      h("p", { class: "muted" }, `Dagboek: ${j("trade", "signal")} signalen sinds de start en ${j("trade", "history")} oudere trades. ` +
         "Het volgt op papier alleen zijn eigen \"instappen\" (score 60+). Nooit echt geld: de €100 is jouw beslissing als de regel hieronder gehaald is."),
       activityBlock(r.activity),
       scoreboardBlock(r.scoreboard),
@@ -370,8 +357,7 @@ export function learnerSection({ invest = false } = {}) {
       leversBlock(r.levers),
       sourcesBlock(r.sources),
       researchBlock(r.research, r.methods),
-      signalsBlock(r.signals),
-      invest ? adviceBlock(r.advice) : null);
+      signalsBlock(r.signals));
   }).catch((e) => fill(box, h("h2", {}, title), empty(`Laden mislukt: ${e.message}`)));
   return box;
 }

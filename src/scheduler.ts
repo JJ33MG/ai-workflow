@@ -143,24 +143,11 @@ const AFTER_MARKETING: ScheduleEntry[] = [
   { cron: "2-59/5 * * * *", agentId: "copytrade", type: "hl_poll", label: "Elke 5 minuten", staleAfterMin: 30 },
   // After the morning refresh and before the evening report: look for patterns in every closed trade (30 Nov).
   { cron: "50 * * * *", agentId: "copytrade", type: "context", label: "Elk uur om :50", staleAfterMin: 130 },
-  // Jarne, 12 Dec: stocks every day like crypto (no more weekly radar), each call journaled for the learning trader.
-  { cron: "7 18 * * 1-5", agentId: "invest", type: "radar_scan", label: "Elke werkdag om 18:07", staleAfterMin: 4 * 24 * 60 },
-  { cron: "13 8 * * 1-5", agentId: "invest", type: "radar_alerts", label: "Elke werkdag om 08:13", staleAfterMin: 4 * 24 * 60 },
-  // Crypto (Jarne, 9 Dec): every morning the coins compared on Telegram; on Sunday the rules tested on the history.
-  { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13 (in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
-  // Fresh numbers (Jarne, 21 Dec): the same data twice more a day (Coinbase value, coins, scores), without a digest line.
-  { cron: "18 13,19 * * *", agentId: "invest", type: "crypto_refresh", label: "Dagelijks om 13:18 en 19:18: cryptocijfers en je Coinbase-waarde opnieuw ophalen (geen bericht; het overzicht blijft om 08:13)", staleAfterMin: 20 * 60 },
-  // Jarne, 22 Dec: the calm robo-investor (paper, then the Trading 212 demo). Weekdays while Xetra is open and away
-  // from the first and last quarter hour; the first run of a month also re-checks the trend filter.
-  { cron: "47 16 * * 1-5", agentId: "robo", type: "robo_daily", label: "Elke werkdag om 16:47 (Xetra open): rustige belegger nakijken, niets doen of herbalanceren, met reden", staleAfterMin: 4 * 24 * 60 },
-  // Slimme punten (Jarne, 22 Dec: "dat hij zichzelf constant slimmer maakt"): Saturday research, Sunday report (digest 21:05).
-  { cron: "23 7 * * 6", agentId: "robo", type: "robo_levers_weekly", label: "Elke zaterdag om 07:23: slimme punten van de rustige belegger nakijken (twee bronnen voor elke wijziging; handelt nooit)", staleAfterMin: 8 * 24 * 60 },
-  { cron: "41 18 * * 0", agentId: "robo", type: "robo_weekly_report", label: "Elke zondag om 18:41: weekverslag rustige belegger op het dashboard + één regel in het avondoverzicht", staleAfterMin: 8 * 24 * 60 },
-  { cron: "37 8 * * 0", agentId: "invest", type: "crypto_backtest", label: "Elke zondag om 08:37", staleAfterMin: 8 * 24 * 60 },
-  // Every agent learns (15 Dec): the crypto radar on the shared learning loop, on paper only (never trades).
-  { cron: "8 5 * * *", agentId: "invest", type: "learn_daily", label: "Elke nacht om 05:08: crypto-top 5 tegen BTC na 7/30 dagen, papierstudie, gewichten op papier, onderzoek", staleAfterMin: 26 * 60 },
-  { cron: "13 5 * * 3,6", agentId: "invest", type: "learn_propose", label: "Woensdag en zaterdag om 05:13: hoogstens één test met score-gewichten op papier voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
-  { cron: "18 5 * * 0", agentId: "invest", type: "learn_retro", label: "Elke zondag om 05:18: retro van de beleggingsradar (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
+  // The investment agent (Jarne, 2 Jan: the old radar and the robo-investor are gone): docs/beleggen/.
+  { cron: "13,33,53 * * * *", agentId: "belegger", type: "learn_round", label: "Dag en nacht, elke 20 minuten: een cijfer bij twee bronnen nakijken of een bedrijf door het beleggingscomité halen", staleAfterMin: 90 },
+  { cron: "27 8,13,18 * * *", agentId: "belegger", type: "prices", label: "Dagelijks om 07:27, 13:27 en 18:27: alle koersen; een grote verandering gaat in het avondoverzicht", staleAfterMin: 20 * 60 },
+  { cron: "47 4 * * 6", agentId: "belegger", type: "companies", label: "Elke zaterdag om 04:47: jaarcijfers van alle gevolgde bedrijven opnieuw lezen bij de SEC", staleAfterMin: 8 * 24 * 60 },
+  { cron: "37 7 1 * *", agentId: "belegger", type: "month_report", label: "Elke eerste van de maand om 07:37: het maandverslag (per kwartaal en per jaar uitgebreider)", staleAfterMin: 32 * 24 * 60 },
   { cron: "45 7 * * *", agentId: "copytrade", type: "exits", label: "Dagelijks om 07:45", staleAfterMin: 26 * 60 },
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
   { cron: "45 19 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 19:45", staleAfterMin: 26 * 60 },
@@ -170,7 +157,6 @@ const AFTER_MARKETING: ScheduleEntry[] = [
   { cron: "31 15 * * *", agentId: "learner", type: "postmortem_light", label: "Dagelijks om 15:31", staleAfterMin: 26 * 60 },
   { cron: "17 */4 * * *", agentId: "learner", type: "retrain", label: "Om de 4 uur (00:17, 04:17, …)", staleAfterMin: 5 * 60 },
   { cron: "21 0 * * *", agentId: "learner", type: "scoreboard", label: "Elke nacht om 00:21 (weekscorebord en klaar-regel)", staleAfterMin: 26 * 60 },
-  { cron: "41 9 * * *", agentId: "learner", type: "advice_review", label: "Dagelijks om 09:41 (adviezen van 1 en 4 weken geleden nakijken)", staleAfterMin: 26 * 60 },
   // Outside information (Jarne, 12 Dec): free public sources, well within their rate limits.
   // 16 Dec (Jarne: free sources as often as useful): every 5 and every 15 minutes, within each source's published limits.
   { cron: "2-59/5 * * * *", agentId: "learner", type: "sources_fast", label: "Elke 5 minuten (CoinGecko trending, DexScreener boosts; onveranderd niet opnieuw bewaard)", staleAfterMin: 20 },

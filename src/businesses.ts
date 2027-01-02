@@ -160,21 +160,21 @@ export const BUSINESSES: BusinessDefinition[] = [
     status: "parked",
     statusSince: "2026-12-22",
     statusReason:
-      "Jarne 22 dec: geparkeerd als geldbeheerder. Na 3+ weken papier geen winst na kosten (alle strategieën in het rood, model AUC 0,53 = gokken), memecoins vol oplichting, en de wallets-bron vond 0 van 131 goede wallets voor ~4.200 Helius-credits per dag. De rustige robo-belegger onder Beleggen neemt het over. Code en geschiedenis blijven; echt geld blijft uit.",
-    // live_stop keeps the emergency stop for real money usable; advice_review checks the radar's stock and crypto
-    // calls (business beleggen) that the learner's journal holds.
-    keepRunning: ["copytrade:live_stop", "learner:advice_review"],
+      "Jarne 22 dec: geparkeerd als geldbeheerder. Na 3+ weken papier geen winst na kosten (alle strategieën in het rood, model AUC 0,53 = gokken), memecoins vol oplichting, en de wallets-bron vond 0 van 131 goede wallets voor ~4.200 Helius-credits per dag. Code en geschiedenis blijven; echt geld blijft uit.",
+    // live_stop keeps the emergency stop for real money usable.
+    keepRunning: ["copytrade:live_stop"],
   },
   {
     id: "beleggen",
-    name: "Beleggingsradar (eigen beleggingen)",
+    name: "Beleggen",
     kind: "Beleggen",
-    description: "De rustige belegger (sinds 22 dec, eerst op papier, dan de Trading 212-demo): een bedrag in brede euro-ETF's volgens een vast profiel, in balans gehouden, met een trendfilter, en elke beslissing met een reden; echt geld pas na jouw akkoord. Daarnaast scant de Brain alle grote beursbedrijven in de VS en Europa op groei, winst, prijs, trend en aankopen door bestuurders, en legt de top uit met de risico's. Hij verdeelt je stortingen volgens je plan (85% brede ETF, hoogstens 15% losse bedrijven, 4% per bedrijf) en waarschuwt bij wat je hebt. Hij koopt nooit zelf; geen advies.",
+    // Jarne, 2 Jan: "compleet verwijdert en een nieuwe maakt met de prompt die ik hier heb doorgestuurd" (docs/beleggen/).
+    description: "De Beleggingsagent zoekt wereldwijd uit hoe je op lange termijn vermogen opbouwt: ETF's, bedrijven, obligaties, goud en crypto, met kosten, belasting en risico. Hij rekent alles na, toont bij elk cijfer de bron en maakt elke maand een verslag. De Vastgoedagent doet hetzelfde voor woningen in Europa. Geen van beide koopt iets; jij beslist.",
     phase: 1,
     liveSince: "2026-12-01",
-    channels: ["SEC (officiële cijfers VS)", "Yahoo (koersen en Europese cijfers)"],
+    channels: ["SEC (jaarcijfers)", "Yahoo (koersen)", "justETF en uitgevers (fondsen)"],
     targetCents: [0, 0],
-    plan: "Elke zondag een scan met de top op Telegram en in Beleggen; elke werkdag een controle van wat je hebt. Jij beslist en koopt zelf bij je broker.",
+    plan: "Eerst jouw situatie invullen, dan een eigen verdeling en elke maand een voorstel. Echt geld is altijd jouw beslissing bij je eigen broker.",
   },
   {
     id: "kdp-coloring",

@@ -49,6 +49,7 @@ export const SCHEDULED_TICKS = new Set([
   "researcher:improve_round",
   "barrier:barrier_round",
   "vastgoed:learn_round",
+  "belegger:learn_round",
 ]);
 const tickPairs = () => [...SCHEDULED_TICKS].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
 
@@ -89,12 +90,15 @@ export const TASK_TIMEOUT_MIN: Record<string, number> = {
   "researcher:improve_round": 25,
   "researcher:research": 25,
   "vastgoed:learn_round": 25,
+  "belegger:learn_round": 25,
+  "belegger:companies": 30,
+  "belegger:month_report": 25,
 };
 /** 23 Dec: long crawls and renders (an hour or more) run in a lane of their own, so a 2.5-hour lead crawl never holds up
- * the robo run, the number refreshes or anything else in the normal lane. */
+ * the number refreshes or anything else in the normal lane. */
 export const LONG_LANE = new Set(Object.entries(TASK_TIMEOUT_MIN).filter(([, min]) => min >= 60).map(([k]) => k));
 /** Always at work, in a lane of their own (31 Dec). */
-export const STEADY_LANE = new Set(["researcher:improve_round", "researcher:research", "barrier:barrier_round", "vastgoed:learn_round"]);
+export const STEADY_LANE = new Set(["researcher:improve_round", "researcher:research", "barrier:barrier_round", "vastgoed:learn_round", "belegger:learn_round"]);
 /** Short ticks: never behind a long job. */
 export const FAST_LANE = new Set([
   "ceo:telegram_tick",

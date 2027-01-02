@@ -25,7 +25,7 @@ describe.skipIf(!url)("learning trader on the dashboard", async () => {
   const reset = async () => { await db.journalEntry.deleteMany(); await db.lesson.deleteMany(); await db.marketSignal.deleteMany(); await db.setting.deleteMany({ where: { key: { startsWith: "learner." } } }); };
   afterAll(async () => { await reset(); delete g.window; delete g.document; delete g.Node; });
 
-  it("shows activity, scoreboard, readiness, model, lessons, post-mortems, signals and advice", async () => {
+  it("shows activity, scoreboard, readiness, model, lessons, post-mortems, and signals", async () => {
     await syncAgents();
     await reset();
     const now = new Date();
@@ -60,7 +60,7 @@ describe.skipIf(!url)("learning trader on the dashboard", async () => {
     await new Promise((r) => setTimeout(r, 20));
     const text = box.textContent;
     for (const s of ["Lerende trader (papier)", "Klaar voor de €100? 0 van 3 weken", "Lessen die standhouden (1)", "Solana-coins + liquiditeit onder $25k", "Post-mortems van vandaag",
-      "te kleine coin", "Laatste signalen en het eigen oordeel", "overslaan", "Beleggingsadviezen nagekeken", "Model getraind", "liquiditeit boven $1M",
+      "te kleine coin", "Laatste signalen en het eigen oordeel", "overslaan", "Model getraind", "liquiditeit boven $1M",
       "Slechtste moment", "−€18,00", "vijf kleine coins na elkaar", "XCOIN", "Gemiste winnaars", "MOONCOIN", "overslaan (30): FOMO −12", "goede wallets onderschat", "goede wallet",
       "Bronnen: gratis buiteninformatie", "CoinDesk (nieuws)", "verbonden", "niet bereikbaar: HTTP 503", "Bitcoin surges to record high", "positief", "Nu trending op CoinGecko", "PEPE (#30)",
       "Retro-studie: wat hadden we kunnen weten?", "Bekend bij instap en vaker bij de gemiste winnaars", "geboost op DexScreener", "Pas nu bekend", "met website of socials (nu)", "Retro-studie gemiste winnaars",

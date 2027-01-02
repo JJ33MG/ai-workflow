@@ -26,7 +26,7 @@ const NUMBER_JOBS: [string, string, string[]][] = [
   ["Instagram/Facebook: bereik en weergaven", "marketing", ["social_stats"]],
   ["YouTube: wat uit de bibliotheek online staat", "marketing", ["youtube_sync"]],
   ["Datawinkel: vindbaarheid in de Store", "datawinkel", ["store_visibility"]],
-  ["Beleggen: crypto en Coinbase-waarde", "invest", ["crypto_daily", "crypto_refresh"]],
+  ["Beleggen: koersen en Coinbase-waarde", "belegger", ["prices"]],
   ["Verbeterlijst", "self-improve", ["improve_scan", "improve_midday", "improve_evening"]],
   ["Crash Explainer: bounces en antwoorden", "crash-explainer", ["process_inbox"]],
   ["Copytrade", "copytrade", ["mark"]],
@@ -40,7 +40,7 @@ describe("every business number at least 3 times a day (Jarne, 21 Dec)", () => {
   });
 
   it("the new refresh jobs are handled, never clash, are no chat tasks and leave the reports where they were", () => {
-    const fresh: [string, string][] = [["invest", "crypto_refresh"], ["self-improve", "improve_midday"], ["datawinkel", "store_visibility"], ...SITES.map((s): [string, string] => [s.agentId, "mkt_check"])];
+    const fresh: [string, string][] = [["self-improve", "improve_midday"], ["datawinkel", "store_visibility"], ...SITES.map((s): [string, string] => [s.agentId, "mkt_check"])];
     for (const [agentId, type] of fresh) {
       const e = SCHEDULE.find((s) => s.agentId === agentId && s.type === type)!;
       expect(typeof agents.get(agentId)?.handlers[type], `${agentId}:${type}`).toBe("function");
@@ -50,7 +50,6 @@ describe("every business number at least 3 times a day (Jarne, 21 Dec)", () => {
       if (type !== "store_visibility") for (const h of e.cron.split(" ")[1].split(",").map(Number)) expect(h >= 8 && h < 23, `${agentId}:${type} ${e.cron}`).toBe(true);
     }
     // the digest lines keep their one moment
-    expect(cronOf("invest", "crypto_daily")).toBe("13 8 * * *");
     expect(cronOf("self-improve", "improve_evening")).toBe("43 20 * * *");
     expect(cronOf("ceo", "telegram_tick")).toBe("*/5 * * * *");
   });
@@ -75,7 +74,7 @@ describe("every business number at least 3 times a day (Jarne, 21 Dec)", () => {
 describe("every dashboard block with such a number shows 'bijgewerkt om' (freshness.js updatedAt)", () => {
   const src = (f: string) => readFileSync(path.resolve("src/dashboard/js", f), "utf8");
   it.each([
-    ["invest.js", "crypto"],
+    ["wealth.js", "koersen"],
     ["apify.js", "Datawinkel"],
     ["marketing.js", "SEO-check"],
     ["improve.js", "Verbeterlijst"],

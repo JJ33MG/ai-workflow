@@ -426,6 +426,6 @@ export const PLAN: PlanItem[] = [
   { id: "game-submit", phase: "Games", title: "Nordlight Rally indienen op CrazyGames", detail: "Covers, video's en antwoorden worden klaargezet; daarna dienen we samen in.", owner: "systeem", status: "doing" },
   { id: "apify-1", phase: "Datawinkel", title: "Top Sights Ranked in de Apify Store", detail: "Betaald per resultaat; kopers vinden de robot zelf.", owner: "systeem", status: "done", node: "biz:apify-store" },
   { id: "apify-2", phase: "Datawinkel", title: "Places Along a Route", detail: "Gebouwd; wacht op een lege GitHub-repository.", owner: "systeem", status: "todo" },
-  { id: "robo", phase: "Beleggen", title: "Rustige belegger op papier", detail: "Oefent met een vast profiel en legt elke beslissing uit.", owner: "systeem", status: "doing", node: "biz:beleggen" },
-  { id: "robo-plan", phase: "Beleggen", title: "Concreet plan voor echt geld", detail: "16 februari 2027; jij beslist.", owner: "systeem", status: "todo" },
+  { id: "inv-form", phase: "Beleggen", title: "Jouw situatie invullen", detail: "Inkomen, vaste kosten, noodpot, schulden, horizon en belasting; op de pagina Beleggen.", owner: "jarne", status: "todo", node: "biz:beleggen" },
+  { id: "inv-agent", phase: "Beleggen", title: "Beleggingsagent", detail: "Volgt fondsen, bedrijven, goud en crypto, met bron bij elk cijfer.", owner: "systeem", status: "doing", node: "biz:beleggen" },
 ];

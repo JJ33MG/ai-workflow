@@ -6,7 +6,6 @@ import { LEARNER_ID, failed } from "./learnerActivity.js";
 import { retrain } from "./learnerBrain.js";
 import { runPostmortem } from "./learnerPostmortem.js";
 import { runScoreboard } from "./learnerScoreboard.js";
-import { reviewAdvice } from "./learnerInvest.js";
 import { runRetroStudy } from "./learnerRetro.js";
 import { collectFast, collectNews, collectResearch, collectSocial, collectX } from "./learnerSources.js";
 import { paperDaily, paperMark } from "./paperPortfolio.js";
@@ -41,7 +40,6 @@ export const learnerAgent: AgentDefinition = {
     postmortem_light: tracked("post-mortem", async (_p, ctx) => runPostmortem({ light: true, taskId: ctx.taskId })),
     retrain: tracked("hertrainen", async (_p, ctx) => retrain({ taskId: ctx.taskId })),
     scoreboard: tracked("scorebord", async (_p, ctx) => runScoreboard({ taskId: ctx.taskId })),
-    advice_review: tracked("adviezen nakijken", async (_p, ctx) => reviewAdvice({ taskId: ctx.taskId })),
     // Outside information (Jarne, 12 Dec): free public sources, no key, no money.
     sources_fast: async (_p, ctx) => collectFast({ taskId: ctx.taskId }),
     sources_news: async (_p, ctx) => collectNews({ taskId: ctx.taskId }),
@@ -70,7 +68,6 @@ export const learnerAgent: AgentDefinition = {
     postmortem_light: "Elke middag (15:31) een lichtere post-mortem van de laatste 12 uur",
     retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
     scoreboard: "Elke nacht (00:21) het weekscorebord: eigen oordeel tegen alles kopiëren en BTC per week; na 3 weken op rij beter dan BTC één bericht aan Jarne (hij beslist over de €100)",
-    advice_review: "Elke ochtend (09:41) de crypto- en aandelenadviezen van 1 en 4 weken geleden nakijken tegen BTC en de wereld-ETF, en de beleggingslessen opnieuw testen",
     sources_fast: "Elke 5 minuten gratis buiteninformatie bewaren: trending coins en de hele markt (CoinGecko), boosts en profielen (DexScreener); elk signaal krijgt alleen wat vóór de instap bekend was",
     sources_news: "Elk kwartier de koppen van CoinDesk, Cointelegraph, The Block en Decrypt: welke coins genoemd worden en de toon (positief/negatief)",
     sources_social: "Elk uur vermeldingen van coins op Reddit (r/CryptoCurrency, r/SolanaMemeCoins, r/CryptoMoonShots) en in openbare Telegram-kanalen uit de instelling (standaard geen)",
@@ -86,6 +83,6 @@ export const learnerAgent: AgentDefinition = {
     timemachine: "Elk half uur de tijdmachine (alleen kijken, papier): voor elke nieuwe papieren trade (patronen, Hyperliquid, lerende trader, papieren portefeuille, swing) de eigen koersgeschiedenis van vóór de instap 2.000 keer opnieuw afspelen: kans op winstdoel eerst, op de stop eerst of geen van beide, en de inzet die bij de stop precies het vaste papieren budget (standaard €5) zou verliezen, binnen de bestaande grenzen. Verandert niets aan welke trades genomen worden",
     timemachine_study: "Elke zondag (04:23): deden trades met een hoge gesimuleerde kans op het winstdoel het echt beter (winstkans, gemiddeld resultaat na kosten) dan die met een lage kans? Gaat als bewijs naar de post-mortem, de swing-retro en de patronen-uitleg; verandert niets vanzelf",
   },
-  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "retro", "paper_mark", "paper_exits", "levers", "timemachine", "timemachine_study"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, sources_research: 1, research_web: 1, methods: 1, retro: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1, levers: 1, timemachine: 1, timemachine_study: 1 },
+  chatTasks: ["postmortem", "retrain", "scoreboard", "retro", "paper_mark", "paper_exits", "levers", "timemachine", "timemachine_study"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, sources_research: 1, research_web: 1, methods: 1, retro: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1, levers: 1, timemachine: 1, timemachine_study: 1 },
 };

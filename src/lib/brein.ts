@@ -26,7 +26,7 @@ const WORDS: Record<string, RegExp> = {
   whatif: /\bwhat[ -]ifs?\b/i,
   "cartoon-content": /\bsticks\b/i,
   "black-box-files": /\bblack[ -]?box\b|\bbad endings\b|\bwild logic\b/i,
-  beleggen: /\brobo\b|\bbelegger\b|\bbeleggen\b/i,
+  beleggen: /\bbelegg(er|en|ings?agent)\b|\bvastgoed(agent)?\b/i,
   "copy-trade": /\bcopy[ -]?trad\w*|\btraders?\b/i,
   "apify-store": /\bdatawinkel\b|\bapify\b/i,
   clipping: /\bclipping\b|\bclipzss\b/i,

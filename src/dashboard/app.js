@@ -25,7 +25,7 @@ import { renderMarketing } from "./js/marketing.js";
 import { renderTelegram } from "./js/telegram.js";
 import { renderEconomics } from "./js/economics.js";
 import { renderDocs } from "./js/docs.js";
-import { renderInvest } from "./js/invest.js";
+import { renderWealth } from "./js/wealth.js";
 import { renderAivis } from "./js/aivis.js";
 import { renderImprove } from "./js/improve.js";
 import { renderExperiments, renderExperimentsLink } from "./js/experiments.js";
@@ -88,7 +88,7 @@ function render() {
   renderVideos();
   renderYoutube();
   renderClips();
-  renderInvest();
+  if (active === "invest") renderWealth();
   renderAivis();
   renderTodo(d);
   renderIdeas(d);
@@ -111,7 +111,6 @@ function render() {
   if (active === "crash" && !document.getElementById("crash-learning")?.contains(document.activeElement)) renderLearning("crash-explainer", "crash-learning");
   // Clipping (clipzss) and the crypto radar on the loop (15 Dec): their blocks on Clips indienen and Beleggen.
   if (active === "clips" && !document.getElementById("clips-learning")?.contains(document.activeElement)) renderLearning("clipping", "clips-learning");
-  if (active === "invest" && !document.getElementById("invest-learning")?.contains(document.activeElement)) renderLearning("invest", "invest-learning");
   // CEO and Debug on the loop (16 Dec): their blocks under the agent cards on Agents.
   for (const id of ["ceo", "debug"]) if (active === "agents" && !document.getElementById(`agents-learning-${id}`)?.contains(document.activeElement)) renderLearning(id, `agents-learning-${id}`);
   // Overleg (16 Dec): refreshed while open, but not while Jarne types a question.
@@ -167,12 +166,12 @@ window.addEventListener("section", (e) => {
   if (active === "today") { loadToday(); renderCeoToday("today-ceo"); }
   if (active === "ceo") renderCeoTalk();
   if (active === "brein") renderBrein();
+  if (active === "invest") renderWealth();
   if (active === "estate") renderEstate();
   // Back from the CEO page (no refresh ran there): fresh numbers at once.
   if (active !== "ceo" && state.data && Date.now() - Date.parse(state.data.generatedAt) > REFRESH_MS) load();
   if (active === "copytrade") renderCopyTrade();
   if (active === "clips") { renderClips(true); renderLearning("clipping", "clips-learning"); }
-  if (active === "invest") renderLearning("invest", "invest-learning");
   if (active === "agents") for (const id of ["ceo", "debug"]) renderLearning(id, `agents-learning-${id}`);
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();

@@ -37,7 +37,7 @@ describe.skipIf(!url)("learning trader activity", async () => {
     expect(v.lastSignalAt).not.toBeNull();
     expect(Object.keys(v.next)).toContain("postmortem");
   });
-  it("gives the dashboard everything in one call: scoreboard, model, lessons, post-mortems, signals, advice", async () => {
+  it("gives the dashboard everything in one call: scoreboard, model, lessons, post-mortems, signals", async () => {
     const { learnerReport } = await import("../src/agents/learnerView.js");
     const now = new Date();
     await db.journalEntry.create({ data: { key: "sig:r1", domain: "trade", kind: "signal", symbol: "X", label: "XCOIN", market: "solana", at: now, features: {}, score: 72, decision: "enter", reason: "instappen (72): liquiditeit boven $1M +20", scoredAt: now } });
@@ -46,7 +46,6 @@ describe.skipIf(!url)("learning trader activity", async () => {
     expect(r.signals[0]).toMatchObject({ label: "XCOIN", decision: "enter", score: 72 });
     expect(r.lessons[0]).toMatchObject({ domain: "crypto", status: "kept", direction: "lose", n: 40 });
     expect(r.scoreboard.readiness).toMatchObject({ needed: 3, ready: false });
-    expect(r.advice.map((a) => a.domain)).toEqual(["crypto", "stock"]);
     expect(r.journal).toContainEqual({ domain: "trade", kind: "signal", n: 1 });
     expect(r.activity.today.signalsScored).toBe(1);
   });

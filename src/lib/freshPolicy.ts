@@ -27,8 +27,8 @@ export const FRESH_SOURCES: FreshSource[] = [
     cost: "YouTube Data API: hoogstens 10 eenheden per kanaal per keer, begrensd op 2.000 van de 10.000 per dag per Google-project" },
   { id: "social", label: "Instagram en Facebook", agentId: "marketing", type: "social_stats", maxAgeMin: 60,
     cost: "Meta Graph API, alleen lezen: een paar verzoeken per pagina; ruim binnen de limiet" },
-  { id: "crypto", label: "Cryptocijfers", agentId: "invest", type: "crypto_refresh", maxAgeMin: 60,
-    cost: "Coinbase publieke koersen (+ je Coinbase-waarde): gratis, geen bericht" },
+  { id: "wealth-prices", label: "Koersen (ETF's, bedrijven, goud, crypto)", agentId: "belegger", type: "prices", maxAgeMin: 360,
+    cost: "openbare koersen: ongeveer 110 verzoeken, gratis, geen bericht" },
   { id: "apify-visibility", label: "Datawinkel: zichtbaarheid in de Apify Store", agentId: "datawinkel", type: "store_visibility", maxAgeMin: 60,
     cost: "publieke zoekfunctie van de Apify Store: een paar verzoeken, gratis" },
 ];

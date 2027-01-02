@@ -51,7 +51,6 @@ export function leversFor(agentId: string): LeverKey[] {
   // RoamGem's marketer also tests the first line of the reel captions (22 Dec): social visits per utm show the effect.
   if (agentId === "mkt-roadgem") return ["page_text", "caption"];
   if (agentId.startsWith("mkt-")) return ["page_text"];
-  if (agentId === "invest") return ["paper_trade", ...base];
   return ["schedule", ...base];
 }
 

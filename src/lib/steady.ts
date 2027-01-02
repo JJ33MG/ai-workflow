@@ -18,6 +18,8 @@ export const STEADY = [
   { agentId: "barrier", type: "barrier_round", name: "Drempelzoeker", capCents: 50, quietHours: 8 },
   // Jarne, 1 Jan: "iets dat constant moet aan het lopen zijn, constant zichzelf slimmer maakt". Small and for years.
   { agentId: "vastgoed", type: "learn_round", name: "Vastgoedagent", capCents: 30, quietHours: 48 },
+  // Jarne, 2 Jan: the new investment agent works the same way.
+  { agentId: "belegger", type: "learn_round", name: "Beleggingsagent", capCents: 30, quietHours: 48 },
 ] as const;
 export type SteadyId = (typeof STEADY)[number]["agentId"];
 

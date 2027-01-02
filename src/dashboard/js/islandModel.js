@@ -20,7 +20,7 @@ export const AGENT_BUILDINGS = [{ key: "lab", agent: "scout", name: "Ideeënlab"
 export const buildingOf = (bizId) => HAND_DRAWN[bizId] ?? `biz:${bizId}`;
 
 // Which agent walks to which building (the little people).
-const AGENT_OF = { jij: "ceo", roamgem: "routify", etsy: "etsy-pod", ebay: "ebay", copy: "copytrade", clips: "clipping", bank: "invest", books: "kdp-coloring", lab: "scout" };
+const AGENT_OF = { jij: "ceo", roamgem: "routify", etsy: "etsy-pod", ebay: "ebay", copy: "copytrade", clips: "clipping", bank: "belegger", books: "kdp-coloring", lab: "scout" };
 // Businesses without an agent of their own: a worker waits at the door while the business is lit.
 const NO_AGENT = ["sticks", "blackbox", "whatif", "games", "depot"];
 const LIT = new Set(["live", "manual", "test", "warn"]);

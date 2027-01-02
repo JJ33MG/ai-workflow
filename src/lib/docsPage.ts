@@ -22,7 +22,7 @@ export const DOCS = [
   { id: "roamgem-reset-ads", title: "RoamGem: oude video's weg, nieuwe mix + betaalde reclame (dec 2026)", file: "docs/roamgem-reset-en-ads-dec-2026.md" },
   { id: "youtube-waarom-whatif", title: "Onderzoek: waarom What If aanslaat en Black Box niet (dec 2026)", file: "docs/youtube-waarom-whatif-dec-2026.md" },
   { id: "crash-bounces", title: "Onderzoek: waarom de Crash Explainer-mails stilvielen (bounces, dec 2026)", file: "docs/crash-bounces-onderzoek-dec-2026.md" },
-  { id: "robo-belegger", title: "Copytrader doorgelicht + ontwerp van een rustige robo-belegger (dec 2026)", file: "docs/robo-belegger-ontwerp-dec-2026.md" },
+  { id: "beleggen-strategie", title: "Beleggen: de eerste wereldwijde strategie (jan 2027)", file: "docs/beleggen/strategie.md" },
   { id: "plotflight-mailbox", title: "PlotFlight: mailbox hello@plotflight.com aanmaken (jouw 7 stappen)", file: "docs/plotflight-mailbox-stappen.md" },
   { id: "plotflight-ads", title: "PlotFlight: plan en teksten voor de proef met Google-advertenties (nog niet gestart)", file: "docs/plotflight-google-ads-dec-2026.md" },
   { id: "plotflight-ads-nl", title: "PlotFlight: voorstel voor Google-advertenties in Vlaanderen en Nederland (teksten om na te lezen)", file: "docs/plotflight-google-ads-nl-dec-2026.md" },
