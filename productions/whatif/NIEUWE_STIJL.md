@@ -62,7 +62,7 @@ Two street episodes close together get another time of day, another weather and 
 | Inside the body | `Vessel` (flying through a tube), `cell`, `white_img`, `heart` |
 | Space | `Saturn` (rings before and behind), `moon_tex`, `earth_tex`, `Stars` |
 | People and things | `person` with `PEOPLE`, `dog`, `fishing_boat` |
-| Still inside an episode file (copy or move) | `ep43`: `sunball` (living Sun), `arch`, `tail`, `beach` with a growing Sun; `ep66`: `ant` (side) and `front` (head-on), `bridge` (Golden Gate, true scale), `Deck` (on the bridge, in perspective), `pour` (little ones build a shape) |
+| Still inside an episode file (copy or move) | `ep74`: `jup_tex`, `side` / `pit` (falling through clouds, four depths), `shock`, `probe`; `ep37`: `hanging` (a sea over the street), `water_cube`, `street(lvl)` (true water depth), `duck`; `ep43`: `sunball` (living Sun), `arch`, `tail`, `beach` with a growing Sun; `ep66`: `ant` (side) and `front` (head-on), `bridge` (Golden Gate, true scale), `Deck` (on the bridge, in perspective), `pour` (little ones build a shape) |
 
 ## The story
 1. **Second 1 = the event at its worst**, already happening. No title, no calm start, no Explorer waving. The question is spoken over it.
@@ -126,7 +126,7 @@ The new film replaces the old one: the old one must come out of the queue. Facts
 | 20 | gravity switched off for five seconds? (ep56) | street, morning | made 29 Dec |
 | 20 | all the air on Earth disappeared? (ep54) | beach + street, black sky at noon | made 29 Dec |
 | 20 | Earth suddenly stopped moving around the Sun? (ep43) | space + beach | gemaakt 31 dec |
-| 18 | all the water in the sky fell at once? | street, storm | open |
+| 18 | all the water in the sky fell at once? (ep37) | street, storm | gemaakt 2 jan |
 | 18 | you jumped off the tallest cliff in the Solar System? (ep45) | ice moon, Uranus in the sky | gemaakt 1 jan |
 | 17 | you went skydiving on Mars? | another planet, red | open |
 | 17 | you dropped a coin from the top of the Burj Khalifa? | street, height | open |
@@ -142,7 +142,7 @@ The new film replaces the old one: the old one must come out of the queue. Facts
 | 19 | the dinosaur asteroid hit New York today? | street + space | NASA/JPL, Lunar and Planetary Institute | open |
 | 19 | the highest wave ever measured hit New York? (ep72) | bay, storm city, harbour | USGS, NASA | made 29 Dec |
 | 19 | you were shrunk and surfed your own blood? (ep70) | inside the body | NIH StatPearls, OpenStax | made 29 Dec |
-| 19 | you fell into Jupiter? | space | NASA, Galileo probe | open |
+| 19 | you fell into Jupiter? (ep74) | inside the clouds, cream to black | NASA, Galileo probe | gemaakt 2 jan |
 | 19 | Yellowstone erupted like its biggest time? (ep73) | ground cut open, ash-grey street | USGS, NPS | made 29 Dec |
 | 19 | you fell into a black hole feet first? | space | NASA | open |
 | 19 | gravity doubled overnight? | street | NIST, NASA | open |
