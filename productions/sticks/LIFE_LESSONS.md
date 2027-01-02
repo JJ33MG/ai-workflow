@@ -4,7 +4,7 @@ Jarne, 29 Dec 2026: better-dressed stick figures, text bars on top, slightly 3D,
 instead of a family story line. Anyone may be the one who gets it wrong: Mum, Dad, the child, Grandma, the dog.
 Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing),
 `s3e3_watch.py` (Finn, Grandpa's watch), `s3e4_homework.py` (Biscuit, and Finn's old fibs), `s3e5_goal.py` (Mum, the filmed goal),
-`s3e6_cheat.py` (Dad, the paper crown).
+`s3e6_cheat.py` (Dad, the paper crown), `s3e7_hate.py` (Finn, the crusts).
 
 ## Format
 1. **35-55 seconds**, 1080x1920, 30 fps, 10-13 shots.
@@ -59,6 +59,9 @@ Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry
   give points on the board, `at(quad, point)` puts them on the screen, `pawn` has the player's own head, `die`. `crown` / `wear_crown(c, h, slip)`.
   `living_night` = the living room with only the lamp on. Two players at a table fit at a zoom of at most 1.24. Dad's hand on his own
   forehead: `eL=-1`, else the arm hides his face.
+- **Bedroom and lunch** (in s3e7_hate.py): `bedroom` with `bed` (stand on it at y 1306: Finn is then as tall as Dad), `with pyjamas():` round a draw,
+  `worktop` (bodies first, then the top, then the arms), `morning`, `canteen`, `bread_insert`, `sandwich`, `crust`, `lunchbox`, `sheet_note`, `leash`, `muddy`.
+  Eating: `chew` in `post`, `cheek` after draw, `spring=CALM`. **Hand to the mouth of a grown-up**: `eR=-1` (elbow down); both of Finn's hands on his mouth: `eL=-1, eR=1`.
 - **Raised arms of a grown-up**: `eL=-1, eR=1` with hands at +-165,-115. The other elbow side lays the arm across the face (only Finn's short arms
   can take it). **Arms hanging down**: Finn's hands at +-62,166; at 126 he stands with his hands on his hips.
 - **Friendly brows**: `bi` about .7-.8 with a smile. `bi` .2-.3 with a high `bo` looks sly.
@@ -88,7 +91,7 @@ A new episode = LINES (voice), one function per shot, SHOTS (order and air). Cop
 | 1 | Dad | Dad said "in a minute" eleven times. | Finn counts them on the fridge; Dad finds the tally, then Finn says "in a minute" back | A minute is long when you are small |
 | 2 | Mum | Mum missed my goal. She was filming it. (MADE, s3e5) | The phone shows only grass; next match the phone stays in her bag | Look with your eyes |
 | 3 | Dad | MADE (s3e6, title "Dad cheated. So I won."): Dad cheated at snakes and ladders. | He lets Finn win, Finn notices and is hurt; they play again for real and Finn loses, happily | Being taken seriously beats winning |
-| 4 | Finn | I told Dad I hated him. | He still cuts the crusts off next morning; Finn puts a note in Dad's lunch | Love does not stop when you are angry |
+| 4 | Finn | I told Dad I hated him. (MADE, s3e7) | He still cuts the crusts off next morning; Finn puts a note in Dad's lunch | Love does not stop when you are angry |
 | 5 | Grandma | Grandma called me by Dad's name. | Finn corrects her, sees her face, next time he just answers | Sometimes kind is better than right |
 | 6 | Dog | Biscuit ate my homework. Really. (MADE, s3e4) | Nobody believes him because of an old fib; the evidence comes out of the dog bed | Trust is slow to earn back |
 | 7 | Mum | Mum threw away my best stone. | To her a stone, to him the day at the sea; she searches the bin with a torch | Small things can be big |
@@ -133,6 +136,13 @@ dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnig
 - Four Shorts stop at 1,018-1,225 (bike, school, drawing, midnight): the feed seems to give about a thousand views in the first hours and then
   stops. To get past that, more people must watch to the end: "Mum cried" holds 60%, the bike 44%. So keep them short (about 40 s), put
   the twist in the last three seconds and let the last shot run into the first. S3E6 is built that way; compare its share watched.
+
+**Read again 2 Jan 2027, 02:16 Prague (channel 9,947 views, 12 subscribers):**
+- Past 48 hours: S3E2 "Dad laughed at my drawing." (`direct`) 1,191 views, 11 likes after 54 hours, 96% from the Shorts feed. First valid
+  reading of the test. S3E1 (`story`) has 4 views after 78 hours and stays out of it.
+- After 6.5 hours: S3E4 "Biscuit ate my homework. Really." (`direct`) 1,087 views, 3 likes. "I missed midnight" is at 1,035 after 30 hours.
+- Five Shorts now stop between 1,035 and about 1,230. The first batch of about a thousand comes by itself; likes differ a lot (27 and 13 for the
+  tender family ones, 3 for the dog joke), so a warm moment between two people beats a joke. A hint, no proof.
 
 ## Running test: which opening works (30 Dec to 5 Feb 2027, decided in the Overleg of 29 Dec)
 - New episodes alternate. **Even numbers open direct**: the event itself happens on screen in second one (it falls, breaks, is
