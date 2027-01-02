@@ -176,11 +176,11 @@ export function servedCountries(): { code: string; name: string }[] {
 }
 export const isServed = (code: string | null | undefined) => servedCountries().some((c) => c.code === String(code ?? "").toUpperCase());
 
-/** "the United States, the United Kingdom, Ireland and Canada": for the offer page. */
-export function servedSentence(): string {
+/** "the United States, the United Kingdom, Ireland and Canada": for the offer page; "or" where one firm is meant. */
+export function servedSentence(last: "and" | "or" = "and"): string {
   const the = (n: string) => (/^(United|Netherlands)/.test(n) ? `the ${n}` : n);
   const names = servedCountries().map((c) => the(c.name));
-  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
 }
 
 // ------------------------------------------------------------------ lead evidence

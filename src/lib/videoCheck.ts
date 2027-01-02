@@ -335,7 +335,8 @@ export const askTextCheck: AskText = async (t) => {
 /** The model gave no answer (credit gone, outage, day budget): nothing is wrong with the video, so it waits instead of going to Jarne (2 Jan). */
 export class CheckUnavailable extends Error {}
 const NO_ANSWER = /credit balance|billing|overloaded|rate.?limit|timed? ?out|ECONN|fetch failed|connection error|^(429|5\d\d)\b/i;
-const noAnswer = (err: unknown) => err instanceof BudgetExceededError || NO_ANSWER.test((err as Error).message);
+/** The model did not answer (empty credit, overloaded, network): nothing is wrong with the work itself. */
+export const noAnswer = (err: unknown) => err instanceof BudgetExceededError || NO_ANSWER.test((err as Error).message);
 const UNREAD = "tekstcontrole mislukt";
 
 /** Rules first, then the model; without a note or captions the facts cannot be checked, so it goes to Jarne. */

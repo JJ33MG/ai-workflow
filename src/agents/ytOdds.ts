@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import * as ytApi from "../integrations/youtube.js";
 import { askJson } from "../lib/claude.js";
+import { noAnswer } from "../lib/videoCheck.js";
 import { DAY_UNITS, QUICK_KEY, QUICK_TOPICS, QUICK_UNITS, type QuickChannel, quickChannel, quickResults, type QuickState, due, END, ENROL_UNTIL, enrol, type Enrolled, follow, lengthFor, maybeYoung, nextTopics, ODDS_KEY, type OddsState, TOPICS, window } from "../lib/ytOdds.js";
 import { readAccess } from "./youtubeUpload.js";
 import type { TaskContext } from "./types.js";
@@ -53,7 +54,9 @@ export async function oddsTask(_p: Record<string, unknown>, ctx: Pick<TaskContex
   }
 
   // 2. New channels. A subject is stored only when every search and every channel was read; otherwise tomorrow again.
+  // 2 Jan: with an empty Anthropic credit three subjects, three tries each, spent 5,800 units on nothing. No judge: stop, no retry.
   const failed: string[] = [], added: string[] = [];
+  let judgeDown = false;
   const known = new Set(state.channels.map((c) => c.id));
   if (today <= ENROL_UNTIL && !Object.values(state.runs).some((r) => r.at.slice(0, 10) === today)) for (const t of nextTopics(state.runs)) {
     if (units + 700 > DAY_UNITS) { failed.push(`${t.label}: dagbudget voor YouTube-leesrechten op`); break; }
@@ -71,7 +74,8 @@ export async function oddsTask(_p: Record<string, unknown>, ctx: Pick<TaskContex
       }
       if (fresh.length) {
         const cards = fresh.map((x) => x.card);
-        const one = await judge(json, config.models.cheap, t.about, cards), two = await judge(json, config.models.mid, t.about, cards);
+        const ask = (m: string) => judge(json, m, t.about, cards).catch((e) => { judgeDown = noAnswer(e); throw e; });
+        const one = await ask(config.models.cheap), two = await ask(config.models.mid);
         for (const { c } of fresh) c.fits = one.has(c.id) && one.get(c.id) === two.get(c.id) ? one.get(c.id)! : null;
       }
       state.channels.push(...fresh.map((x) => x.c));
@@ -79,11 +83,11 @@ export async function oddsTask(_p: Record<string, unknown>, ctx: Pick<TaskContex
       state.runs[t.id] = { at: now.toISOString(), n: run + 1 };
       await save();
       added.push(`${t.label} ${fresh.filter((x) => x.c.fits).length}`);
-    } catch (err) { failed.push(`${t.label}: ${(err as Error).message}`.slice(0, 200)); if (/quota|budget/i.test((err as Error).message)) break; }
+    } catch (err) { failed.push(`${t.label}: ${(err as Error).message}`.slice(0, 200)); if (judgeDown) break; if (/quota|budget/i.test((err as Error).message)) break; }
   }
   const line = `Studie slaagkans per onderwerp: nieuw ${added.join(", ") || "niets"}; ${open.length} kanalen na 30 dagen nagelezen (${units} quota-eenheden via ${a.via})`;
   await (failed.length ? ctx.log.warn(`${line}; mislukt: ${failed[0]}`, { failed }, ctx.taskId) : ctx.log.info(line, undefined, ctx.taskId));
-  if (failed.length && !added.length && !open.length) throw new Error(failed[0]);
+  if (failed.length && !added.length && !open.length && !judgeDown) throw new Error(failed[0]);
   return { added: added.length, followed: open.length, units, failed: failed.length, topics: TOPICS.length };
 }
 

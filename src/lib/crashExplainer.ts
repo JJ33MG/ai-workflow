@@ -1133,7 +1133,7 @@ export function validatePreview(b: Record<string, unknown>): { ok: true; email: 
   const email = str(b.email, 200).toLowerCase(), summary = str(b.caseSummary, 2000);
   if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid e-mail address." };
   if (summary.length < 30) return { ok: false, error: "Please describe the crash in a few lines (at least 30 characters)." };
-  if (!ticked(b.confirmPreview)) return { ok: false, error: `Please confirm that you work for a law firm in ${servedSentence()}, and that you left out names, medical details and other personal data.` };
+  if (!ticked(b.confirmPreview)) return { ok: false, error: `Please confirm that you work for a law firm in ${servedSentence("or")}, and that you left out names, medical details and other personal data.` };
   return { ok: true, email, summary };
 }
 
@@ -1150,7 +1150,7 @@ export async function createPreviewRequest(b: Record<string, unknown>, notify: (
   const k = firmKey(v.email), firmName = "domain" in k ? k.domain : v.email;
   const o = await db.crashOrder.create({ data: {
     // The lines live in the case only, which the purge job wipes 30 days after the still went out (lib/crashFiles.ts).
-    firmName, email: v.email, caseSummary: "", filesLink: "", note: `Preview form: confirmed a law firm in ${servedSentence()}`,
+    firmName, email: v.email, caseSummary: "", filesLink: "", note: `Preview form: confirmed a law firm in ${servedSentence("or")}`,
     package: "single", credits: 1, previewRequested: true, confirmMinimised: true,
     cases: { create: [{ n: 1, summary: v.summary, filesLink: "" }] },
   } });
@@ -1165,7 +1165,7 @@ export function previewForm(): string {
       <label>What happened? <span class="hint">A few lines: vehicles, directions, signals, speeds. Please do not send names or case files yet, and nothing about injuries; "Vehicle 1" and "Driver A" are enough.</span>
         <textarea name="caseSummary" required minlength="30" maxlength="2000" style="min-height:110px"></textarea></label>
       <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-      <label class="check"><input type="checkbox" name="confirmPreview" required> <span>I work for a law firm in ${esc(servedSentence())}, and I left out names, medical details and other personal data.</span></label>
+      <label class="check"><input type="checkbox" name="confirmPreview" required> <span>I work for a law firm in ${esc(servedSentence("or"))}, and I left out names, medical details and other personal data.</span></label>
       <button class="btn" type="submit">Send me a free still</button>
       <p class="hint">Free, for your firm's first case. The still is an illustration of the facts you give us, not an expert reconstruction. How we handle your details: <a href="/crash-explainer/privacy#preview" target="_blank" rel="noopener">Privacy Notice</a>.</p>
     </form>`;

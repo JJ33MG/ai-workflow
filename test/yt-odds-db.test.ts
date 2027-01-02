@@ -41,6 +41,13 @@ describe.skipIf(!url)("the subject study (DB)", async () => {
     await expect(oddsTask({}, ctx, { api: api({ sample: async () => { throw new Error("quota exceeded"); } }), json, now: D0 })).rejects.toThrow(/quota/);
     expect(await getSetting("youtube.odds")).toBeNull();
   });
+  it("2 Jan: no answer from the model stops after one subject, without a retry, so the quota stays for the uploads", async () => {
+    const broke = (async () => { throw new Error('400 {"error":{"message":"Your credit balance is too low"}}'); }) as never;
+    const r = await oddsTask({}, ctx, { api: api(), json: broke, now: D0 }) as { units: number; failed: number };
+    expect(r).toMatchObject({ added: 0, failed: 1 });
+    expect(r.units).toBeLessThan(700);
+    expect(await getSetting("youtube.odds")).toBeNull();
+  });
   it("the quick look stores its own data, stays within its budget and leaves the study alone", async () => {
     const { oddsQuickTask } = await import("../src/agents/ytOdds.js");
     const many = Array.from({ length: 900 }, (_, i) => `c${i}`);
