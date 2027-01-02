@@ -12,3 +12,4 @@
 .estate .panel > p { margin: 0 0 10px; }
 .estate .kpis { margin-bottom: 4px; }
 .estate-land { margin-top: 8px; }
+.estate .brein-list + p, .estate .wealth-line + div { margin-top: 12px; }

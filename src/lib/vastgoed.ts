@@ -59,7 +59,7 @@ export function irr(flows: number[]): number | null {
   if (!flows.some((x) => x > 0) || !flows.some((x) => x < 0)) return null;
   let lo = -0.9999, hi = 10;
   if (npvAt(flows, lo) * npvAt(flows, hi) > 0) return null;
-  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (npvAt(flows, mid) * npvAt(flows, lo) > 0) lo = mid; else hi = mid; }
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (npvAt(flows, mid) * npvAt(flows, lo) > 0) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
 }
 

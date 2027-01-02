@@ -32,6 +32,38 @@ describe.skipIf(!url)("the estate agent's memory", () => {
     expect((await A.estateCountries()).every((l) => !Object.keys(l.facts).includes("rent_m2_month"))).toBe(true);
     await A.seed(); const v = await A.estateView(now); expect(v.cityRank.length + v.cityUnknown.length).toBe(c.length); expect(v.names["PL:lodz"]).toBe("Łódź");
   });
+  it("takes districts, rules and homes in once, and never lets them replace a checked number", async () => {
+    await A.seed(); await A.seedCities(); const before = (await A.estateCities()).find((c) => c.id === "LT:klaipeda")!.facts.rent_m2_month;
+    expect(await A.seedPhase3()).toBeGreaterThan(300); expect(await A.seedPhase3()).toBe(0);
+    const c = (await A.estateCities()).find((x) => x.id === "LT:klaipeda")!; expect(c.facts.rent_m2_month).toEqual(before); expect(Object.keys(c.facts).some((k) => k.startsWith("listing"))).toBe(false);
+    expect((await A.estateAreas()).length).toBeGreaterThan(70); expect((await A.estateCities()).some((x) => x.id.includes("/"))).toBe(false);
+    const homes = await A.estateListings(now); expect(homes.length).toBeGreaterThan(20); for (const h of homes) expect(h.url).toMatch(/^https:\/\//);
+    expect(await A.estateListings(new Date("2027-05-01"))).toHaveLength(0);
+  });
+  it("works a whole purchase out per city, with no loan where no bank was found", async () => {
+    await A.seed(); await A.seedCities(); await A.seedPhase3();
+    const p = (await A.cityPlan("LT:vilnius", now))!; if (!p.known) throw new Error("unknown");
+    expect(p.leverage.filter((l) => l.available)).toHaveLength(1); expect(p.strategies).toHaveLength(12); expect(p.areas.length).toBeGreaterThan(5); expect(p.committee.answers).toHaveLength(10);
+    expect(p.homes.every((h) => h.verdict !== "Strong investment candidate" && h.verdict !== "Potential investment candidate")).toBe(true);
+    expect(await A.cityPlan("XX:nergens", now)).toBeNull();
+    const b = await A.budgetView(100_000); expect(b.best.length).toBeGreaterThan(2); expect(b.shapes!.rows).toHaveLength(5);
+    const v = await A.estateView(now); expect(v.strategies).toHaveLength(12); expect(v.homes.length).toBeGreaterThan(20); expect(JSON.stringify(v)).not.toMatch(/NaN|undefined/);
+  });
+  const answers = (sources: string[], reply: object) => ({ web: vi.fn(async () => ({ text: "x", sources: sources.map((url) => ({ url, title: "t" })) })), json: vi.fn(async () => reply) }) as never;
+  it("only keeps a home whose own page was in the results, in euro, and never calls it available", async () => {
+    await A.seed(); await A.seedCities(); await A.seedPhase3();
+    const home = { url: "https://p.pl/1", portal: "p", title: "t", area: "Centrum", price: 100_000, currency: "EUR", sizeM2: 50, rooms: 2, condition: "good", year: 0, units: 1, listed: "", note: "n" };
+    const r = await A.dealRound({}, answers(["https://p.pl/1", "https://p.pl/3"], { homes: [home, { ...home, url: "https://p.pl/2" }, { ...home, url: "https://p.pl/3", price: 900 }] }), now) as { city: string; homes: number };
+    expect(r.homes).toBe(1); const l = (await A.estateListings(now)).filter((h) => h.url.startsWith("https://p.pl")); expect(l).toHaveLength(1); expect(l[0].availability).toBe("not_confirmed");
+    expect((await A.dealRound({}, answers([], { homes: [] }), now) as { city: string }).city).not.toBe(r.city);
+  });
+  it("gives a good city without districts its districts, when three or more have a price", async () => {
+    await A.seed(); await A.seedCities(); await A.seedPhase3();
+    const a = (name: string) => ({ name, kind: "affordable", priceM2: 2000, currency: "EUR", period: "2026", basis: "asking", publisher: "x", url: "https://x.eu/a", why: "w" });
+    const r = await A.areaRound({}, answers(["https://x.eu/a"], { areas: [a("Noord"), a("Zuid"), a("Oost"), { ...a("West"), url: "https://elders.eu" }] }), now) as { city: string; areas: number };
+    expect(r.areas).toBe(3); expect((await A.estateAreas()).filter((x) => x.city === r.city).map((x) => x.name).sort()).toEqual(["Noord", "Oost", "Zuid"]);
+    expect(await A.areaRound({}, answers(["https://x.eu/a"], { areas: [a("Een")] }), now)).toMatchObject({ areas: 0 });
+  });
   it("looks a city's number up twice, and takes another one next", async () => {
     await A.seed(); await A.seedCities(); const seen: string[] = [];
     const r = await A.cityRound({}, deps({ value: 11, url: "https://a.eu/x" }, { value: 11.5, url: "https://b.eu/y" }, seen), now) as { city: string; field: string; verdict: string };
@@ -84,5 +116,11 @@ describe.skipIf(!url)("the estate agent's memory", () => {
     await A.seed();
     await A.takeSnapshot(new Date("2027-01-03")); await A.takeSnapshot(new Date("2027-01-10"));
     expect((await A.estateView(now)).history.map((h) => h.day)).toEqual(["2027-01-03", "2027-01-10"]);
+  });
+  it("keeps the cities' places too, and tells which one moved and through what", async () => {
+    await A.seed(); await A.seedCities(); const first = await A.takeSnapshot(new Date("2027-01-03")), id = first.cityMarks[0].iso;
+    await A.addFacts([{ place: id, field: "rent_m2_month", fact: fact(4, { unit: "euro per m² per maand", period: "2027" }) }], "agent");
+    await A.takeSnapshot(new Date("2027-01-10")); const m = (await A.estateView(now)).cityMoves[0].moves.find((x) => x.iso === id)!;
+    expect(m.from).toBe(1); expect(m.to).toBeGreaterThan(1); expect(m.because.length).toBeGreaterThan(0);
   });
 });

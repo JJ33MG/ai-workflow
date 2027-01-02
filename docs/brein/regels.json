@@ -163,7 +163,8 @@
   "f76f7d2c1ebbbaf0": "Build both agents whole, no questions per phase (Jarne, 2 Jan: \"Vraag mij niet meer welke fases te doen. Bouw ",
   "4d71113f051eaecd": "Real estate agent, the assignment (Jarne, 1 Jan, two long texts kept word for word in `docs/vastgoed/opdracht-",
   "a628554452a3cb02": "Phase 2, the cities, is allowed (Jarne, 2 Jan, on the question whether the cities in the ten chosen countries ",
-  "07250911df891f26": "The investment agent is built whole too (Jarne, 2 Jan: \"de real estate agent gans moet bouwen en de beleggings"
+  "07250911df891f26": "The investment agent is built whole too (Jarne, 2 Jan: \"de real estate agent gans moet bouwen en de beleggings",
+  "9f6f114fb8f9dbcb": "Build both agents whole, no questions per phase (Jarne, 2 Jan: \"Vraag mij niet meer welke fases te doen. Bouw "
  },
  "vervallen": [
   {
@@ -327,6 +328,12 @@
    "regel": "Phase 2, the cities, is allowed (Jarne, 2 Jan, on the question whether the cities in the ten chosen countries ",
    "datum": "2027-01-02",
    "reden": "Jarne 2 jan: beide agents helemaal bouwen, niet meer per fase vragen"
+  },
+  {
+   "hash": "f76f7d2c1ebbbaf0",
+   "regel": "Build both agents whole, no questions per phase (Jarne, 2 Jan: \"Vraag mij niet meer welke fases te doen. Bouw ",
+   "datum": "2027-01-02",
+   "reden": "vastgoed: stand van fase 3 tot 14 toegevoegd"
   }
  ]
 }

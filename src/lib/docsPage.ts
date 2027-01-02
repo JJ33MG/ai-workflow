@@ -13,6 +13,7 @@ export const DOCS = [
   { id: "apify-steps", title: "Datawinkel: jouw stappen", file: "docs/apify-store/STEPS-JARNE.md" },
   { id: "apify-index", title: "Datawinkel: eigen kaartindex", file: "docs/apify-store/STEPS-INDEX.md" },
   { id: "jarne-week", title: "Jouw to-do deze week (21 dec): Stripe Crash Explainer + RoamGem live", file: "docs/jarne-todo-21dec.md" },
+  { id: "vastgoed-eindrapport", title: "Vastgoed in Europa: het eindrapport (jan 2027)", file: "docs/vastgoed/eindrapport.md" },
   { id: "vastgoed-fase-2", title: "Vastgoed in Europa: rapport van fase 2, de steden (jan 2027)", file: "docs/vastgoed/fase-2-rapport.md" },
   { id: "vastgoed-fase-1", title: "Vastgoed in Europa: rapport van fase 1, de landen (jan 2027)", file: "docs/vastgoed/fase-1-rapport.md" },
   { id: "vastgoed-cabins", title: "Onderzoek: €100.000 in grond + cabins voor verhuur (dec 2026)", file: "docs/vastgoed-cabins-onderzoek-2026-12.md" },

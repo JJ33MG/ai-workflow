@@ -11,8 +11,11 @@ import { askJson, askResearch } from "../lib/claude.js";
 import { steadyRound } from "../lib/steady.js";
 import { type Country, type Fact, type Flag, type TextFact, factProblem, rankCountries, scoreCountry } from "../lib/vastgoed.js";
 import { type Attempt, LOOKUPS, type Mark, type SignResult, agree, backtest, REST_DAYS, explainMoves, nextGap, readiness, standing } from "../lib/vastgoedKeeper.js";
-import { type City, cityNum, rankCities } from "../lib/vastgoedCity.js";
+import { type City, cityNum, rankCities, scoreCity } from "../lib/vastgoedCity.js";
+import { type Area, KIND_NL, type Kind, RATES, type ScoredArea, areaMarket, rankAreas, slug } from "../lib/vastgoedAreas.js";
+import { BUDGETS, type Listing, type StrategyResult, budgetPlan, exits, judgeCity, judgeListing, leverage, listingId, marketOf, personal, renovation, scenarios, shapes, strategies, timing } from "../lib/vastgoedPlan.js";
 import { COUNTRIES, fetchOfficial, officialFacts } from "../lib/vastgoedOfficial.js";
+import { PROFILE_KEY } from "./wealth.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const VASTGOED = "vastgoed";
@@ -47,7 +50,7 @@ export async function estateCountries(): Promise<Country[]> {
 const same = (a: Fact, b: Fact) => a.value === b.value && a.period === b.period && a.url === b.url && (a.url2 ?? null) === (b.url2 ?? null) && a.kind === b.kind;
 /** Adds what is new; the same number read again is only written down when the old reading is three months old. */
 export async function addFacts(list: { place: string; field: string; fact: Fact }[], by: string): Promise<number> {
-  const have = new Map([...(await estateCountries()).map((c) => [c.iso, c.facts] as const), ...(list.some((x) => x.place.includes(":")) ? (await estateCities()).map((c) => [c.id, c.facts] as const) : [])].flatMap(([p, facts]) => Object.entries(facts).map(([k, f]) => [`${p}:${k}`, f!] as const)));
+  const have = new Map([...(list.some((x) => x.place.includes("/")) ? (await estateAreas()).map((a) => [a.id, a.facts] as const) : []), ...(await estateCountries()).map((c) => [c.iso, c.facts] as const), ...(list.some((x) => x.place.includes(":")) ? (await estateCities()).map((c) => [c.id, c.facts] as const) : [])].flatMap(([p, facts]) => Object.entries(facts).map(([k, f]) => [`${p}:${k}`, f!] as const)));
   const fresh = list.filter(({ place, field, fact }) => {
     if (factProblem(field, fact)) return false;
     const old = have.get(`${place}:${field}`);
@@ -86,7 +89,7 @@ export async function seedCities(): Promise<number> {
   return data.length;
 }
 export async function estateCities(): Promise<City[]> {
-  const rows = await db.estateFact.findMany({ where: { place: { contains: ":" }, NOT: { field: { startsWith: "conflict:" } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], distinct: ["place", "field"] });
+  const rows = await db.estateFact.findMany({ where: { place: { contains: ":" }, NOT: [{ place: { contains: "/" } }, { field: { startsWith: "conflict:" } }, { field: { startsWith: "listing:" } }] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], distinct: ["place", "field"] });
   return Object.entries(cityNames()).map(([id, name]) => {
     const c: City = { id, iso: id.split(":")[0], name, facts: {}, texts: {}, gaps: [] };
     for (const x of rows) if (x.place === id && x.data != null) { if (x.field.startsWith("text:")) c.texts[x.field.slice(5)] = x.data as unknown as TextFact; else c.facts[x.field] = x.data as unknown as Fact; }
@@ -94,13 +97,47 @@ export async function estateCities(): Promise<City[]> {
   });
 }
 
+// ---------- districts, rules per land and homes for sale (phases 3 to 14, Jarne 2 Jan) ----------
+export type StoredListing = Listing & { id: string; listed?: string | null };
+interface File3 { areas: Area[]; cities: Record<string, { facts: Record<string, Fact>; texts: Record<string, TextFact> }>; lands: File3["cities"]; listings: Record<string, StoredListing[]> }
+let file3: File3 | null = null;
+const phase3 = () => (file3 ??= JSON.parse(readFileSync(new URL("../data/vastgoed/phase3.json", import.meta.url), "utf8")) as File3);
+/** Every place once: a city added to the file later still gets in. A number phase 1 or 2 already holds is left alone. */
+export async function seedPhase3(): Promise<number> {
+  const f = phase3(), done = new Set((await db.estateFact.findMany({ where: { by: "onderzoek-3" }, select: { place: true }, distinct: ["place"] })).map((r) => r.place));
+  const wanted = [...f.areas.map((a) => a.id), ...Object.keys(f.cities), ...Object.keys(f.lands), ...Object.keys(f.listings)].filter((p) => !done.has(p));
+  if (!wanted.length) return 0;
+  const todo = new Set(wanted), held = new Set((await db.estateFact.findMany({ where: { place: { in: wanted } }, select: { place: true, field: true } })).map((r) => `${r.place} ${r.field}`));
+  const rows = (place: string, x: { facts: Record<string, Fact | null>; texts: Record<string, TextFact> }) => [...Object.entries(x.facts).filter(([k, v]) => v && !factProblem(k, v)), ...Object.entries(x.texts).map(([k, t]) => [`text:${k}`, t] as const)].filter(([field]) => !held.has(`${place} ${field}`)).map(([field, data]) => ({ place, field, data: data as object, by: "onderzoek-3" }));
+  const data = [
+    ...f.areas.filter((a) => todo.has(a.id)).flatMap((a) => [{ place: a.id, field: "area", data: { name: a.name, kind: a.kind, city: a.city } as object, by: "onderzoek-3" }, ...rows(a.id, a)]),
+    ...[...Object.entries(f.cities), ...Object.entries(f.lands)].filter(([p]) => todo.has(p)).flatMap(([p, x]) => rows(p, x)),
+    ...Object.entries(f.listings).filter(([p]) => todo.has(p)).flatMap(([place, l]) => l.map((x) => ({ place, field: `listing:${x.id}`, data: x as object, by: "onderzoek-3" }))),
+  ];
+  await db.estateFact.createMany({ data });
+  return data.length;
+}
+export async function estateAreas(): Promise<Area[]> {
+  const rows = await db.estateFact.findMany({ where: { place: { contains: "/" }, NOT: { field: { startsWith: "conflict:" } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], distinct: ["place", "field"] }), by = new Map<string, Area>();
+  for (const r of rows) if (r.field === "area" && r.data) by.set(r.place, { ...(r.data as unknown as { name: string; kind: Kind; city: string }), id: r.place, facts: {}, texts: {} });
+  for (const r of rows) { const a = by.get(r.place); if (!a || r.data == null || r.field === "area") continue; if (r.field.startsWith("text:")) a.texts[r.field.slice(5)] = r.data as unknown as TextFact; else a.facts[r.field] = r.data as unknown as Fact; }
+  return [...by.values()];
+}
+/** An advert nobody saw again in three months is left out: it is sold or asks too much. */
+export const LISTING_DAYS = 90;
+export async function estateListings(now = new Date()): Promise<(StoredListing & { city: string })[]> {
+  const rows = await db.estateFact.findMany({ where: { field: { startsWith: "listing:" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], distinct: ["place", "field"] });
+  return rows.filter((r) => r.data != null).map((r) => ({ ...(r.data as unknown as StoredListing), city: r.place })).filter((l) => now.getTime() - Date.parse(l.researched) < LISTING_DAYS * 86_400_000);
+}
+
 /** The ranking of today, kept for ever, with why countries moved since the last one. */
 export async function takeSnapshot(now = new Date()) {
-  const countries = await estateCountries(), r = rankCountries(countries), day = now.toISOString().slice(0, 10);
-  const marks: Mark[] = r.ranked.map((x) => ({ iso: x.iso, score: Math.round(x.score! * 10) / 10, parts: Object.fromEntries(x.categories.map((c) => [c.id, Math.round((c.points ?? 0) * 10) / 10])) }));
+  const countries = await estateCountries(), r = rankCountries(countries), rc = rankCities(await estateCities(), countries), day = now.toISOString().slice(0, 10);
+  const mark = (x: { iso: string; score: number | null; categories: { id: string; points: number | null }[] }): Mark => ({ iso: x.iso, score: Math.round(x.score! * 10) / 10, parts: Object.fromEntries(x.categories.map((c) => [c.id, Math.round((c.points ?? 0) * 10) / 10])) });
+  const marks = r.ranked.map(mark), cityMarks = rc.ranked.map((x) => mark({ ...x, iso: x.id }));
   const before = await db.estateSnapshot.findFirst({ where: { day: { lt: day } }, orderBy: { day: "desc" } });
-  const was = (before?.body as unknown as { marks: Mark[] } | undefined)?.marks;
-  const body = { marks, moves: was ? explainMoves(was, marks) : [], since: before?.day ?? null, ready: readiness(countries, marks.slice(0, 10).map((m) => m.iso), now).pct };
+  const old = before?.body as unknown as { marks: Mark[]; cityMarks?: Mark[] } | undefined, was = old?.marks, wasCity = old?.cityMarks;
+  const body = { marks, moves: was ? explainMoves(was, marks) : [], cityMarks, cityMoves: wasCity?.length ? explainMoves(wasCity, cityMarks) : [], since: before?.day ?? null, ready: readiness(countries, marks.slice(0, 10).map((m) => m.iso), now).pct };
   await db.estateSnapshot.upsert({ where: { day }, create: { day, body: body as object }, update: { body: body as object } });
   return body;
 }
@@ -176,6 +213,69 @@ export async function cityRound(ctx: Partial<TaskContext> = {}, deps: EstateDeps
   return { city: c.id, field, ...r };
 }
 
+const AREA_LOOKUPS: Record<string, { weight: number; what: string; unit: string }> = {
+  rent_m2_month: { weight: 3, unit: "euro per m² per maand", what: "average monthly rent per square metre of an existing apartment in this city district, long-term letting, in euro, from a source that measured the district itself" },
+  price_m2: { weight: 2, unit: "euro per m²", what: "average or median price per square metre of existing apartments in this city district, in euro" },
+};
+const NewAreas = z.object({ areas: z.array(z.object({ name: z.string(), kind: z.enum(Object.keys(KIND_NL) as [Kind, ...Kind[]]), priceM2: z.number(), currency: z.string(), period: z.string(), basis: z.enum(["transaction", "asking", "mixed", "unknown"]), publisher: z.string(), url: z.string(), why: z.string() })) });
+/** A good city without districts gets them; after that the weakest district number is looked up twice. */
+export async function areaRound(ctx: Partial<TaskContext> = {}, deps: EstateDeps = real, now = new Date()) {
+  const cities = await estateCities(), areas = await estateAreas(), { attempts } = await estateState(), order = rankCities(cities, await estateCountries()).ranked.slice(0, 30).map((c) => c.id);
+  const rested = (place: string, field: string) => !attempts.some((p) => p.iso === place && p.field === field && now.getTime() - Date.parse(p.at) < REST_DAYS * 86_400_000);
+  const empty = order.find((id) => !areas.some((a) => a.city === id) && rested(id, "areas"));
+  if (empty) return findAreas(cities.find((c) => c.id === empty)!, ctx, deps, now);
+  let best: { a: Area; field: string; points: number } | null = null;
+  for (const a of areas) for (const [field, l] of Object.entries(AREA_LOOKUPS)) {
+    const at = order.indexOf(a.city), f = a.facts[field];
+    if (at < 0 || a.kind === "avoid" || (f && standing(f) === "sure") || !rested(a.id, field)) continue;
+    const points = l.weight * (at < 5 ? 3 : at < 10 ? 2 : 1) * (f ? 1 : 1.5);
+    if (!best || points > best.points) best = { a, field, points };
+  }
+  if (!best) return { rests: "alle wijken zijn nagekeken" };
+  const { a, field } = best, city = cities.find((c) => c.id === a.city)!;
+  const r = await lookup({ place: a.id, field, name: `${a.name}, a district of ${city.name} in ${COUNTRIES[city.iso]} (${city.iso})`, label: `${city.name}, ${a.name}, ${field}`, look: AREA_LOOKUPS[field], old: a.facts[field] }, ctx, deps, now);
+  return { area: a.id, field, ...r };
+}
+async function findAreas(c: City, ctx: Partial<TaskContext>, deps: EstateDeps, now: Date) {
+  const at = now.toISOString(), base = { agentId: VASTGOED, model: config.models.mid }, usual = cityNum(c, "price_m2");
+  const notes = await deps.web({ ...base, purpose: "estate_areas", effort: "low", maxTokens: 5000, maxSearches: 4,
+    system: `You look up city districts for a private investor who lets existing apartments long-term. Never guess; only districts with a published price per square metre. ${DATA}`,
+    prompt: `CITY (Dutch name): ${c.name}, ${COUNTRIES[c.iso]} (${c.iso}). TODAY: ${at.slice(0, 10)}. Find one source that lists prices of apartments per m² for many districts of this city. Note 6 to 10 ordinary districts: name, price per m², currency, period, asking or sold, the exact URL, and what the source says about the district (tenants, renewal that is paid for, too many new homes).` });
+  await change((s) => ({ ...s, attempts: [{ iso: c.id, field: "areas", at }, ...s.attempts].slice(0, KEEP) }));
+  const urls = new Set(notes.sources.map((s) => s.url));
+  const { areas } = await deps.json({ ...base, model: config.models.cheap, purpose: "estate_areas_read", effort: "low", maxTokens: 2500, schema: NewAreas,
+    system: `You copy districts out of search notes. ${DATA}`,
+    prompt: `CITY: ${c.name}\n\nNOTES:\n${notes.text}\n\nPAGES FOUND:\n${[...urls].map((u) => `- ${u}`).join("\n") || "none"}\n\nAt most 10 districts that the notes give a price per m² for; an empty list otherwise. currency: three letters. url: copied exactly. kind: premium (dear), affordable, regeneration only when renewal is under construction or paid for, high_demand or oversupply only when the notes say so. why: one plain Dutch sentence with what the source says.` });
+  const good = areas.filter((a) => urls.has(a.url) && a.name.trim() && RATES[a.currency] && usual != null && a.priceM2 / RATES[a.currency] > usual * 0.3 && a.priceM2 / RATES[a.currency] < usual * 4).slice(0, 10);
+  // Two districts say nothing: prices are only compared with each other.
+  if (good.length < 3) { await ctx.log?.info(`${c.name}: geen bruikbare wijken gevonden`, undefined, ctx.taskId); return { city: c.id, areas: 0 }; }
+  await db.estateFact.createMany({ data: good.flatMap((a) => { const place = `${c.id}/${slug(a.name)}`, fact: Fact = { value: Math.round(a.priceM2 / RATES[a.currency]), unit: "euro per m²", period: a.period || at.slice(0, 4), publisher: a.publisher, url: a.url, accessed: at.slice(0, 10), kind: "verified", basis: a.basis };
+    return [{ place, field: "area", data: { name: a.name.trim().slice(0, 60), kind: a.kind, city: c.id } as object, by: "agent" }, { place, field: "price_m2", data: fact as object, by: "agent" }, { place, field: "text:why", data: { text: a.why, url: a.url, publisher: a.publisher, asOf: a.period } as object, by: "agent" }]; }) });
+  await ctx.log?.info(`${c.name}: ${good.length} wijken gevonden`, undefined, ctx.taskId);
+  return { city: c.id, areas: good.length };
+}
+
+const Homes = z.object({ homes: z.array(z.object({ url: z.string(), portal: z.string(), title: z.string(), area: z.string(), price: z.number(), currency: z.string(), sizeM2: z.number(), rooms: z.number(), condition: z.enum(["new", "good", "dated", "needs_renovation", "shell", "unknown"]), year: z.number(), units: z.number(), listed: z.string(), note: z.string() })) });
+/** Real adverts in a city on top. Only what stands in the search results, with the page of that one home; never called available. */
+export async function dealRound(ctx: Partial<TaskContext> = {}, deps: EstateDeps = real, now = new Date()) {
+  const cities = await estateCities(), { attempts } = await estateState(), last = (id: string) => attempts.find((a) => a.iso === id && a.field === "listings")?.at ?? "";
+  const top = rankCities(cities, await estateCountries()).ranked.slice(0, 10).map((c) => c.id), id = [...top].sort((a, b) => last(a).localeCompare(last(b)) || top.indexOf(a) - top.indexOf(b))[0];
+  if (!id) return { rests: "nog geen steden" };
+  const c = cities.find((x) => x.id === id)!, at = now.toISOString(), base = { agentId: VASTGOED, model: config.models.mid }, usual = cityNum(c, "price_m2");
+  const notes = await deps.web({ ...base, purpose: "estate_homes", effort: "low", maxTokens: 5000, maxSearches: 4,
+    system: `You look for apartments and small buildings with several flats that are for sale now, for a private investor. Only adverts of one single home with its own page. Never guess a price, size or page. Leave out names and phone numbers of sellers. ${DATA}`,
+    prompt: `CITY (Dutch name): ${c.name}, ${COUNTRIES[c.iso]} (${c.iso}). TODAY: ${at.slice(0, 10)}. Up to about 200,000 euro. Wanted: flats that can be let at once, and flats that need work at a price per m² below normal. Note per home: the exact page, portal, district, asking price with currency, size in m², rooms, condition, year built, date of the advert, and the catch.` });
+  await change((s) => ({ ...s, attempts: [{ iso: id, field: "listings", at }, ...s.attempts].slice(0, KEEP) }));
+  const urls = new Set(notes.sources.map((s) => s.url)), known = new Set((await db.estateFact.findMany({ where: { place: id, field: { startsWith: "listing:" } }, select: { field: true } })).map((r) => r.field));
+  const { homes } = await deps.json({ ...base, model: config.models.cheap, purpose: "estate_homes_read", effort: "low", maxTokens: 2500, schema: Homes,
+    system: `You copy adverts out of search notes. ${DATA}`,
+    prompt: `CITY: ${c.name}\n\nNOTES:\n${notes.text}\n\nPAGES FOUND:\n${[...urls].map((u) => `- ${u}`).join("\n") || "none"}\n\nAt most 5 single homes for sale; an empty list when there are none. url: copied exactly, the page of that one home, never a list or search page. 0 for a number that is not there, empty text for the rest. currency: three letters. sizeM2: what is indoors, without terrace, garden or shared space; 0 when the advert does not say which it is. units: number of flats in it, 1 for a flat. area: district. note: at most 25 plain Dutch words with what stands out and the catch.` });
+  const good = homes.filter((x) => urls.has(x.url) && !known.has(`listing:${listingId(x.url)}`) && RATES[x.currency] && x.sizeM2 >= 15 && x.sizeM2 <= 600 && x.price > 0 && usual != null && x.price / RATES[x.currency] / x.sizeM2 > usual * 0.2 && x.price / RATES[x.currency] / x.sizeM2 < usual * 4).slice(0, 5);
+  if (good.length) await db.estateFact.createMany({ data: good.map((x) => { const l: StoredListing = { id: listingId(x.url), url: x.url, portal: x.portal, title: x.title.slice(0, 120), area: x.area, priceEur: Math.round(x.price / RATES[x.currency]), sizeM2: x.sizeM2, rooms: x.rooms || null, condition: x.condition, units: Math.max(1, x.units), year: x.year || null, availability: "not_confirmed", researched: at.slice(0, 10), listed: x.listed || null, note: x.note }; return { place: id, field: `listing:${l.id}`, data: l as object, by: "agent" }; }) });
+  await ctx.log?.info(`${c.name}: ${good.length} nieuwe woning(en) te koop gevonden`, undefined, ctx.taskId);
+  return { city: id, homes: good.length };
+}
+
 async function lookup(t: Target, ctx: Partial<TaskContext>, deps: EstateDeps, now: Date) {
   const { place: iso, field, look: l, old, label } = t, at = now.toISOString(), why: string[] = [];
   const [a, b] = await Promise.all([search(t, 1, deps, now, why), search(t, 2, deps, now, why)]);
@@ -230,13 +330,13 @@ export const NEWS_EVERY = 5;
 export async function learnRound(ctx: Partial<TaskContext> = {}, deps: EstateDeps = real, now = new Date()) {
   // The free official numbers come first: without them there is no ranking to learn for.
   // A source that failed is asked again after three hours, not only next Saturday.
-  await seedCities();
+  await seedCities(); await seedPhase3();
   const o = (await seed()) ? undefined : (await estateState()).official;
   if (!o || (o.failed.length && now.getTime() - Date.parse(o.at) > 3 * 3_600_000)) await officialRefresh(undefined, now).catch((e: Error) => ctx.log?.warn(`Officiële cijfers lezen mislukte: ${e.message}`, undefined, ctx.taskId));
   const { rounds } = await estateState();
-  const first = rounds % NEWS_EVERY === NEWS_EVERY - 1 ? newsRound : rounds % 2 === 0 ? cityRound : lookupRound;
+  const turn = rounds % 10, first = rounds % NEWS_EVERY === NEWS_EVERY - 1 ? newsRound : turn === 2 ? dealRound : turn === 6 ? areaRound : rounds % 2 === 0 ? cityRound : lookupRound;
   let r: object = await first(ctx, deps, now);
-  if ("rests" in r && first === cityRound) r = await lookupRound(ctx, deps, now);
+  if ("rests" in r && (first === cityRound || first === areaRound || first === dealRound)) r = await lookupRound(ctx, deps, now);
   // Nothing left to look up: read the news instead of resting.
   if ("rests" in r && first !== newsRound) r = await newsRound(ctx, deps, now);
   await change((s) => ({ ...s, rounds: s.rounds + 1 }));
@@ -244,21 +344,66 @@ export async function learnRound(ctx: Partial<TaskContext> = {}, deps: EstateDep
   return r;
 }
 
+// ---------- what a purchase would do ----------
+interface World { countries: Country[]; cities: City[]; areas: Area[]; homes: (StoredListing & { city: string })[] }
+const extras = (c: City, land: Country) => ({ ...land.facts, ...c.facts });
+function areasOf(w: World, c: City) { const land = w.countries.find((x) => x.iso === c.iso)!, mine = w.areas.filter((a) => a.city === c.id); return { mine, land, ...rankAreas(mine, c, land, scoreCity(c, land)) }; }
+/** An advert names a district in its own way; the longest name that fits wins. */
+const areaFor = (list: Area[], said: string) => [...list].sort((a, b) => b.name.length - a.name.length).find((a) => { const x = slug(said), y = slug(a.name); return !!x && (x.includes(y) || y.includes(x)); });
+function judged(w: World, l: StoredListing & { city: string }) {
+  const c = w.cities.find((x) => x.id === l.city), land = c && w.countries.find((x) => x.iso === c.iso), m = c && land && marketOf(c, land);
+  if (!c || !land || !m) return null;
+  const mine = w.areas.filter((a) => a.city === c.id), a = areaFor(mine, l.area), am = a && areaMarket(a, mine, m), s = scoreCity(c, land);
+  const r = judgeListing(l, m, s.score, am?.indexPct != null ? { price: am.price, rent: am.rent } : {});
+  return { ...r, id: (l as StoredListing).id, listed: l.listed ?? null, city: l.city, areaName: a?.name ?? null, ...(a?.kind === "avoid" ? { verdict: "Reject" as const, warnings: [...r.warnings, "Ligt in een wijk die we afraden."] } : {}) };
+}
+/** Everything about buying in one city; worked out when he opens it. */
+export async function cityPlan(id: string, now = new Date()) {
+  const [countries, cities, areas, homes] = await Promise.all([estateCountries(), estateCities(), estateAreas(), estateListings(now)]), w: World = { countries, cities, areas, homes }, c = cities.find((x) => x.id === id);
+  if (!c) return null;
+  const { mine, land, ranked, avoid, unknown } = areasOf(w, c), m = marketOf(c, land), x = extras(c, land), when = timing(c, land, x);
+  if (!m) return { id, name: c.name, known: false as const, timing: when };
+  const price = 45 * m.price, view = (s: ScoredArea) => ({ ...s, kindName: KIND_NL[s.kind], texts: mine.find((a) => a.id === s.id)!.texts, facts: mine.find((a) => a.id === s.id)!.facts });
+  return { id, name: c.name, known: true as const, market: m, price, timing: when, scenarios: scenarios(m), leverage: leverage(m, price), strategies: strategies(m, x), exits: exits(m, price), renovation: renovation(m), committee: judgeCity(m, scoreCity(c, land).score, land, when),
+    areas: [...ranked, ...unknown].map(view), avoid: avoid.map(view), homes: homes.filter((h) => h.city === id).map((h) => judged(w, h)).filter((h) => h != null).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) };
+}
+/** One amount of his own money: the cities where it buys something that can be let. */
+export async function budgetView(own: number) {
+  const [countries, cities] = await Promise.all([estateCountries(), estateCities()]), rc = rankCities(cities, countries).ranked.slice(0, 30);
+  const rows = rc.map((s) => { const c = cities.find((x) => x.id === s.id)!, m = marketOf(c, countries.find((x) => x.iso === c.iso)!); return m ? { id: c.id, name: c.name, score: s.score, ...budgetPlan(m, own) } : null; }).filter((x) => x != null);
+  const fits = rows.filter((r) => r.cash.fits && (r.cash.irrPct ?? -1) > 0), best = [...fits].sort((a, b) => b.score! + (b.cash.irrPct ?? 0) * 3 - (a.score! + (a.cash.irrPct ?? 0) * 3)).slice(0, 8), first = best[0] && cities.find((c) => c.id === best[0].id);
+  const me = (await getSetting<Parameters<typeof personal>[0]>(PROFILE_KEY)) ?? {};
+  return { own, you: personal(me), best, tooSmall: rows.filter((r) => !r.cash.fits).map((r) => r.name), shapes: first ? { city: first.name, rows: shapes(marketOf(first, countries.find((x) => x.iso === first.iso)!)!, own, extras(first, countries.find((x) => x.iso === first.iso)!)) } : null };
+}
+/** Per strategy the cities where the numbers are best, and for a renovation where the asked discount is smallest. */
+function strategyView(w: World, ids: string[]) {
+  const all = ids.flatMap((id) => { const c = w.cities.find((x) => x.id === id)!, land = w.countries.find((x) => x.iso === c.iso)!, m = marketOf(c, land); return m ? strategies(m, extras(c, land)).map((s) => ({ ...s, city: id })) : []; });
+  return [...new Map(all.map((s) => [s.id, s.name])).entries()].map(([id, name]) => {
+    const list = all.filter((s) => s.id === id), known = list.filter((s) => s.irrPct != null || s.needsDiscountPct != null), key = (s: StrategyResult) => (s.irrPct != null ? s.irrPct : -(s.needsDiscountPct ?? 999));
+    return { id, name, best: known.sort((a, b) => key(b) - key(a)).slice(0, 5).map((s) => ({ city: s.city, irrPct: s.irrPct, needsDiscountPct: s.needsDiscountPct, why: s.why })), missing: known.length ? [] : [...new Set(list.flatMap((s) => s.missing))] };
+  });
+}
+
 // ---------- for his page ----------
 export async function estateView(now = new Date()) {
-  const [countries, cities, state, snaps, extra, count, first] = await Promise.all([estateCountries(), estateCities(), estateState(),
+  const [areas, homes, countries, cities, state, snaps, extra, count, first] = await Promise.all([estateAreas(), estateListings(now), estateCountries(), estateCities(), estateState(),
     db.estateSnapshot.findMany({ orderBy: { day: "desc" }, take: 400 }),
     db.estateFact.findMany({ where: { OR: [{ field: "news" }, { field: { startsWith: "conflict:" } }] }, orderBy: { createdAt: "desc" }, take: 60 }),
     db.estateFact.count(), db.estateFact.findFirst({ orderBy: { createdAt: "asc" }, select: { createdAt: true } })]);
   const scored = new Map(countries.map((c) => [c.iso, scoreCountry(c)])), r = rankCountries(countries), top = r.ranked.slice(0, 10).map((x) => x.iso);
-  const body = (s: (typeof snaps)[number]) => s.body as unknown as { marks: Mark[]; moves: ReturnType<typeof explainMoves>; ready: number };
+  const body = (s: (typeof snaps)[number]) => s.body as unknown as { marks: Mark[]; moves: ReturnType<typeof explainMoves>; cityMoves?: ReturnType<typeof explainMoves>; ready: number };
   const rc = rankCities(cities, countries), cityScore = new Map([...rc.ranked, ...rc.unknown].map((x) => [x.id, x]));
+  const w: World = { countries, cities, areas, homes }, ids = rc.ranked.slice(0, 30).map((x) => x.id);
   return {
+    passed: Object.fromEntries(ids.flatMap((id) => { const c = cities.find((x) => x.id === id)!, land = countries.find((x) => x.iso === c.iso)!, m = marketOf(c, land); return m ? [[id, judgeCity(m, cityScore.get(id)!.score, land, timing(c, land, extras(c, land))).verdict]] : []; })),
+    budgets: BUDGETS, strategies: strategyView(w, ids), areaCount: areas.length, withAreas: [...new Set(areas.map((a) => a.city))],
+    homes: homes.map((l) => judged(w, l)).filter((h) => h != null).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)),
     cities: cities.map((c) => ({ ...c, scored: cityScore.get(c.id)! })), cityRank: rc.ranked.map((x) => x.id), cityUnknown: rc.unknown.map((x) => x.id),
     ready: readiness(countries, top, now), ranked: r.ranked.map((x) => x.iso), stopped: r.stopped.map((x) => x.iso), unknown: r.unknown.map((x) => x.iso),
     countries: countries.map((c) => ({ ...c, scored: scored.get(c.iso)! })),
     history: snaps.map((s) => ({ day: s.day, ready: body(s).ready, top: body(s).marks.slice(0, 10).map((m) => m.iso) })).reverse(),
     moves: snaps.filter((s) => body(s).moves?.length).slice(0, 10).map((s) => ({ day: s.day, moves: body(s).moves })),
+    cityMoves: snaps.filter((s) => body(s).cityMoves?.length).slice(0, 10).map((s) => ({ day: s.day, moves: body(s).cityMoves! })),
     news: extra.filter((e) => e.field === "news").slice(0, 20).map((e) => ({ iso: e.place, at: e.createdAt, ...(e.data as unknown as News) })),
     conflicts: extra.filter((e) => e.field !== "news").slice(0, 20).map((e) => ({ iso: e.place, at: e.createdAt, ...(e.data as unknown as Conflict) })),
     backtest: state.backtest ?? [], official: state.official ?? null, rounds: state.rounds, memory: { rows: count, since: first?.createdAt ?? null },
@@ -275,7 +420,7 @@ export const vastgoedAgent: AgentDefinition = {
     official_refresh: (_p, ctx) => officialRefresh().then(async (r) => { await ctx.log.info(`Officiële cijfers gelezen: ${r.added} nieuw, ${r.failed} bronnen gaven niets, ${r.moved} landen verschoven`, undefined, ctx.taskId); return r; }),
   },
   taskInfo: {
-    learn_round: "Dag en nacht, zodra zijn budget het toelaat: het zwakste cijfer opzoeken bij twee bronnen, of lezen wat er in een land aan de top veranderde",
+    learn_round: "Dag en nacht, zodra zijn budget het toelaat: het zwakste cijfer van een land, stad of wijk opzoeken bij twee bronnen, lezen wat er in een land aan de top veranderde, of echte woningen zoeken die te koop staan",
     official_refresh: "Alle officiële cijfers (Eurostat, ECB, Wereldbank, OESO) opnieuw lezen, rangschikken en zeggen wat verschoof; gratis",
   },
   chatTasks: ["official_refresh"], maxAttempts: { learn_round: 1, official_refresh: 2 },

@@ -339,8 +339,8 @@ Ik heb de lijst 19 keer anders gewogen: telkens één onderdeel weg of dubbel, e
 - **Wijken:** voor 50 steden is er iets gevonden, maar vaak zonder nagekeken prijs. Veiligheid en de staat van gebouwen zijn niet onderzocht.
 - **Portugal:** nieuwe huurcontracten liggen ver onder de gevraagde huren (Lissabon 17,79 tegenover 22,40 euro per m²). Wie op de vraaghuur rekent, rekent zich rijk.
 - **Cyprus:** prijzen gelden voor het hele district en de huur is een richtprijs van het ministerie.
-- **Liverpool:** volgens één makelaar daalden appartementen in het centrum 32,5% in vijf jaar, terwijl de hele stad steeg. Dat moet eerst worden nagekeken.
+- **Liverpool:** volgens één makelaar daalden appartementen in het centrum 32,5% in vijf jaar, terwijl de hele stad steeg. Nagerekend op de officiële verkopen: bestaande appartementen stegen 6% in vijf jaar, maar wie er tussen 2016 en 2018 nieuw kocht, verloor ongeveer een kwart.
 
 ## D. De volgende stap
 
- Fase 3 (de wijken) en alle volgende fases worden meteen gebouwd. Mijn voorstel is om niet alle 30 steden te doen, maar eerst acht: **Klaipėda, Bydgoszcz, Vilnius, Kaunas, Šiauliai, Catania, Liverpool en Szczecin**. Intussen zoekt de agent elke dag zelf verder naar de zwakste cijfers, ook voor de Ierse en Britse steden.
+Fase 3 (de wijken) en alle volgende fases worden meteen gebouwd. We beginnen met tien steden: **Klaipėda, Bydgoszcz, Vilnius, Kaunas, Šiauliai, Catania, Liverpool, Szczecin, Limassol en Wrocław**. Intussen zoekt de agent elke dag zelf verder naar de zwakste cijfers, ook voor de Ierse en Britse steden.
