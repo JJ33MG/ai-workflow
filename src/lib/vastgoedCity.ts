@@ -28,12 +28,12 @@ export function cityNet(c: City, land: Country): { gross: number; beforeTax: num
 type Rule = [string, number, number, number, string];
 const RULES: Record<"appreciation" | "value" | "demand" | "economy" | "exit", Rule[]> = {
   appreciation: [
-    ["gdp_growth_5y_pa", 0.4, 0, 8, "economie per inwoner in euro, groei per jaar over 5 jaar"],
+    ["income_growth_5y_pa", 0.4, 0, 8, "inkomen per inwoner in euro, groei per jaar over 5 jaar"],
     ["population_5y_pa", 0.35, -1, 1.5, "bevolking, groei per jaar over 5 jaar"],
     ["price_change_5y_pct", 0.25, 0, 60, "woningprijs over 5 jaar, % samen (telt maar voor een deel: verleden is geen belofte)"],
   ],
   value: [
-    ["price_years", 0.6, 9, 3, "prijs van 60 m² in jaren van wat de streek per inwoner verdient (lager is goedkoper)"],
+    ["price_years", 0.6, 18, 6, "prijs van 60 m² in jaren inkomen van één inwoner van de streek (lager is goedkoper)"],
     ["yield", 0.4, 3, 8, "huur tegenover prijs, %"],
   ],
   demand: [
@@ -63,7 +63,7 @@ export function scoreCity(c: City, land: Country) {
   const value = (k: string): number | null => {
     if (k === "yield") return y?.gross ?? null;
     if (k === "buyer_costs_pct") return land.facts[k]?.value ?? null;
-    if (k === "price_years") { const p = cityNum(c, "price_m2"), g = cityNum(c, "gdp_per_head"); return p && g ? (p * 60) / g : null; }
+    if (k === "price_years") { const p = cityNum(c, "price_m2"), g = cityNum(c, "income_per_head"); return p && g ? (p * 60) / g : null; }
     if (k === "students_per_1000") { const s = cityNum(c, "students"), n = cityNum(c, "population"); return s != null && n ? (s / n) * 1000 : null; }
     return cityNum(c, k);
   };
