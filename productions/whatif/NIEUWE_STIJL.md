@@ -26,6 +26,14 @@ Read this once, then open `ep56_gravity_v2.py` next to it: it is the pattern to 
 
 One render at a time on the machine, always `nice 15` (`run.sh` does it). Frames go straight to ffmpeg: never write loose PNGs. Need 1 GB free.
 
+## "It never stops": the full 3D version (proof of 2 Jan 2027, waits for Jarne's yes)
+One ordinary thing that no longer stops, in a real 3D world. Pattern: `ep75_snowball.py` + `physics_snowball.py` + `never3d/` (`scene.js` = the world and one builder per shot in metres, `render.cjs` = frames).
+1. `$R ep75_snowball.py say`, then `times` (writes `times.json`, the length of every shot).
+2. `node never3d/render.cjs $WN/snowball/times.json $WN/snowball/s stills hook:0.1,sea:2` and look; then three at once into `$WN/snowball/f`: `part 0/3`, `1/3`, `2/3` (about 5 minutes together, 0.6 s a frame each).
+3. `stills`, `render`, `check`, `strip` as always: the episode only lays the letters over the frames.
+Needs `npm ci` in `productions/games/snow-rally` (three.js) and `NODE_PATH=/opt/node-tools/node_modules` (Playwright).
+Learned: a strong noise bump needs the normal matrix divided by its own length (else small balls look like gravel); very large ground planes hide near things in the log depth buffer, so draw them first without depth; put the Explorer in every size shot; keep the horizon at 75-80% of the height, the number in the sky.
+
 ## Setup (a fresh machine)
 `pip install skia-python numpy soundfile kokoro-onnx`, `apt-get install -y libegl1 ffmpeg fonts-inter`.
 Voice: `kokoro-v1.0.onnx` and `voices-v1.0.bin` (kokoro-onnx, release model-files-v1.0) in `/tmp/claude-0/tts/models/`.
