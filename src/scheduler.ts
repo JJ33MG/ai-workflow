@@ -147,6 +147,7 @@ const AFTER_MARKETING: ScheduleEntry[] = [
   { cron: "13,33,53 * * * *", agentId: "belegger", type: "learn_round", label: "Dag en nacht, elke 20 minuten: een cijfer bij twee bronnen nakijken of een bedrijf door het beleggingscomité halen", staleAfterMin: 90 },
   { cron: "27 8,13,18 * * *", agentId: "belegger", type: "prices", label: "Dagelijks om 07:27, 13:27 en 18:27: alle koersen; een grote verandering gaat in het avondoverzicht", staleAfterMin: 20 * 60 },
   { cron: "47 4 * * 6", agentId: "belegger", type: "companies", label: "Elke zaterdag om 04:47: jaarcijfers van alle gevolgde bedrijven opnieuw lezen bij de SEC", staleAfterMin: 8 * 24 * 60 },
+  { cron: "17 3 * * 0", agentId: "belegger", type: "market_refresh", label: "Elke zondag om 03:17: rente, inflatie, regio's, fondsen en geschiedenis rechtstreeks bij de bron verversen", staleAfterMin: 8 * 24 * 60 },
   { cron: "37 7 1 * *", agentId: "belegger", type: "month_report", label: "Elke eerste van de maand om 07:37: het maandverslag (per kwartaal en per jaar uitgebreider)", staleAfterMin: 32 * 24 * 60 },
   { cron: "45 7 * * *", agentId: "copytrade", type: "exits", label: "Dagelijks om 07:45", staleAfterMin: 26 * 60 },
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },

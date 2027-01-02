@@ -83,7 +83,7 @@ export function mixReturns(parts: { weight: number; r: number[] }[]): number[] {
 
 // ---------- when to put money in (sections 10 and 25.10) ----------
 const quantile = (a: number[], q: number) => { const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); };
-export interface Spread { overMonths: number; wonPct: number; medianVsNowPct: number; worstNowPct: number; worstSpreadPct: number; starts: number }
+export interface Spread { overMonths: number; wonPct: number; medianVsNowPct: number; worstNowPct: number; worstSpreadPct: number; midNowPct: number; midSpreadPct: number; starts: number }
 /** One sum: everything now against the same sum in equal parts over `over` months (the rest waits in cash), seen after `horizon` months, from every possible start. */
 export function lumpVsSpread(r: number[], cash: number[], over: number, horizon = 36): Spread {
   const diff: number[] = [], now: number[] = [], slow: number[] = [];
@@ -96,7 +96,7 @@ export function lumpVsSpread(r: number[], cash: number[], over: number, horizon 
     const b = inMarket + wait; now.push(a); slow.push(b); diff.push(b / a - 1);
   }
   if (!diff.length) throw new Error("te weinig geschiedenis");
-  return { overMonths: over, wonPct: (diff.filter((d) => d > 0).length / diff.length) * 100, medianVsNowPct: quantile(diff, 0.5) * 100, worstNowPct: (Math.min(...now) - 1) * 100, worstSpreadPct: (Math.min(...slow) - 1) * 100, starts: diff.length };
+  return { overMonths: over, wonPct: (diff.filter((d) => d > 0).length / diff.length) * 100, medianVsNowPct: quantile(diff, 0.5) * 100, worstNowPct: (Math.min(...now) - 1) * 100, worstSpreadPct: (Math.min(...slow) - 1) * 100, midNowPct: (quantile(now, 0.5) - 1) * 100, midSpreadPct: (quantile(slow, 0.5) - 1) * 100, starts: diff.length };
 }
 
 export type Habit = "monthly" | "quarterly" | "dip10" | "dip20" | "half";

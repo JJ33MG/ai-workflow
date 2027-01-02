@@ -1683,3 +1683,22 @@ model WealthReport {
 
   @@unique([kind, period])
 }
+
+/// What he bought, sold, received or paid himself, as he typed it in. Private: never in a log, a message or a prompt.
+model WealthTrade {
+  id        String   @id @default(cuid())
+  /// "etf:<isin>", "stock:<symbol>", "coin:BTC" or "other:<name>"
+  asset     String
+  name      String
+  kind      String
+  /// buy | sell | dividend | cost
+  side      String
+  /// YYYY-MM-DD
+  date      String
+  units     Float?
+  amountEur Float
+  feeEur    Float    @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([asset, date])
+}

@@ -90,8 +90,9 @@ export const TASK_TIMEOUT_MIN: Record<string, number> = {
   "researcher:improve_round": 25,
   "researcher:research": 25,
   "vastgoed:learn_round": 25,
-  "belegger:learn_round": 25,
+  "belegger:learn_round": 30,
   "belegger:companies": 30,
+  "belegger:market_refresh": 20,
   "belegger:month_report": 25,
 };
 /** 23 Dec: long crawls and renders (an hour or more) run in a lane of their own, so a 2.5-hour lead crawl never holds up

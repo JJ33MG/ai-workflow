@@ -18,6 +18,7 @@ export const TAGS = {
   depreciation: ["DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization", "Depreciation", "DepreciationAndAmortisationExpense", "AdjustmentsForDepreciationAndAmortisationExpense"],
   interest: ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestPaidNet"],
   dividends: ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock", "DividendsPaidClassifiedAsFinancingActivities"],
+  buybacks: ["PaymentsForRepurchaseOfCommonStock", "PaymentsToAcquireOrRedeemEntitysShares"],
   shares: ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted", "AdjustedWeightedAverageShares", "WeightedAverageShares"],
   cash: ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "CashAndCashEquivalents"],
   invested: ["MarketableSecuritiesCurrent", "ShortTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent"],
@@ -80,7 +81,7 @@ export function splitAdjusted(p: Point, splits: Chart["splits"]): number { retur
 export interface Company {
   name: string; currency: string; asOf: string; filed: string; years: { end: string; revenue: number; netIncome: number | null; fcf: number | null; margin: number | null }[];
   revenue: number; netIncome: number; operating: number | null; fcf: number | null; ebitda: number | null; equity: number | null; netDebt: number | null; shares: number; /** paid per traded share in the last twelve months, in the share's own currency */ dividends: number;
-  growth5: number | null; growth3: number | null; earningsGrowth5: number | null; operatingMargin: number | null; netMargin: number; fcfMargin: number | null; roe: number | null; roic: number | null; debtToEbitda: number | null; interestCover: number | null; dilution5: number | null; marginSpread: number | null; lossYears: number; /** this year's profit stands far above what the company usually earns */ boom: boolean; usualMargin: number | null;
+  growth5: number | null; growth3: number | null; earningsGrowth5: number | null; operatingMargin: number | null; netMargin: number; fcfMargin: number | null; roe: number | null; roic: number | null; debtToEbitda: number | null; interestCover: number | null; dilution5: number | null; marginSpread: number | null; lossYears: number; /** this year's profit stands far above what the company usually earns */ boom: boolean; usualMargin: number | null; /** what it paid to buy back its own shares and as dividend in twelve months, in its own currency */ buybacks?: number | null; dividendsPaid?: number | null;
   peYears: number[];
 }
 const pct = (a: number, b: number) => (a / b) * 100, grow = (a: number, b: number, n: number) => (a > 0 && b > 0 ? ((b / a) ** (1 / n) - 1) * 100 : null);
@@ -128,11 +129,13 @@ export function company(f: Facts, c: Chart, o: { perReport?: number; ratio?: num
     operatingMargin: op != null ? pct(op, last.value) : null, netMargin: pct(net.value, last.value), fcfMargin: ttmFree != null ? pct(ttmFree, last.value) : null,
     roe: roes.length >= 3 ? roes.reduce((a, b) => a + b, 0) / roes.length : null, roic: !o.financial && op != null && capital && capital > 0 ? pct(op * 0.79, capital) : null,
     debtToEbitda: netDebt != null && ebitda && ebitda > 0 ? netDebt / ebitda : null, interestCover: !o.financial && op != null && interest && interest > 0 ? op / interest : null,
-    dilution5: sh5 ? grow(splitAdjusted(sh5, c.splits), splitAdjusted(sh.at(-1)!, c.splits), 5) : null, marginSpread: margins.length >= 5 ? Math.max(...margins) - Math.min(...margins) : null, lossYears: ni.slice(-10).filter((p) => p.value < 0).length, boom, usualMargin, peYears };
+    dilution5: sh5 ? grow(splitAdjusted(sh5, c.splits), splitAdjusted(sh.at(-1)!, c.splits), 5) : null, marginSpread: margins.length >= 5 ? Math.max(...margins) - Math.min(...margins) : null, lossYears: ni.slice(-10).filter((p) => p.value < 0).length, boom, usualMargin, buybacks: t("buybacks"), dividendsPaid: t("dividends"), peYears };
 }
 
 // ---------- what it could be worth ----------
-export interface Valuation { price: number; currency: string; marketCap: number; pe: number | null; ps: number; evEbitda: number | null; fcfYieldPct: number | null; dividendYieldPct: number; medianPe: number | null; bear: number | null; base: number | null; bull: number | null; entry: number | null; expensive: number | null; spreadPct: number | null; assumptions: string[]; methods: { name: string; perShare: number }[] }
+export interface Valuation { price: number; currency: string; marketCap: number; pe: number | null; ps: number; evEbitda: number | null; fcfYieldPct: number | null; dividendYieldPct: number; medianPe: number | null; bear: number | null; base: number | null; bull: number | null; entry: number | null; expensive: number | null; spreadPct: number | null; assumptions: string[]; methods: { name: string; perShare: number }[];
+  /** other ways to look at the price, beside the range and never in it */ checks?: Check[]; payoutPct?: number | null; buybackPct?: number | null; /** dividend and buybacks together against the free cash */ paidOutOfCashPct?: number | null }
+export interface Check { name: string; perShare: number; why: string }
 export interface Scenario { growthPct: number; ratePct: number; endPct: number; cut: number }
 /** Ten years of free cash, growing at `growthPct` and sliding to `endPct`, brought back at `ratePct`, plus what the years after are worth. */
 export function dcf(cash: number, s: Scenario): number {
@@ -140,7 +143,7 @@ export function dcf(cash: number, s: Scenario): number {
   for (let i = 1; i <= 10; i++) { c *= 1 + (i <= 5 ? s.growthPct : s.growthPct + ((s.endPct - s.growthPct) * (i - 5)) / 5) / 100; v += c / (1 + r) ** i; }
   return v + (c * (1 + s.endPct / 100)) / (r - s.endPct / 100) / (1 + r) ** 10;
 }
-function median(a: number[]) { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+export function median(a: number[]) { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 export function value(x: Company, price: { value: number; currency: string }, o: { perReport?: number; financial?: boolean } = {}): Valuation {
@@ -168,7 +171,15 @@ export function value(x: Company, price: { value: number; currency: string }, o:
   }
   if (x.boom && assumptions.length) assumptions.push("De winst staat nu ver boven wat dit bedrijf gewoon verdient; we rekenen met een lager, gewoner niveau.");
   if (base != null && base <= 0) { bear = base = bull = null; }
+  const checks: Check[] = [], c1 = (n: number, d = 1) => n.toFixed(d).replace(".", ","), payoutPct = eps > 0 && x.dividends > 0 ? pct(x.dividends, eps) : null, paid = (x.dividendsPaid ?? 0) + (x.buybacks ?? 0);
+  if (payoutPct != null && payoutPct < 80 && pct(x.dividends, price.value) >= 1.5 && x.growth5 != null) { const up = clamp(Math.min(x.growth5, x.earningsGrowth5 ?? x.growth5), 0, 6); checks.push({ name: "Alleen het dividend", perShare: dcf(x.dividends, { growthPct: up, ratePct: 8, endPct: 2.5, cut: 0 }), why: `dividend groeit ${c1(up)}% per jaar, daarna 2,5%; gevraagd rendement 8%. Wat het bedrijf zelf houdt, telt niet mee, dus dit valt vaak laag uit` }); }
+  if (o.financial && x.equity && x.equity > 0 && x.roe != null) { const fair = clamp((x.roe - 2.5) / 6.5, 0.3, 3); checks.push({ name: "Eigen vermogen", perShare: per(x.equity) * fair, why: `${c1(x.roe)}% rendement op eigen vermogen is ${c1(fair)} keer dat vermogen waard, bij 9% gevraagd rendement` }); }
   const apart = methods.length === 2 ? Math.abs(methods[0].perShare - methods[1].perShare) / Math.max(methods[0].perShare, methods[1].perShare) * 100 : null;
   return { price: price.value, currency: price.currency, marketCap: marketCap / k, pe: eps > 0 ? price.value / eps : null, ps: marketCap / x.revenue, evEbitda: !o.financial && x.ebitda && x.ebitda > 0 && x.netDebt != null ? (marketCap + x.netDebt) / x.ebitda : null,
-    fcfYieldPct: x.fcf != null ? pct(x.fcf, marketCap) : null, dividendYieldPct: pct(x.dividends, price.value), medianPe, bear, base, bull, entry: base != null ? base * 0.85 : null, expensive: base != null ? base * 1.25 : null, spreadPct: apart, assumptions, methods };
+    fcfYieldPct: x.fcf != null ? pct(x.fcf, marketCap) : null, dividendYieldPct: pct(x.dividends, price.value), medianPe, bear, base, bull, entry: base != null ? base * 0.85 : null, expensive: base != null ? base * 1.25 : null, spreadPct: apart, assumptions, methods, checks, payoutPct, buybackPct: x.buybacks != null ? pct(x.buybacks, marketCap) : null, paidOutOfCashPct: x.fcf != null && x.fcf > 0 && paid > 0 ? pct(paid, x.fcf) : null };
 }
+/** What it would cost at the price of the companies most like it: the middle one of at least three others, without peak years and losses. */
+export function addPeers(rows: { symbol: string; sector: string; figures: { boom: boolean }; valuation: Valuation }[]): void {
+  for (const r of rows) { const l = rows.filter((x) => x.sector === r.sector && x.symbol !== r.symbol && x.valuation.pe != null && !x.figures.boom).map((x) => x.valuation.pe!), v = r.valuation; v.checks = (v.checks ?? []).filter((c) => c.name !== PEERS); if (l.length < 3 || v.pe == null) continue; const m = Math.min(median(l), 30); v.checks.push({ name: PEERS, perShare: (v.price / v.pe) * m, why: `${l.length} bedrijven uit dezelfde sector kosten in het midden ${median(l).toFixed(1).replace(".", ",")} keer de winst${median(l) > 30 ? " (geteld als 30)" : ""}` }); }
+}
+const PEERS = "Vergelijkbare bedrijven";

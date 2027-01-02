@@ -63,12 +63,15 @@ export function windows(h: History) {
 type Weighted = { name: string; weight_pct: number };
 const same = (n: string) => n.toLowerCase().replace(/[.,']/g, "").replace(/\b(inc|corp|corporation|co|ltd|plc|sa|nv|ag|se|class|the|platforms|company|holdings?|manufacturing)\b/g, "").replace(/\b[abc]\b/g, "").replace(/\s+/g, " ").trim();
 /** What the mix holds underneath: companies (only each fund's ten largest are published), countries and sectors. Gold, cash and bitcoin have none. */
-export function lookThrough(weights: Record<string, number>, funds: Map<string, Fund>) {
+export interface Through { id: string; pct: number; kind: Kind; fund?: Fund; /** one company, held directly */ company?: { name: string; sector: string | null } }
+export const lookThrough = (weights: Record<string, number>, funds: Map<string, Fund>) => seeThrough(Object.entries(weights).map(([id, pct]) => ({ id, pct, kind: SLEEVES[id].kind, fund: SLEEVES[id].isin ? funds.get(SLEEVES[id].isin!) : undefined })));
+export function seeThrough(list: Through[]) {
   const sum = { companies: new Map<string, { name: string; pct: number; funds: Set<string> }>(), countries: new Map<string, number>(), sectors: new Map<string, number>() };
   let seen = 0, equity = 0;
-  for (const [id, w] of Object.entries(weights)) {
-    const s = SLEEVES[id], f = s.isin ? funds.get(s.isin) : undefined, share = ["govt", "linkers", "corp", "cash", "gold", "btc"].includes(s.kind) ? 0 : w;
+  for (const { id, pct: w, kind, fund: f, company } of list) {
+    const share = ["govt", "linkers", "corp", "bonds", "cash", "gold", "btc", "eth"].includes(kind) ? 0 : w;
     equity += share;
+    if (company) { seen += share; const k = same(company.name), c = sum.companies.get(k) ?? { name: company.name, pct: 0, funds: new Set<string>() }; c.pct += w; c.funds.add(id); sum.companies.set(k, c); if (company.sector) sum.sectors.set(company.sector, (sum.sectors.get(company.sector) ?? 0) + w); continue; }
     if (!f || !share) continue;
     seen += share;
     for (const x of (f.facts.top10?.value ?? []) as Weighted[]) { const k = same(x.name), c = sum.companies.get(k) ?? { name: x.name, pct: 0, funds: new Set<string>() }; c.pct += (x.weight_pct * w) / 100; c.funds.add(id); sum.companies.set(k, c); }

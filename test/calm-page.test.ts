@@ -13,7 +13,7 @@ describe("the calm layout of Beleggen and Vastgoed", () => {
   });
   it("every part of Beleggen stands in a tab", () => {
     const js = read("js/wealth.js"), names = [...js.matchAll(/^ {4}(\w+): \(\) => lazy\("sec-/gm)].map((m) => m[1]);
-    expect(names.length).toBe(13);
+    expect(names.length).toBe(20);
     for (const n of names) expect(js, n).toContain(`sec.${n}()`);
   });
   it("never puts server text in as html", () => { expect(read("js/calmPage.js")).not.toMatch(/innerHTML|insertAdjacentHTML/); });

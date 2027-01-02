@@ -27,7 +27,7 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     await syncAgents();
     const rows = Object.fromEntries((await db.agent.findMany()).map((a) => [a.id, a.enabled]));
     expect(rows).toMatchObject({ "etsy-pod": false, clipping: false, "etsy-digital": false, "kdp-coloring": false, copytrade: false, learner: false, swing: false });
-    for (const id of ["invest", "marketing", "routify", "ceo", "scout", "debug"]) expect(rows[id], id).toBe(true);
+    for (const id of ["belegger", "marketing", "routify", "ceo", "scout", "debug"]) expect(rows[id], id).toBe(true);
     const { pauseInactiveAgents } = await import("../src/lib/businessGate.js");
     expect(await pauseInactiveAgents(agents)).toEqual({ paused: [], dismissed: 0 });
   });
@@ -36,7 +36,7 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     await db.agent.updateMany({ data: { enabled: true } });
     const mk = (agentId: string, type: string, status = "pending") => db.task.create({ data: { agentId, type, status } });
     const gone = [await mk("etsy-pod", "create_listings"), await mk("kdp-coloring", "create_book", "escalated"), await mk("marketing", "meta_posts", "failed"), await mk("etsy-digital", "create_digital")];
-    const kept = [await mk("etsy-pod", "sync_sales"), await mk("marketing", "youtube_sync"), await mk("invest", "radar_scan"), await mk("etsy-pod", "maintenance", "done")];
+    const kept = [await mk("etsy-pod", "sync_sales"), await mk("marketing", "youtube_sync"), await mk("belegger", "prices"), await mk("etsy-pod", "maintenance", "done")];
     await syncAgents();
     for (const t of gone) expect((await db.task.findUniqueOrThrow({ where: { id: t.id } })).status, t.type).toBe("dismissed");
     expect((await db.task.findMany({ where: { id: { in: kept.map((t) => t.id) } } })).map((t) => t.status).sort()).toEqual(["done", "pending", "pending", "pending"]);

@@ -70,6 +70,19 @@ export function scoreStock(u: Listed, x: Company, v: Valuation, o: { perReport?:
 // ---------- funds ----------
 export interface Fund { isin: string; name: string; ticker: string; provider: string; index: string; category: string; domicile: string; replication: string; distribution: "acc" | "dist"; currency: string; hedged: boolean; inception: string | null; facts: Record<string, { value: any; period: string; url: string; opened: boolean } | undefined> }
 const val = (f: Fund, k: string): number | null => { const v = f.facts[k]?.value; return typeof v === "number" ? v : null; };
+/** Bonds and the money market (17): what they pay, how hard a rate rise hits, who owes the money, in which money, at what cost. `yieldPct`: of
+ * the fund itself, or of the twin that pays out the same bonds. */
+export function scoreBond(f: Fund, o: { yieldPct: number | null; cashPct: number | null }): Scored {
+  const ter = val(f, "ter_pct"), aum = val(f, "aum_eur_m"), cash = /^Money/.test(f.category), pull = cash ? 0 : val(f, "rate_sensitivity"), y = o.yieldPct, euro = f.hedged || f.currency === "EUR", corp = /Corporate/.test(f.category), mixed = /Aggregate/.test(f.category);
+  return total([
+    part("yield", "Rente", 30, [y != null ? [ramp(y, 1, 5), `betaalt nu ${nl(y, 2)}% per jaar`] : null, y != null && o.cashPct != null && !cash ? [ramp(y - o.cashPct, -0.5, 2), `${nl(Math.abs(y - o.cashPct), 2)} punt ${y >= o.cashPct ? "meer" : "minder"} dan de geldmarkt`] : null], "rente niet gevonden"),
+    part("rate", "Gevoelig voor rente", 25, [pull != null ? [ramp(pull, 12, 0), cash ? "beweegt bijna niet als de rente verandert" : `stijgt de rente 1 punt, dan daalt dit ongeveer ${nl(pull)}%`] : null], "niet duidelijk te meten"),
+    part("credit", "Wie moet terugbetalen", 20, [[corp ? 0.7 : mixed ? 0.85 : 0.9, corp ? "bedrijven met een goede kredietnaam; in een crisis daalt dit mee" : mixed ? "vooral staten, ook bedrijven" : cash ? "de bank die het ruilcontract levert, met onderpand" : "eurolanden"]], ""),
+    part("currency", "Munt", 10, [[euro ? 1 : 0.3, euro ? "in euro of afgedekt naar euro" : "in een andere munt: die schommelt meer dan de rente opbrengt"]], ""),
+    part("cost", "Kosten", 10, [ter != null ? [ramp(ter, 0.4, 0.05), `${nl(ter, 2)}% per jaar`] : null], "kosten onbekend"),
+    part("size", "Grootte", 5, [aum != null ? [ramp(Math.log10(Math.max(1, aum)), 1.7, 3.5), `${nl(aum / 1000, 1)} miljard euro`] : null], "grootte onbekend"),
+  ], aum != null && aum < 100 ? ["Klein fonds: kans dat het wordt opgeheven."] : []);
+}
 export function scoreFund(f: Fund, now = new Date()): Scored {
   const ter = val(f, "ter_pct"), aum = val(f, "aum_eur_m"), n = val(f, "holdings"), top = val(f, "top10_weight_pct"), vol = val(f, "volatility_5y_pct") ?? val(f, "volatility_1y_pct"), dd = val(f, "max_drawdown_5y_pct"), age = f.inception ? (now.getTime() - Date.parse(f.inception)) / (365.25 * 86_400_000) : null;
   const parts = [
@@ -87,9 +100,9 @@ export function scoreFund(f: Fund, now = new Date()): Scored {
 
 // ---------- bitcoin, ether, gold ----------
 export interface History { years: number; cagrPct: number; volPct: number; maxDrawdownPct: number; corrWorld: number }
-export function scoreCoin(id: "btc" | "eth", h: History, offTopPct: number): Scored {
+export function scoreCoin(id: "btc" | "eth", h: History, offTopPct: number, capUsdBn: number | null = null): Scored {
   const parts = [
-    part("adoption", "Ingeburgerd", 25, [[id === "btc" ? 0.85 : 0.6, id === "btc" ? "de grootste en oudste munt" : "de tweede munt, met meer concurrentie"]], ""),
+    part("adoption", "Ingeburgerd", 25, [capUsdBn != null ? [ramp(Math.log10(Math.max(1, capUsdBn)), 1, 3.3), `alle munten samen zijn ${nl(capUsdBn, 0)} miljard dollar waard`] : null], "waarde van alle munten niet gelezen"),
     part("supply", "Aanbod", 15, [[id === "btc" ? 1 : 0.5, id === "btc" ? "nooit meer dan 21 miljoen" : "geen vast maximum"]], ""),
     part("risk", "Risico", 30, [[ramp(h.volPct, 90, 15), `schommelt ${nl(h.volPct, 0)}% per jaar`], [ramp(h.maxDrawdownPct, 90, 30), `daalde al eens ${nl(h.maxDrawdownPct, 0)}%`]], ""),
     part("fit", "Spreiding", 15, [[ramp(h.corrWorld, 0.8, 0), `beweegt ${h.corrWorld > 0.5 ? "sterk" : h.corrWorld > 0.25 ? "deels" : "weinig"} mee met aandelen (${nl(h.corrWorld, 2)})`]], ""),
@@ -97,6 +110,7 @@ export function scoreCoin(id: "btc" | "eth", h: History, offTopPct: number): Sco
   ];
   return total(parts, ["Kan jarenlang 70 tot 85% lager staan, en brengt niets op zolang je het hebt."], "Low");
 }
+/** Gold, and the other metals by the same yardstick. */
 export function scoreGold(h: History, offTopPct: number): Scored {
   const parts = [
     part("fit", "Spreiding", 40, [[ramp(h.corrWorld, 0.6, -0.1), `beweegt ${h.corrWorld > 0.3 ? "deels" : "nauwelijks"} mee met aandelen (${nl(h.corrWorld, 2)})`]], ""),

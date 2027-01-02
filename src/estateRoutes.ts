@@ -1,8 +1,7 @@
 // The page of the real estate agent (Jarne, 1 Jan: "dan maak ik gewoon een nieuw blad voor deze agent"); for the owner only.
-import { promisify } from "node:util";
-import { gzip } from "node:zlib";
 import type { Express, NextFunction, Request, Response } from "express";
 import { VASTGOED, budgetView, cityPlan, estateView } from "./agents/vastgoed.js";
+import { sendPacked } from "./lib/packed.js";
 import { steadyView } from "./lib/steady.js";
 import { type Deal, dealModel, stressTests } from "./lib/vastgoed.js";
 
@@ -11,7 +10,6 @@ const LIMITS: Record<string, [number, number, number]> = {
   price: [5000, 5_000_000, 150_000], monthlyRent: [0, 50_000, 0], buyerCostsPct: [0, 30, 8], renovation: [0, 2_000_000, 0], ltvPct: [0, 90, 0], ratePct: [0, 30, 4], loanYears: [5, 35, 25], years: [1, 30, 10],
   growthPct: [-5, 8, 0], rentGrowthPct: [-5, 8, 0], sellerCostsPct: [0, 15, 4], rentalTaxPct: [0, 60, 20], cgtPct: [0, 60, 15], monthsUntilLet: [0, 12, 2],
 };
-const pack = promisify(gzip);
 export class DealError extends Error {}
 /** Only numbers, each within what can be true; nothing filled in stays at the value the page shows. */
 export function readDeal(b: Record<string, unknown>): Deal {
@@ -28,10 +26,7 @@ export function readDeal(b: Record<string, unknown>): Deal {
 export function estateRoutes(app: Express, requireAdmin: Mw) {
   const run = (fn: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
     try {
-      const out = JSON.stringify(await fn(req));
-      // Two megabytes of figures with their sources: packed it is a tenth of that on his phone.
-      if (out.length > 50_000 && req.acceptsEncodings("gzip")) { res.set({ "Content-Type": "application/json; charset=utf-8", "Content-Encoding": "gzip", Vary: "Accept-Encoding" }).end(await pack(out)); return; }
-      res.type("json").send(out);
+      await sendPacked(req, res, await fn(req));
     } catch (err) { res.status(err instanceof DealError ? 400 : 500).json({ error: (err as Error).message }); }
   };
   app.get("/api/estate", requireAdmin, run(async () => ({ ...(await estateView()), steady: (await steadyView()).find((s) => s.agentId === VASTGOED) })));

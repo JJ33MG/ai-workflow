@@ -9,3 +9,8 @@
 .wealth-check { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
 .wealth-check input { width: 20px; height: 20px; }
 .wealth .fold-body { overflow-x: auto; }
+/* A number is never cut in two; a table that does not fit scrolls inside itself. */
+.wealth .table-wrap { overflow-x: auto; }
+.wealth .table-wrap th, .wealth .table-wrap td { overflow-wrap: break-word; word-break: normal; padding-left: 6px; padding-right: 6px; }
+.wealth-wide table { width: max-content; }
+.wealth-wide th:first-child, .wealth-wide td:first-child { position: sticky; left: 0; background: var(--surface, #0b1118); }

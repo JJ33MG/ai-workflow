@@ -7,12 +7,12 @@ export interface Holding { name: string; kind: Kind; valueEur: number }
 export interface Debt { name: string; amountEur: number; ratePct: number }
 export interface Investor {
   netIncome?: number; fixedCosts?: number; savings?: number; buffer?: number; debts?: Debt[]; holdings?: Holding[]; startCapital?: number; monthly?: number;
-  years?: number; maxFallPct?: number; reaction?: "sell" | "wait" | "buy"; jobSure?: "sure" | "unsure"; bigExpense?: number; bigExpenseYears?: number; residency?: Residency; backToBelgium?: "yes" | "no" | "maybe"; broker?: string; pension?: "none" | "state" | "private"; savedAt?: string;
+  years?: number; maxFallPct?: number; reaction?: "sell" | "wait" | "buy"; jobSure?: "sure" | "unsure"; bigExpense?: number; bigExpenseYears?: number; residency?: Residency; backToBelgium?: "yes" | "no" | "maybe"; broker?: string; pension?: "none" | "state" | "private"; /** largest part in companies he picks himself, in percent */ ownPicks?: "0" | "10" | "20"; savedAt?: string;
 }
 export class ProfileError extends Error {}
 const KIND_OK = new Set<Kind>(["world", "em", "small", "tech", "defensive", "stocks", "reit", "bonds", "govt", "linkers", "corp", "cash", "gold", "btc", "eth"]);
 const NUM: Record<string, [string, number, number]> = { netIncome: ["Netto-inkomen per maand", 0, 1_000_000], fixedCosts: ["Vaste kosten per maand", 0, 1_000_000], savings: ["Spaargeld", 0, 100_000_000], buffer: ["Noodpot", 0, 100_000_000], startCapital: ["Bedrag om mee te beginnen", 0, 100_000_000], monthly: ["Bedrag per maand", 0, 1_000_000], years: ["Aantal jaren", 1, 60], maxFallPct: ["Grootste daling", 1, 100], bigExpense: ["Grote uitgave", 0, 100_000_000], bigExpenseYears: ["Over hoeveel jaar", 0, 60] };
-const PICK: Record<string, string[]> = { reaction: ["sell", "wait", "buy"], jobSure: ["sure", "unsure"], residency: ["CZ", "BE", "unsure"], backToBelgium: ["yes", "no", "maybe"], pension: ["none", "state", "private"] };
+const PICK: Record<string, string[]> = { reaction: ["sell", "wait", "buy"], jobSure: ["sure", "unsure"], residency: ["CZ", "BE", "unsure"], backToBelgium: ["yes", "no", "maybe"], pension: ["none", "state", "private"], ownPicks: ["0", "10", "20"] };
 const read = (v: unknown, label: string, lo: number, hi: number) => { const n = typeof v === "number" ? v : Number(String(v).replace(/[€\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); if (!Number.isFinite(n) || n < lo || n > hi) throw new ProfileError(`${label}: vul een getal in tussen ${lo.toLocaleString("nl-BE")} en ${hi.toLocaleString("nl-BE")}`); return n; };
 const text = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 
@@ -45,6 +45,7 @@ export const QUESTIONS: { id: keyof Investor; ask: string; why: string }[] = [
   { id: "bigExpense", ask: "Komt er een grote uitgave aan, zoals een woning?", why: "Geld dat je snel nodig hebt, hoort niet in aandelen." },
   { id: "savings", ask: "Hoeveel spaargeld heb je in totaal?", why: "Om te zien hoeveel je kunt missen." },
   { id: "pension", ask: "Bouw je ergens pensioen op?", why: "Telt mee in het geheel." },
+  { id: "ownPicks", ask: "Wil je naast de fondsen ook losse bedrijven?", why: "De meeste mensen halen daarmee minder dan de wereld-ETF. Hoogstens 20%, per bedrijf 5%." },
   { id: "broker", ask: "Bij welke broker beleg je al, of welke wil je?", why: "Om kosten te vergelijken." },
 ];
 const MUST: (keyof Investor)[] = ["fixedCosts", "buffer", "debts", "monthly", "years", "maxFallPct", "reaction", "residency"];
@@ -67,9 +68,10 @@ export function advise(p: Investor): Advice | null {
     { pct: p.reaction === "sell" ? 40 : 90, why: p.reaction === "sell" ? "je zou verkopen bij een daling van 30%" : "je zou niet verkopen bij een daling van 30%" },
   ];
   // The biggest share of world equity whose mix stays within the fall he can stand when shares lose 40%.
+  const picks = p.years! >= 10 && p.reaction !== "sell" ? Number(p.ownPicks ?? 0) : 0;
   const build = (eq: number): Mix => {
     const rest = 100 - eq, gold = eq >= 50 ? Math.min(10, rest) : Math.min(5, rest), btc = eq >= 70 && p.years! >= 10 && p.reaction !== "sell" ? Math.min(5, rest - gold) : 0, safe = rest - gold - btc;
-    const cash = p.years! < 5 ? safe : Math.round(safe / 2), m: Mix = { world: eq, gold, btc, govt: safe - cash, cash };
+    const cash = p.years! < 5 ? safe : Math.round(safe / 2), stocks = eq >= 50 ? Math.min(picks, Math.floor(eq / 4)) : 0, m: Mix = { world: eq - stocks, stocks, gold, btc, govt: safe - cash, cash };
     return Object.fromEntries(Object.entries(m).filter(([, v]) => v! > 0).map(([k, v]) => [k, v! / 100]));
   };
   const fallOf = (m: Mix) => -stress(m).find((s) => s.id === "eq40")!.pct;
@@ -82,6 +84,9 @@ export function advise(p: Investor): Advice | null {
   if (p.bigExpense && p.bigExpense > 0 && (p.bigExpenseYears ?? 0) < 5) warnings.push(`Houd ${euro(p.bigExpense)} voor je grote uitgave buiten de beurs: die komt binnen vijf jaar.`);
   if (p.netIncome !== undefined && p.monthly! > p.netIncome - p.fixedCosts!) warnings.push("Je maandbedrag is hoger dan wat er na je vaste kosten overblijft. Neem een lager bedrag.");
   if (p.residency === "unsure") warnings.push("Zoek eerst uit in welk land je belasting betaalt; de belasting op winst verschilt sterk.");
+  if (Number(p.ownPicks ?? 0) && !mix.stocks) warnings.push("Losse bedrijven passen nu niet: daarvoor moet je het geld minstens tien jaar kunnen missen en een grote daling aankunnen.");
+  if (p.backToBelgium && p.backToBelgium !== "no" && p.residency !== "BE") warnings.push("Ga je terug naar België, dan geldt daar een andere belasting op winst, dividend en obligaties. Kies fondsen die dividend herbeleggen, en laat voor je verhuist nakijken wat er met je winst gebeurt.");
+  if (p.pension && p.pension !== "private" && p.residency === "CZ") warnings.push("Je hebt geen eigen pensioenplan. Kijk bij Belasting naar het DIP: dat geeft in Tsjechië belastingvoordeel, maar het geld zit lang vast.");
   return { bufferTarget, bufferShort, expensiveDebts, equityCap: caps, mix, fallPct: fallOf(mix), steps, warnings };
 }
 const euro = (n: number) => `€${Math.round(n).toLocaleString("nl-BE")}`;
